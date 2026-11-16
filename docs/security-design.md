@@ -1,6 +1,8 @@
 # FinPilot AI — Demo Security Architecture (Phase 2 design proposal)
 
-**Status:** Proposed — not implemented. It replaces the Phase 1 "deny everything" filter chain step by step.
+**Status:** Approved baseline. **Implemented (Phase 3):** §2–§7 sessions, cookies, CSRF, Fetch Metadata, workspace
+context, role checks, identity switching, rate limits, and the §12.1–12.3 tests. **Pending:** §8 cleanup job,
+§9 reset (Phase 3 tasks 3.5–3.6), §10 uploads (Phase 6), §13 AI (Phase 9).
 Tables are in [database-design.md](database-design.md); endpoints are in [api-design.md](api-design.md).
 
 ---
@@ -56,7 +58,7 @@ Cookies and `SameSite` work only if the browser sees the UI and API as the **sam
 **Proposal:** in production the frontend host reverse-proxies `/api/*` to the backend (for example a Vercel
 rewrite to Render), exactly like the Vite proxy does locally. The alternative, a cross-site API with
 `SameSite=None` plus CORS with credentials, is **rejected**: third-party cookie blocking in browsers makes
-it unreliable, and it weakens CSRF protection. Phase 8 must confirm the chosen host supports this; it's
+it unreliable, and it weakens CSRF protection. Phase 11 must confirm the chosen host supports this; it's
 listed as an open item.
 
 ---
@@ -188,10 +190,22 @@ PUT /api/v1/demo/session/actor   { "actorId": "<uuid of approver in MY workspace
 - Authority is recomputed from the database on every request, so a stale tab can't keep clerk powers after a switch.
 - Every submission and decision records the **actor**, and maker-checker compares actors, not roles. The Finance Manager holds both roles, so it can submit and approve, but approving its **own** submission fails. It fails in the service (`409 SELF_APPROVAL_NOT_ALLOWED`) and, if the service were bypassed, in the database CHECK.
 
+### 6.1 Demo identity switching is not real user authentication
+
+| | FinPilot demo | A production AP system |
+|---|---|---|
+| Who authenticates | The *visitor* (possession of a random session cookie); no credentials | Each *person* (SSO / password + MFA) |
+| Identities | Three fictional identities seeded into the visitor's own workspace | Real employees provisioned by an administrator |
+| Switching | The same visitor may act as any identity of **their own** workspace, explicitly and audited | Impossible; a user is one identity (impersonation, if any, is a separate privileged feature) |
+| What maker-checker proves | The system records *which identity* acted and refuses decider = submitter | The same rule, now separating two different *humans* |
+| Reach | Only the visitor's synthetic workspace | Real company data |
+
 **Honest limitation (good to say in interviews):** the demo models the *control*: the system tracks and
 separates identities. It does not prove two different *humans* are involved, because the same visitor holds
-both identities. In production, identities come from real authentication (SSO), and the same maker-checker
-code then separates real people.
+all identities. In production, identities come from real authentication (SSO), and the same maker-checker
+code, which compares actor ids and never roles, then separates real people. Identity switching cannot be used for
+impersonation *across* visitors: the target identity must belong to the caller's own workspace (tested in
+`WorkspaceIsolationIT`).
 
 ---
 
@@ -260,6 +274,10 @@ In one transaction:
 | Reset event | Kept as the **first event** of the new workspace's audit trail | The visitor can see that a reset happened |
 | Operational record | Structured application log line `workspace.reset` (no IDs exposed to other users, no IP) | Lets operators see reset volume or abuse |
 | AI usage records | Kept (`workspace_id` set to NULL on deletion) | Global cost caps must survive resets |
+| Sessions | The **same** session moves to the new workspace (token rotated); no other session is touched | The visitor keeps working without re-entering the demo |
+| Uploaded documents | Stay in private storage with the old workspace until cleanup deletes the files, then the rows | Never reachable from the new workspace; no orphaned files |
+| AI extraction results and other generated data | Deleted with the old workspace | Derived from data the visitor discarded |
+| Seeded records | Re-created fresh (current `seed_version`) in the new workspace | Same starting point every time |
 
 Rate limit: 10 resets per hour per session.
 
@@ -267,12 +285,16 @@ Rate limit: 10 resets per hour per session.
 
 ## 10. File upload rules
 
-Upload is built with invoices (Phase 4), but the rules are fixed now:
+Upload is built with invoices (Phase 6), but the rules are fixed now. Storage goes through a `DocumentStorage`
+interface: a local-disk implementation for development and an S3-compatible private-bucket implementation for
+deployment (Phase 11), so no business code depends on where files live.
 
 - Allow-list `application/pdf`, `image/png`, `image/jpeg`. The type is verified by **magic bytes**, not by the extension or the client's `Content-Type`.
 - Size ≤ 5 MB (`spring.servlet.multipart.max-file-size`), at most 3 files per invoice.
 - Stored under a random `storage_key` (UUID), never under the user's filename, so path traversal is impossible. Local dev uses a directory outside the web root; production uses a private bucket.
 - Downloads go through an authenticated, workspace-scoped endpoint with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`. There are no public URLs.
+- Previews (BD-17) use the same scoped endpoint with `Content-Disposition: inline`, `Content-Security-Policy: sandbox`
+  (no scripts, no same-origin access) and `nosniff`, for the three allowed types only.
 - Document contents are never logged and never written to audit.
 
 ---
@@ -350,3 +372,17 @@ PostgreSQL's catalog, so new tables are covered automatically) and (4) a still-w
 Reset is atomic: failure injected mid-seed → old workspace still active. After reset the old IDs return
 `404`. The cleanup job deletes only expired workspaces past the grace period, and AI usage rows survive
 with a NULL workspace.
+
+---
+
+## 13. AI security boundaries (designed now, built in Phase 9)
+
+| Risk | Control |
+|---|---|
+| Credential exposure | Provider API key only in server environment variables; never sent to the browser or logged |
+| Cross-workspace leakage into prompts | The assistant's context is assembled **only** from workspace-scoped, read-only application queries using the server-resolved workspace, the same scoped repositories as the API |
+| Prompt injection from documents | Document text is untrusted data: delimited, length-limited and never allowed to change instructions or call tools; outputs are validated against a strict JSON schema; nothing the model returns is executed |
+| AI deciding finance outcomes | AI can extract fields (a human must confirm) and explain existing discrepancies; it can never create approvals, change matching results or bypass validation |
+| Cost abuse | Per-workspace quotas and a global daily budget from `ai_usage_records`; input-size limits; provider timeouts; demo fallback when the budget is used up |
+| Sensitive logging | Prompts, document text and model output are not logged; only token counts, latency and outcome |
+| Provider failure | Timeouts, no blind retries of non-idempotent calls, a clear "AI unavailable" state; manual entry always works |

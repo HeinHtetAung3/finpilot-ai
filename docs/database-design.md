@@ -1,7 +1,8 @@
 # FinPilot AI — Database Design (Phase 2 design proposal)
 
-**Status:** Proposed — no migrations have been written. `V1__demo_workspace_foundation.sql` stays unchanged;
-every change below arrives in **new** Flyway migrations (V2+).
+**Status:** Approved baseline. **Implemented** (V1–V3): `demo_workspaces`, `demo_actors`, `demo_actor_roles`,
+`demo_sessions`, `audit_logs`, `workspace_sequences`, `idempotency_keys`. **Proposed** (not yet migrated): all business
+tables from §3.7 onwards. Applied migrations are never edited; every change arrives in a **new** Flyway version (V4+).
 **Database:** PostgreSQL 18 locally. The design uses only features available since PostgreSQL 15
 (e.g. `NULLS NOT DISTINCT`), so it also works on managed hosts that lag behind.
 Business rules are in [business-workflows.md](business-workflows.md).
@@ -65,7 +66,7 @@ erDiagram
     matching_results ||--o{ approval_requests : "evidence"
     approval_requests ||--o| approval_decisions : "decided by"
 
-    invoice_documents ||--o{ ai_extractions : "extracted from"
+    invoice_documents ||--o{ ai_extraction_results : "extracted from"
     demo_workspaces |o--o{ ai_usage_records : "metered (SET NULL)"
 
     demo_workspaces {
@@ -224,7 +225,7 @@ erDiagram
         jsonb changes
         timestamptz occurred_at
     }
-    ai_extractions {
+    ai_extraction_results {
         uuid id PK
         uuid workspace_id FK
         uuid invoice_document_id FK
@@ -473,7 +474,8 @@ CK IN ('application/pdf','image/png','image/jpeg')`, `size_bytes bigint CK BETWE
 ### 3.15 `matching_results` (immutable)
 
 `id`, `workspace_id`, UK (workspace_id, id), `invoice_id` FK composite, `run_number int` (UK (invoice_id, run_number)),
-`rules_version int`, `trigger varchar(20) CK IN ('MANUAL','SUBMIT')`, `invoice_version bigint`,
+`rules_version int`, `price_tolerance_percent numeric(5,2) NOT NULL DEFAULT 0 CK ≥ 0` (the tolerance this run
+applied — BD-18), `trigger varchar(20) CK IN ('MANUAL','SUBMIT')`, `invoice_version bigint`,
 `outcome varchar(20) CK IN ('MATCHED','EXCEPTION')`, `input_snapshot jsonb` (the PO lines, received and
 invoiced quantities the rules saw), `checked_at`, `checked_by_actor_id`.
 IX `(workspace_id, invoice_id, run_number DESC)`.
@@ -518,9 +520,9 @@ IX `(workspace_id, status, submitted_at)` for the approver queue.
 
 The approver's *role* is checked in the service. A CHECK can't look up `demo_actor_roles`, and a trigger isn't worth it.
 
-### 3.19 `ai_extractions` and `ai_usage_records` (designed now, built in Phase 6)
+### 3.19 `ai_extraction_results` and `ai_usage_records` (designed now, built in Phase 9)
 
-`ai_extractions`: `id`, `workspace_id`, `invoice_document_id` FK composite, `status varchar(20)
+`ai_extraction_results`: `id`, `workspace_id`, `invoice_document_id` FK composite, `status varchar(20)
 CK IN ('PENDING','SUCCEEDED','FAILED','CONFIRMED','DISCARDED')`, `provider varchar(40)`, `model varchar(80)`,
 `schema_version int`, `extracted_fields jsonb NULL` (schema-validated), `field_confidence jsonb NULL`,
 `error_code varchar(40) NULL`, `confirmed_invoice_id uuid NULL` FK composite → invoices,
@@ -543,7 +545,7 @@ IX `(created_at)` for the global daily budget, IX `(workspace_id, created_at)` f
 | Repository | Workspace-owned repositories expose only `…ByWorkspaceIdAndId(…)`-style methods. Bare `findById` is not used for workspace-owned entities, and an architecture test enforces this. |
 | Composite FKs | Cross-workspace references are rejected by PostgreSQL |
 | Composite "same parent" FKs | Receipt lines ⇄ receipt PO; decision submitter ⇄ request submitter |
-| Optional later | PostgreSQL Row-Level Security as defence in depth (architecture §5) — **not** in Phase 2 |
+| Optional later | PostgreSQL Row-Level Security as defence in depth (architecture §5) — **not** planned before Phase 10 |
 
 ## 5. Concurrency strategy
 
@@ -557,20 +559,32 @@ IX `(created_at)` for the global daily budget, IX `(workspace_id, created_at)` f
 | Document numbers | Row-locked `workspace_sequences` |
 | Reset vs. in-flight requests | Reset swaps the session to a new workspace; old requests finish harmlessly on the old one |
 
-## 6. Proposed migration sequence (written only after approval)
+## 6. Migration sequence
 
-| Migration | Contents | Slice |
-|---|---|---|
-| `V2__demo_actors_and_sessions.sql` | demo_actors, demo_actor_roles, demo_sessions | 1 |
-| `V3__audit_logs_sequences_idempotency.sql` | audit_logs (+ trigger), workspace_sequences, idempotency_keys | 2 |
-| `V4__suppliers.sql` | suppliers | 6 |
-| V5+ | POs → receipts → invoices/documents → matching/exceptions → approvals → AI | Phase 4+ |
+| Migration | Contents | Phase | Status |
+|---|---|---|---|
+| `V1__demo_workspace_foundation.sql` | demo_workspaces | 1 | ✅ applied |
+| `V2__demo_actors_and_sessions.sql` | demo_actors, demo_actor_roles, demo_sessions | 3 | ✅ applied |
+| `V3__audit_logs_sequences_idempotency.sql` | audit_logs (+ trigger), workspace_sequences, idempotency_keys | 3 | ✅ applied |
+| `V4__suppliers.sql` | suppliers | 4 | proposed |
+| V5+ | POs → receipts → invoices/documents → matching/exceptions → approvals → AI | 5–9 | proposed |
 
 V1 is never edited. Flyway checksums would fail on an edited applied migration, and editing history is
 bad practice anyway.
 
-## 7. Size and retention estimates
+## 7. Size and data retention
 
-Each seeded workspace is about 60 rows. With a proposed cap of 300 active workspaces, that's about 20k
-live rows, which is trivial for PostgreSQL. Expired workspaces are deleted roughly 1 hour after expiry;
-audit rows go with them. AI usage records are kept 90 days (**ASSUMPTION**).
+Each seeded workspace is about 60 rows. With the cap of 300 active workspaces that is about 20k live rows —
+trivial for PostgreSQL.
+
+| Data | Retained until | How it is removed | Why |
+|---|---|---|---|
+| Workspace and all business rows (suppliers … approvals) | Workspace expiry + 1 h grace | Cleanup job deletes the workspace; FKs cascade | Synthetic demo data has no value after the visit |
+| `demo_sessions` | Revocation / expiry; row deleted with its workspace | Cascade | Expired sessions are useless; only hashes are stored anyway |
+| `audit_logs` | Lifetime of its workspace | Cascade (updates are blocked by trigger) | Demonstrates audit within the visit; see reset rules in security-design §9 |
+| `invoice_documents` files | Lifetime of the workspace | Cleanup deletes stored objects **before** the rows | No orphaned files in storage |
+| `ai_extraction_results` | Lifetime of the workspace | Cascade | Derived from the visitor's documents |
+| `idempotency_keys` | 24 hours | Cleanup job | Only needed for client retries |
+| `ai_usage_records` | 90 days (**ASSUMPTION**) | Cleanup job; `workspace_id` set to NULL when the workspace goes | Global cost control must survive resets |
+| Application logs | Host retention policy | Hosting provider | Contain request ids and counts, never tokens, document text or prompts |
+| `flyway_schema_history` | Permanent | — | Migration integrity |

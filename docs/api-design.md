@@ -208,6 +208,8 @@ status, version, createdAt, updatedAt`. Deactivate/reactivate on the wrong statu
 (allowed set), `orderDate`, `expectedDeliveryDate?` (≥ orderDate), `notes?` (≤ 1000), and `lines[1..50]`.
 Each line has `itemCode?`, `description` (1–300), `quantity` (> 0, ≤ 3 dp), `unitOfMeasure` (1–10) and
 `unitPrice` (≥ 0, ≤ 4 dp). Line numbers and amounts are assigned by the server.
+Adding, editing and removing draft lines is done by `PUT` with the complete line list (the draft is replaced as a
+whole, validated as a whole, and protected by `version`); issued POs reject `PUT` with `409 INVALID_STATE`.
 
 ### 3.5 Goods receipts (BR-05)
 
@@ -233,6 +235,7 @@ Each line has `itemCode?`, `description` (1–300), `quantity` (> 0, ≤ 3 dp), 
 | DELETE | `/invoices/{id}` | C | Discard draft. **204** |
 | POST | `/invoices/{id}/documents` | C | Upload (multipart `file`). **201** |
 | GET | `/invoices/{id}/documents/{documentId}/content` | Any | Download (attachment, nosniff) |
+| GET | `/invoices/{id}/documents/{documentId}/preview` | Any | Inline preview, PDF/PNG/JPEG only, `CSP: sandbox` (BD-17) |
 | POST | `/invoices/{id}/revise` | C | `REJECTED → DRAFT` (revision + 1) |
 | POST | `/invoices/{id}/payment-ready` | C | `APPROVED → PAYMENT_READY` |
 
@@ -302,10 +305,22 @@ Errors: `409 SELF_APPROVAL_NOT_ALLOWED`, `409 INVALID_STATE` (already decided), 
 `AuditEventResponse`: `id, occurredAt, actor { displayName, roles } | SYSTEM, action, entityType, entityId,
 entityLabel, summary, changes`. Changes come from allow-listed fields only.
 
-### 3.11 Phase 6 placeholders (not designed in detail)
+### 3.11 AI extraction, explanations and assistant (Phase 9; contracts fixed now)
 
-`POST /invoices/extractions` (upload → extraction), `GET /invoices/extractions/{id}`,
-`POST /invoices/extractions/{id}/confirm` (creates a `DRAFT`), and `POST /assistant/questions`.
+All AI endpoints are workspace-scoped, count against quotas (`429 AI_QUOTA_EXCEEDED`) and return
+`503 AI_UNAVAILABLE` when the provider fails. None of them changes finance state on its own.
+
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| POST | `/invoices/{id}/documents/{documentId}/extractions` | C | Start extraction for an uploaded document. **202** with `{ id, status: "PENDING" }` |
+| GET | `/extractions/{id}` | Any | Status + schema-validated fields with per-field confidence and `unknown` markers |
+| POST | `/extractions/{id}/confirm` | C | Human-reviewed (and possibly corrected) fields applied to the `DRAFT` invoice; normal validation applies |
+| POST | `/extractions/{id}/discard` | C | Reject the extraction |
+| POST | `/matching-results/{id}/explanation` | Any | Plain-language explanation of existing discrepancies (read-only; outcome unchanged) |
+| POST | `/assistant/questions` | Any | `{ "question": "<= 500 chars" }` returns `{ answer, sources: [{ entityType, entityId, label }] }`, answered only from workspace data |
+
+`ConfirmExtractionRequest` uses the same field rules as `UpdateInvoiceRequest` (§3.6); confidence values are
+informational and never skip validation.
 
 ---
 
@@ -343,9 +358,13 @@ events would add a failure window without any benefit at this scale.
 
 ---
 
-## 6. Documentation
+## 6. Documentation and OpenAPI
 
-**Proposal:** springdoc-openapi (needs approval) generates `/v3/api-docs` and Swagger UI from the
-controllers. It is enabled in dev and published as a static export for the portfolio, which satisfies
-"API documentation" in project-overview. The Markdown contract here stays the design source until the
-code exists.
+**Decision (needs dependency approval in Phase 4):** generate an OpenAPI 3 description from the controllers with
+springdoc-openapi, serve Swagger UI only in the local/dev profile, and commit an exported `docs/openapi.json` for the
+portfolio. This Markdown contract is the design source until the endpoints exist; once they do, the generated spec
+is authoritative and a test fails if it drifts from the committed file.
+
+**Implemented so far (Phase 3):** `POST /demo/sessions`, `GET /demo/session`, `PUT /demo/session/actor`,
+`DELETE /demo/session`, plus `GET /system/ping` and `GET /actuator/health`. Every error already uses the §2.5 format
+with `code` and `requestId`.

@@ -1,6 +1,9 @@
-# FinPilot AI — Phase 2 Implementation Plan (proposal)
+# FinPilot AI — Demo Security & First Feature: Slice Plan
 
-**Status:** Awaiting approval. Nothing below is implemented.
+**Status:** Approved; slices 1–3 implemented. **Numbering:** this plan was written as "Phase 2, slices 1–6" before
+the Phase 1–11 master roadmap. In the authoritative [development-roadmap.md](development-roadmap.md) these slices
+are: slices 1–3 → Phase 3 (tasks 3.1–3.4, 3.7) ✅ · slice 4 → task 3.5 (seed) · slice 5 → task 3.6 (reset and
+cleanup) · slice 6 → Phase 4 (suppliers). Progress: [implementation-progress.md](implementation-progress.md).
 **Inputs:** [business-workflows.md](business-workflows.md) · [database-design.md](database-design.md) ·
 [security-design.md](security-design.md) · [api-design.md](api-design.md) · [ui-design.md](ui-design.md)
 

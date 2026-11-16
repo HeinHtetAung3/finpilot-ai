@@ -1,6 +1,7 @@
 # FinPilot AI — Business Workflows (Phase 2 design proposal)
 
-**Status:** Proposed — awaiting approval. Nothing here is implemented yet.
+**Status:** Approved baseline (Phase 2), refreshed for the Phase 1–11 master roadmap — refreshed items await re-approval.
+Demo sessions, identities, roles and audit are implemented (Phase 3); finance modules are not yet implemented.
 **Baseline:** [business-requirements.md](business-requirements.md) (BR-xx), [architecture.md](architecture.md).
 **Convention:** Items marked **ASSUMPTION** are proposed business rules that need your confirmation.
 Rules are numbered `WF-xx` and traced to `BR-xx`.
@@ -164,7 +165,7 @@ stateDiagram-v2
     APPROVED --> PAYMENT_READY: mark payment-ready (AP_CLERK)
 ```
 
-BRD `REVIEW_REQUIRED` is covered by AI extraction (Phase 6). An extraction result stays outside the invoice
+BRD `REVIEW_REQUIRED` is covered by AI extraction (Phase 9). An extraction result stays outside the invoice
 table until a human confirms it and creates a `DRAFT`. AI output therefore never becomes an invoice on its
 own (BR-13), and invoices need no `REVIEW_REQUIRED` status.
 
@@ -212,6 +213,44 @@ stateDiagram-v2
 
 ---
 
+### 3.7 Matching status (lifecycle of an invoice's deterministic check)
+
+```mermaid
+stateDiagram-v2
+    [*] --> NOT_RUN: invoice created
+    NOT_RUN --> MATCHED: run matching, no discrepancies
+    NOT_RUN --> EXCEPTION: run matching, blocking discrepancies
+    MATCHED --> OUTDATED: draft edited / receipt posted on its PO
+    EXCEPTION --> OUTDATED: draft edited / receipt posted on its PO
+    OUTDATED --> MATCHED: re-run matching
+    OUTDATED --> EXCEPTION: re-run matching
+    EXCEPTION --> MATCHED: data corrected + re-run
+```
+
+- **WF-60:** Every run creates an immutable `matching_results` row: run number, rule version, tolerance used,
+  timestamp, the inputs it saw and its discrepancies. Re-running never edits an earlier result.
+- **WF-61:** Submission re-runs matching inside the submit transaction, so a stale `MATCHED` can never be submitted.
+- **WF-62:** `match_status` only changes while the invoice is `DRAFT`; afterwards the last result is frozen as the
+  approval evidence.
+
+### 3.8 Payment-ready
+
+`PAYMENT_READY` is a **status only** (BR-15). It is set by an AP clerk on an `APPROVED` invoice, is final, and
+creates no payment order, file, transfer or supplier message.
+
+### 3.9 Prohibited operations (rejected by the backend, not just hidden in the UI)
+
+| Entity | Prohibited | Response |
+|---|---|---|
+| Supplier | Hard delete; reusing a `supplier_code` in the same workspace; new PO/invoice for an `INACTIVE` supplier | 405 (no endpoint) / 409 / 422 |
+| Purchase order | Editing or deleting once `ISSUED`; issuing without lines or with an inactive supplier; cancelling after any receipt; receiving on `DRAFT`/`CANCELLED`/`RECEIVED` | 409 / 422 |
+| Goods receipt | Editing or deleting a posted receipt; receiving more than ordered (cumulative); lines from another PO | 405 / 422 |
+| Invoice | Editing or discarding anything but a `DRAFT`; submitting with open blocking exceptions or failed matching; revising anything but `REJECTED`; payment-ready before `APPROVED` | 409 / 422 |
+| Exception | Manual "resolve" or waiver (MVP); notes on another workspace's exception | 405 / 404 |
+| Approval | Deciding as a non-approver; approving one's **own** submission; a second decision on the same request; deciding a non-`PENDING` request | 403 / 409 |
+| Any record | Reading or changing another workspace's data; supplying `workspaceId` in a request | 404 / 400 |
+| Payments | Any real payment, transfer or supplier notification | Not implemented by design |
+
 ## 4. Three-way matching rules (BR-07)
 
 Matching is a **pure, deterministic function**. It reads a snapshot of the invoice, its PO and receipt
@@ -227,7 +266,7 @@ after the data has changed.
 | M3 | Invoice supplier = PO supplier | `SUPPLIER_MISMATCH` | Blocking |
 | M4 | Invoice currency = PO currency | `CURRENCY_MISMATCH` | Blocking |
 | M5 | Every invoice line maps to a line of **this** PO | `LINE_NOT_FOUND` | Blocking |
-| M6 | PO line has received quantity > 0 | `MISSING_RECEIPT` | Blocking |
+| M6 | PO line has received quantity > 0 | `MISSING_GOODS_RECEIPT` | Blocking |
 | M7 | Invoiced qty ≤ **unbilled received qty** (see below) | `QUANTITY_EXCEEDS_RECEIPTS` | Blocking |
 | M8 | Invoice unit price = PO unit price (0% tolerance, compared by `BigDecimal.compareTo`) | `UNIT_PRICE_MISMATCH` | Blocking |
 | M9 | Σ line amounts = subtotal, and subtotal + tax = total | `TOTAL_MISMATCH` | Blocking |
@@ -312,6 +351,9 @@ All names are invented, all e-mails use `example.com`, and all amounts are synth
 | BD-14 | Reset and audit | Old workspace and its audit are discarded; reset recorded in the new workspace and the operational log |
 | BD-15 | Seeded identities | Three: AP Clerk, Approver, Finance Manager (both roles; cannot approve own submissions) |
 | BD-16 | Demo lifetimes | Session idle 60 min, absolute 4 h; workspace deleted 1 h after expiry; cap 300 active workspaces |
+| BD-17 | Document preview | Serve PDF/PNG/JPEG previews inline with `Content-Security-Policy: sandbox` and `nosniff` (download stays `attachment`) |
+| BD-18 | Price tolerance storage | Each matching result stores the tolerance it used (0.00% in MVP), so future policy changes stay explainable |
+| BD-19 | AI provider | Chosen in Phase 9 after a cost/quality comparison; the code only depends on a provider interface |
 
 ## 7. Differences from the baseline documents
 
@@ -320,5 +362,6 @@ All names are invented, all e-mails use `example.com`, and all amounts are synth
 | BRD §4 single invoice state machine | `status` + `match_status` | BRD §4 explicitly allows the split; it simplifies transitions |
 | BRD `REVIEW_REQUIRED` invoice status | Lives on the AI extraction record | AI output never becomes an invoice before human confirmation |
 | BRD `exception` / architecture `exceptions` table | `ap_exceptions`, `ExceptionCase` | Avoids `java.lang.Exception` clash |
+| BRD / master roadmap code `MISSING_RECEIPT` / `MISSING_GOODS_RECEIPT` | `MISSING_GOODS_RECEIPT` | Aligned with the master roadmap (Phase 7) |
 | BRD `DEMO_VIEWER` (optional) | Not in MVP | Two identities suffice |
-| Roadmap: demo sessions and seed in Phase 3 | Moved into Phase 2 slices | Per your Phase 2 instructions; roadmap to be updated once approved |
+| Earlier roadmap numbering | Phase 1–11 master roadmap (development-roadmap.md) | Demo security is Phase 3, suppliers Phase 4, AI Phase 9 |

@@ -1,6 +1,7 @@
 # FinPilot AI — UI/UX Architecture (Phase 2 design proposal)
 
-**Status:** Proposed — no screens beyond Phase 1's shell and System status exist yet.
+**Status:** Approved baseline, refreshed for the master roadmap. Implemented so far: landing page (`/`), session
+guard, workspace home (`/app`), identity switcher, DEMO banner with end-demo, System status (`/system-status`).
 API contracts are in [api-design.md](api-design.md); workflows are in [business-workflows.md](business-workflows.md).
 
 ---
@@ -39,6 +40,8 @@ API contracts are in [api-design.md](api-design.md); workflows are in [business-
 | `/app/approvals/:id` | Approval review: evidence + approve/reject | Required | |
 | `/app/audit` | Audit history (filterable) | Required | |
 | `/app/workspace` | Workspace & demo settings: identity, expiry, **reset**, end demo | Required | |
+| `/app/invoices/:id/extraction/:extractionId` | AI extraction review (Phase 9) | Clerk | Side-by-side document preview and fields |
+| `/app/assistant` | Finance assistant (Phase 9) | Required | Also available as a slide-over panel from any page |
 | `*` | Not found | — | |
 
 "Clerk" routes are visible to approvers but show a read-only explanation ("Switch to the AP Clerk identity
@@ -184,6 +187,29 @@ the dominant concern here, and that's exactly TanStack Query's job.
 - Breakpoints: mobile-first; data tables collapse to cards below `md`.
 - Live regions announce toasts and the identity switch.
 
-## 9. Not in scope for Phase 2 UI
+## 9. Matching comparison screen (Phase 7)
 
-The AI extraction review screen and the assistant chat (Phase 6), charts beyond KPI cards, dark mode.
+The invoice detail's **Matching** tab shows one row per invoice line with three aligned columns:
+**PO** (ordered qty, unit price), **Receipts** (received qty, already billed, available) and **Invoice** (qty, unit
+price), plus a status cell per rule (pass / fail with the reason code and the explanation from §4.1). Header-level
+checks (supplier, currency, totals, duplicate) appear above the table. A run selector shows earlier runs (immutable
+history); "Run matching" and "Fix data" links appear only for clerks on drafts.
+
+## 10. AI screens (Phase 9)
+
+**Extraction review:** two panes, the document preview (left) and the extracted fields (right). Each field shows its
+value, a confidence badge (High / Medium / Low / Unknown, as text, not colour alone) and is editable. Low/unknown
+fields are highlighted and must be looked at before **Confirm** is enabled. A banner states: "AI suggestions: you are
+responsible for the values you confirm." Discard returns to manual entry. States: extracting (progress), failed
+("AI unavailable, continue manually"), quota exhausted (same fallback), confirmed (link to the invoice).
+
+**Finance assistant:** a chat panel with example questions ("Which invoices are blocked and why?"). Answers cite
+their sources as links to records in the workspace. Clear limits: it answers only about this demo workspace, cannot
+perform actions and may be wrong. States: thinking, answer, refused (out of scope), quota reached, unavailable. Input
+is limited to 500 characters; the conversation is not stored beyond the page.
+
+Both screens are optional: every workflow remains fully usable without AI.
+
+## 11. Not in scope
+
+Charts beyond KPI cards, dark mode, multi-language UI.
