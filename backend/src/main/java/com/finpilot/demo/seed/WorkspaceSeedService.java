@@ -36,6 +36,7 @@ public class WorkspaceSeedService {
      *   <li>3 — plus five purchase orders: PO-000001..4 issued, PO-000005 draft (Phase 5).</li>
      * </ul>
      */
+    /** Must have a row in {@code demo_seed_versions} (Flyway V6+): bump both together. */
     public static final int SEED_VERSION = 3;
 
     private static final Logger log = LoggerFactory.getLogger(WorkspaceSeedService.class);

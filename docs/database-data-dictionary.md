@@ -21,7 +21,7 @@ NN = `NOT NULL` · "ws" = `workspace_id`.
 
 ## Module A — Demo workspace management
 
-### `demo_seed_versions` — *proposed* (global reference, not workspace-owned)
+### `demo_seed_versions` — *implemented (V6)* (global reference, not workspace-owned)
 Catalogue of synthetic data sets; each workspace records which one it started from.
 
 | Column | Type | Null | Default | Constraints | Purpose |
@@ -131,7 +131,7 @@ Indexes: `(workspace_id, status, name)`; `(workspace_id, created_by_actor_id)`; 
 
 ---
 
-## Module D — Purchase orders *(proposed; V5 draft exists)*
+## Module D — Purchase orders *(implemented: V5)*
 
 ### `purchase_orders`
 | Column | Type | Null | Default | Constraints | Purpose |

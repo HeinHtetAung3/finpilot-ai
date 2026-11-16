@@ -27,8 +27,8 @@ tested against `finpilot_test` and committed in its own roadmap slice, and only 
 | V2 | `demo_actors`, `demo_actor_roles`, `demo_sessions` | 2 | Applied |
 | V3 | `audit_logs` (+ append-only trigger), `workspace_sequences`, `idempotency_keys` | 2–3 | Applied |
 | V4 | `suppliers` | 4 | Applied |
-| V5 | `purchase_orders`, `purchase_order_items` | 5 | **Uncommitted draft**, not applied to dev. Aligned with this design before commit (§3) |
-| V6 | `demo_seed_versions` + FK from `demo_workspaces.seed_version` | 5 | Planned |
+| V5 | `purchase_orders`, `purchase_order_items` | 5 | Applied (`fce1c99`) |
+| V6 | `demo_seed_versions` + FK from `demo_workspaces.seed_version` | 5 | Applied (Phase 5 slice 2) |
 | V7 | `goods_receipts` (with `UNIQUE (workspace_id, id, purchase_order_id)`), `goods_receipt_items` | 6 | Planned |
 | V8 | `invoices`, `invoice_items`, `invoice_documents`; generic `reject_update()` trigger function | 7 | Planned |
 | V9 | `matching_rule_versions` (seeded v1), `matching_runs`, `matching_line_results`, `matching_discrepancies` | 8 | Planned |
