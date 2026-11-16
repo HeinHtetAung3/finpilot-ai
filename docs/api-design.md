@@ -1,0 +1,351 @@
+# FinPilot AI — REST API Design (Phase 2 design proposal)
+
+**Status:** Proposed contract. Endpoints are implemented slice by slice
+([phase-2-implementation-plan.md](phase-2-implementation-plan.md)). Business rules are in
+[business-workflows.md](business-workflows.md), and security in [security-design.md](security-design.md).
+
+---
+
+## 1. Principles
+
+- Base path **`/api/v1`**. JSON only (`application/json`), except document upload (`multipart/form-data`).
+- Resource-oriented URLs. **State transitions are explicit action sub-resources** (`POST /invoices/{id}/submit`) rather than `PATCH status`. Each action has its own authorization, validation and audit event.
+- **DTOs only.** JPA entities never leave the service layer. Request and response records live in each module's `api` package.
+- **No workspace IDs anywhere in the contract.** The workspace comes from the session cookie.
+- Unknown JSON properties → `400` (`FAIL_ON_UNKNOWN_PROPERTIES`).
+- Responses never expose internal session IDs, storage keys or other workspaces' data.
+
+## 2. Conventions
+
+### 2.1 Data formats
+
+| Kind | JSON format | Example |
+|---|---|---|
+| IDs | UUID string | `"0193f0c2-…"` |
+| Money amounts | **String**, 2 decimals | `"1250.00"` |
+| Unit prices | String, up to 4 decimals | `"100.0000"` |
+| Quantities | String, up to 3 decimals | `"10.000"` |
+| Currency | ISO 4217 code | `"EUR"` |
+| Business dates | ISO date | `"2026-03-01"` |
+| Instants | ISO-8601 UTC | `"2026-03-01T09:30:00Z"` |
+| Enums | UPPER_SNAKE string | `"PENDING_APPROVAL"` |
+
+*Why strings for money:* JavaScript numbers are binary floating point, so `0.1 + 0.2 ≠ 0.3`. The server
+parses decimal strings straight into `BigDecimal` and rejects more decimal places than allowed.
+
+### 2.2 Headers
+
+| Header | Direction | Purpose |
+|---|---|---|
+| `Cookie: fp_session` | request | Authentication (HttpOnly; set by the server) |
+| `X-CSRF-Token` | request | Required on POST/PUT/PATCH/DELETE (except `POST /demo/sessions`) |
+| `Idempotency-Key` | request | Required on `POST /purchase-orders/{id}/receipts`; optional on other creates |
+| `X-Request-Id` | response | Correlation ID, also included in error bodies as `requestId` |
+
+### 2.3 Pagination, sorting and filtering
+
+`GET` list endpoints accept `page` (0-based, default 0), `size` (default 20, max 100) and
+`sort=field,asc|desc`. Sort fields come from a per-endpoint allow-list; an unknown field → `400`.
+
+```json
+{
+  "items": [ { "...": "..." } ],
+  "page": { "number": 0, "size": 20, "totalElements": 57, "totalPages": 3 }
+}
+```
+
+A stable custom envelope (`PageResponse<T>`) is used instead of serialising Spring's `Page`, whose JSON shape
+isn't a stable contract. Offset pagination is enough for demo-scale data; cursor pagination is the noted
+upgrade path.
+
+### 2.4 Optimistic concurrency
+
+Mutable aggregates return a `version`. Update requests must send it back. A mismatch → `409` with code
+`VERSION_CONFLICT`, and the UI offers to reload.
+
+### 2.5 Errors (RFC 9457 problem details)
+
+```json
+{
+  "type": "about:blank",
+  "title": "Unprocessable business request",
+  "status": 422,
+  "detail": "Received quantity would exceed the ordered quantity on line 2.",
+  "code": "OVER_RECEIPT",
+  "requestId": "6f1c…",
+  "errors": [ { "field": "lines[1].quantity", "message": "Exceeds remaining quantity 4.000" } ]
+}
+```
+
+| Status | When | Example `code` |
+|---|---|---|
+| 400 | Malformed JSON, field validation, unknown property, bad sort | `VALIDATION_FAILED` |
+| 401 | No or invalid or expired session | `SESSION_REQUIRED` |
+| 403 | Authenticated but wrong role; CSRF failure | `FORBIDDEN_ROLE`, `CSRF_INVALID` |
+| 404 | Not found **or in another workspace** (indistinguishable) | `NOT_FOUND` |
+| 409 | Invalid state transition, version conflict, duplicate key, self-approval | `INVALID_STATE`, `VERSION_CONFLICT`, `DUPLICATE_SUPPLIER_CODE`, `SELF_APPROVAL_NOT_ALLOWED` |
+| 413 | Upload too large | `FILE_TOO_LARGE` |
+| 415 | Unsupported media type | `UNSUPPORTED_MEDIA_TYPE` |
+| 422 | Valid request that breaks a business rule | `OVER_RECEIPT`, `REFERENCE_NOT_FOUND`, `SUPPLIER_INACTIVE`, `MATCHING_FAILED` |
+| 429 | Rate limit | `RATE_LIMITED` (+ `Retry-After`) |
+| 503 | Demo capacity reached | `DEMO_CAPACITY_REACHED` |
+| 500 | Unexpected | `INTERNAL_ERROR` (generic text only) |
+
+The boundary between `400` and `422`: `400` covers errors that can be checked from the request alone
+(format, required fields, ranges). `422` covers errors that need database state (references, quantities,
+supplier status).
+
+### 2.6 Idempotency
+
+When a client sends `Idempotency-Key` (a UUID), the server stores the key with a request hash and the
+response for 24 hours:
+- same key + same request → the stored response is replayed
+- same key + different request → `409 IDEMPOTENCY_KEY_REUSED`
+
+It is required for goods receipts, because a double-submitted receipt would double the received quantity.
+State transitions (`submit`, `approve`) are naturally idempotent-safe: a repeated call gets `409 INVALID_STATE`.
+
+---
+
+## 3. Endpoints
+
+Legend: **Role** = `C` requires AP_CLERK, `A` requires APPROVER, `Any` = any signed-in identity,
+`Public` = no session. An actor may hold both roles (Finance Manager).
+Audit actions written by each endpoint are listed in §5.
+
+### 3.1 Demo session and workspace
+
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| POST | `/demo/sessions` | Public | Start a demo: workspace + actors + seed + session. **201** + `Set-Cookie` |
+| GET | `/demo/session` | Any | Current identity, actors, expiry, CSRF token. **401** if none |
+| DELETE | `/demo/session` | Any | End the demo (revoke, expire workspace, clear cookie). **204** |
+| PUT | `/demo/session/actor` | Any | Switch identity. **200** + rotated cookie |
+| POST | `/demo/workspace/reset` | Any | Atomic reset. **200** + rotated cookie |
+
+`SessionResponse` (returned by all of the above except DELETE):
+
+```json
+{
+  "actor": { "id": "…", "displayName": "Jordan Lee", "title": "AP Clerk", "roles": ["AP_CLERK"] },
+  "availableActors": [
+    { "id": "…", "displayName": "Jordan Lee", "title": "AP Clerk", "roles": ["AP_CLERK"] },
+    { "id": "…", "displayName": "Sam Rivera", "title": "Approver", "roles": ["APPROVER"] },
+    { "id": "…", "displayName": "Morgan Diaz", "title": "Finance Manager", "roles": ["AP_CLERK", "APPROVER"] }
+  ],
+  "workspace": { "seedVersion": 1, "createdAt": "…", "expiresAt": "…" },
+  "sessionExpiresAt": "…",
+  "csrfToken": "q0Zr…"
+}
+```
+
+The workspace UUID is deliberately not included. The client has no use for it.
+
+| Request | Validation |
+|---|---|
+| `PUT /demo/session/actor` `{ "actorId": "uuid" }` | Required; must be an actor of the session's workspace, otherwise `404` |
+| `POST /demo/workspace/reset` `{ "confirmation": "RESET" }` | Must equal `"RESET"` exactly, otherwise `400` |
+
+### 3.2 Dashboard (BR-12)
+
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| GET | `/dashboard/summary` | Any | Counts and totals computed live from workspace records |
+
+```json
+{
+  "invoices": { "draft": 2, "pendingApproval": 1, "approved": 0, "rejected": 1, "paymentReady": 1 },
+  "openExceptions": 2,
+  "purchaseOrders": { "draft": 1, "open": 2, "received": 1 },
+  "totalsByCurrency": [ { "currency": "EUR", "pendingApprovalAmount": "1250.00", "paymentReadyAmount": "980.00" } ],
+  "recentActivity": [ { "occurredAt": "…", "summary": "Sam Rivera approved AP-000001", "entityType": "INVOICE", "entityId": "…" } ]
+}
+```
+
+Totals are grouped **by currency**, because amounts in different currencies are never added together.
+
+### 3.3 Suppliers (BR-03) — first complete feature
+
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| GET | `/suppliers?status=&q=&page=&size=&sort=` | Any | List; `q` searches code/name; sort `name`, `supplierCode`, `createdAt` |
+| POST | `/suppliers` | C | Create (status `ACTIVE`). **201** + `Location` |
+| GET | `/suppliers/{id}` | Any | Detail |
+| PUT | `/suppliers/{id}` | C | Update editable fields (requires `version`) |
+| POST | `/suppliers/{id}/deactivate` | C | `ACTIVE → INACTIVE` |
+| POST | `/suppliers/{id}/reactivate` | C | `INACTIVE → ACTIVE` |
+
+There is no `DELETE`: suppliers are deactivated, not deleted (WF-02).
+
+`CreateSupplierRequest` / `UpdateSupplierRequest`:
+
+| Field | Rules |
+|---|---|
+| `supplierCode` | Create only (immutable afterwards). Required, `^[A-Z0-9-]{3,20}$`, unique in workspace → `409 DUPLICATE_SUPPLIER_CODE` |
+| `name` | Required, trimmed, 2–200 chars |
+| `contactName` | Optional, ≤ 120 |
+| `contactEmail` | Optional, valid e-mail, domain `example.com`, `example.org` or `*.test` |
+| `defaultCurrency` | Required, one of `USD`, `EUR`, `GBP` |
+| `paymentTermsDays` | Required integer 0–180 |
+| `version` | Update only, required |
+
+`SupplierResponse`: `id, supplierCode, name, contactName, contactEmail, defaultCurrency, paymentTermsDays,
+status, version, createdAt, updatedAt`. Deactivate/reactivate on the wrong status → `409 INVALID_STATE`.
+
+### 3.4 Purchase orders (BR-04)
+
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| GET | `/purchase-orders?status=&supplierId=&q=&page=&size=&sort=` | Any | List with derived total |
+| POST | `/purchase-orders` | C | Create `DRAFT` with lines |
+| GET | `/purchase-orders/{id}` | Any | Detail with lines and per-line `orderedQty`, `receivedQty`, `invoicedQty` |
+| PUT | `/purchase-orders/{id}` | C | Replace header + lines (`DRAFT` only, `version`) |
+| DELETE | `/purchase-orders/{id}` | C | Discard draft (`DRAFT` only). **204** |
+| POST | `/purchase-orders/{id}/issue` | C | `DRAFT → ISSUED` |
+| POST | `/purchase-orders/{id}/cancel` | C | `ISSUED` without receipts → `CANCELLED`; body `{ "reason": "…" }` (10–500 chars) |
+
+`CreatePurchaseOrderRequest`: `supplierId` (scoped lookup; must be `ACTIVE` → otherwise `422`), `currency`
+(allowed set), `orderDate`, `expectedDeliveryDate?` (≥ orderDate), `notes?` (≤ 1000), and `lines[1..50]`.
+Each line has `itemCode?`, `description` (1–300), `quantity` (> 0, ≤ 3 dp), `unitOfMeasure` (1–10) and
+`unitPrice` (≥ 0, ≤ 4 dp). Line numbers and amounts are assigned by the server.
+
+### 3.5 Goods receipts (BR-05)
+
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| POST | `/purchase-orders/{id}/receipts` | C | Post a receipt. **Idempotency-Key required** |
+| GET | `/purchase-orders/{id}/receipts` | Any | Receipts for one PO |
+| GET | `/goods-receipts?purchaseOrderId=&from=&to=&page=&size=` | Any | All receipts |
+| GET | `/goods-receipts/{id}` | Any | Detail |
+
+`CreateGoodsReceiptRequest`: `receivedDate` (not in the future; ≥ PO order date), `notes?`, and
+`lines[1..50]`, each `{ purchaseOrderItemId, quantity > 0 }` with no duplicate line IDs. Over-receipt →
+`422 OVER_RECEIPT` with per-line errors. PO not issued → `409 INVALID_STATE`.
+
+### 3.6 Invoices (BR-06)
+
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| GET | `/invoices?status=&matchStatus=&supplierId=&q=&page=&size=&sort=` | Any | List |
+| POST | `/invoices` | C | Create `DRAFT` |
+| GET | `/invoices/{id}` | Any | Detail: lines, latest matching result, open exceptions, approval history, documents |
+| PUT | `/invoices/{id}` | C | Replace header + lines (`DRAFT` only, `version`) |
+| DELETE | `/invoices/{id}` | C | Discard draft. **204** |
+| POST | `/invoices/{id}/documents` | C | Upload (multipart `file`). **201** |
+| GET | `/invoices/{id}/documents/{documentId}/content` | Any | Download (attachment, nosniff) |
+| POST | `/invoices/{id}/revise` | C | `REJECTED → DRAFT` (revision + 1) |
+| POST | `/invoices/{id}/payment-ready` | C | `APPROVED → PAYMENT_READY` |
+
+`CreateInvoiceRequest`:
+
+| Field | Rules |
+|---|---|
+| `supplierId` | Required, scoped, `ACTIVE` |
+| `purchaseOrderId` | Optional (missing → `PO_NOT_FOUND` at matching), scoped |
+| `invoiceNumber` | Required, 1–50 chars |
+| `invoiceDate` / `dueDate?` | `dueDate ≥ invoiceDate` |
+| `currency` | Allowed set |
+| `subtotalAmount`, `taxAmount`, `totalAmount` | Required, ≥ 0, ≤ 2 dp, as printed on the invoice |
+| `lines[1..50]` | `purchaseOrderItemId?` (scoped), `description` 1–300, `quantity > 0`, `unitPrice ≥ 0` |
+
+### 3.7 Matching (BR-07)
+
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| POST | `/invoices/{id}/match` | C | Run matching on a `DRAFT` (does not change workflow status) |
+| GET | `/invoices/{id}/matching-results?page=&size=` | Any | History of runs |
+| GET | `/matching-results/{id}` | Any | One run with discrepancies and input snapshot |
+
+`MatchingResultResponse`:
+
+```json
+{
+  "id": "…", "runNumber": 3, "rulesVersion": 1, "outcome": "EXCEPTION", "trigger": "MANUAL",
+  "checkedAt": "…", "checkedBy": { "displayName": "Jordan Lee", "title": "AP Clerk" },
+  "discrepancies": [
+    { "code": "QUANTITY_EXCEEDS_RECEIPTS", "severity": "BLOCKING", "invoiceLine": 1, "poLine": 1,
+      "expected": "6.000", "actual": "10.000",
+      "message": "Invoiced 10.000 but only 6.000 received and not yet billed." }
+  ],
+  "exceptionsOpened": 1, "exceptionsResolved": 0
+}
+```
+
+### 3.8 Exceptions (BR-08)
+
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| GET | `/exceptions?status=&code=&invoiceId=&page=&size=&sort=` | Any | Work queue (default `status=OPEN`) |
+| GET | `/exceptions/{id}` | Any | Detail with notes and the related discrepancy |
+| POST | `/exceptions/{id}/notes` | C | Add investigation note `{ "note": "3–1000 chars" }` |
+
+There is no "resolve" endpoint: exceptions clear by fixing data and re-running matching (WF-41).
+
+### 3.9 Submission and approvals (BR-09)
+
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| POST | `/invoices/{id}/submit` | C | Re-run matching in the same transaction; if `MATCHED` → create `PENDING` request. If not → `422 MATCHING_FAILED` with the result |
+| GET | `/approval-requests?status=&page=&size=&sort=` | Any | Queue (default `PENDING`, oldest first) |
+| GET | `/approval-requests/{id}` | Any | Request, invoice summary, evidence (matching result), decision |
+| POST | `/approval-requests/{id}/approve` | A | `{ "comment"?: "≤ 500" }` |
+| POST | `/approval-requests/{id}/reject` | A | `{ "reason": "10–500 chars" }` |
+
+Errors: `409 SELF_APPROVAL_NOT_ALLOWED`, `409 INVALID_STATE` (already decided), `422 OPEN_EXCEPTIONS`.
+
+### 3.10 Audit (BR-10)
+
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| GET | `/audit-events?entityType=&entityId=&action=&actorId=&from=&to=&page=&size=` | Any | Timeline, newest first |
+
+`AuditEventResponse`: `id, occurredAt, actor { displayName, roles } | SYSTEM, action, entityType, entityId,
+entityLabel, summary, changes`. Changes come from allow-listed fields only.
+
+### 3.11 Phase 6 placeholders (not designed in detail)
+
+`POST /invoices/extractions` (upload → extraction), `GET /invoices/extractions/{id}`,
+`POST /invoices/extractions/{id}/confirm` (creates a `DRAFT`), and `POST /assistant/questions`.
+
+---
+
+## 4. Authorization matrix
+
+| Capability | AP_CLERK | APPROVER |
+|---|---|---|
+| Read everything in own workspace | ✅ | ✅ |
+| Session: switch actor, reset, end | ✅ | ✅ |
+| Suppliers, POs, receipts, invoices: create/edit/transition | ✅ | ❌ 403 |
+| Run matching, add exception notes | ✅ | ❌ 403 |
+| Submit invoice, revise, mark payment-ready | ✅ | ❌ 403 |
+| Approve / reject | ❌ 403 | ✅ (not own submission → 409) |
+
+The Finance Manager holds both columns' permissions. Identity-based maker-checker then prevents approving
+their own submissions.
+
+---
+
+## 5. Audit events per endpoint
+
+| Endpoint | Action(s) |
+|---|---|
+| Start session / switch actor / reset / end | `SESSION_STARTED`, `ACTOR_SWITCHED`, `WORKSPACE_RESET`, `SESSION_ENDED` |
+| Suppliers | `SUPPLIER_CREATED`, `SUPPLIER_UPDATED`, `SUPPLIER_DEACTIVATED`, `SUPPLIER_REACTIVATED` |
+| Purchase orders | `PO_CREATED`, `PO_UPDATED`, `PO_DRAFT_DISCARDED`, `PO_ISSUED`, `PO_CANCELLED` |
+| Receipts | `GOODS_RECEIVED` |
+| Invoices | `INVOICE_CREATED`, `INVOICE_UPDATED`, `INVOICE_DRAFT_DISCARDED`, `INVOICE_DOCUMENT_UPLOADED`, `INVOICE_REVISED`, `INVOICE_PAYMENT_READY` |
+| Matching / exceptions | `MATCHING_RUN`, `EXCEPTION_OPENED`, `EXCEPTION_RESOLVED`, `EXCEPTION_NOTE_ADDED` |
+| Approval | `INVOICE_SUBMITTED`, `INVOICE_APPROVED`, `INVOICE_REJECTED` |
+
+Audit rows are written in the **same transaction** as the change. If the change rolls back, so does its
+audit, and an audit write failure fails the request. This is consistency over decoupling; asynchronous
+events would add a failure window without any benefit at this scale.
+
+---
+
+## 6. Documentation
+
+**Proposal:** springdoc-openapi (needs approval) generates `/v3/api-docs` and Swagger UI from the
+controllers. It is enabled in dev and published as a static export for the portfolio, which satisfies
+"API documentation" in project-overview. The Markdown contract here stays the design source until the
+code exists.
