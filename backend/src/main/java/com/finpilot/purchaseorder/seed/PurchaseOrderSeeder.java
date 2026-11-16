@@ -20,7 +20,7 @@ import com.finpilot.supplier.seed.SeededSuppliers;
 
 /**
  * Seed version 3: five fictional purchase orders shaped for the BRD §8 demo scenarios (business-workflows §5.1).
- * Receipts and invoices for PO-000001..PO-000004 are added by later seeders; PO-000005 stays a draft to demonstrate
+ * Receipts (seed v4, {@code GoodsReceiptSeeder}) and invoices for PO-000001..PO-000004 are added by later seeders; PO-000005 stays a draft to demonstrate
  * issuing. Numbers come from the workspace sequence, so the visitor's first own PO is PO-000006.
  */
 @Component

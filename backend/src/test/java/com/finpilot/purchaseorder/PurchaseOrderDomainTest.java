@@ -114,4 +114,38 @@ class PurchaseOrderDomainTest {
         assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.CANCELLED);
         assertThat(order.getCancelReason()).isEqualTo("Supplier went out of business");
     }
+
+    @Test
+    void receiptsDriveTheStatusAndAPartlyReceivedOrderCanBeShortClosed() {
+        PurchaseOrderEntity order = PurchaseOrderEntity.createDraft(workspace, "PO-000006", draft(line("10", "10")),
+                actor, T0);
+        assertThatThrownBy(() -> order.recordReceipt(false, actor, T0)).isInstanceOf(IllegalStateException.class);
+        order.issue(actor, T0);
+        assertThatThrownBy(() -> order.close("Nothing received yet, so no", actor, T0))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(order.recordReceipt(false, actor, T0)).isEqualTo(PurchaseOrderStatus.ISSUED);
+        assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.PARTIALLY_RECEIVED);
+        assertThat(order.recordReceipt(false, actor, T0)).as("no change, no event").isNull();
+        assertThatThrownBy(() -> order.cancel("Goods already arrived here", actor, T0))
+                .isInstanceOf(IllegalStateException.class);
+
+        order.close("  Remaining pallets will not be delivered  ", actor, T0);
+        assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.CLOSED);
+        assertThat(order.getCloseReason()).isEqualTo("Remaining pallets will not be delivered");
+        assertThat(order.getClosedAt()).isEqualTo(T0);
+        assertThatThrownBy(() -> order.recordReceipt(true, actor, T0)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void aFullReceiptCompletesTheOrder() {
+        PurchaseOrderEntity order = PurchaseOrderEntity.createDraft(workspace, "PO-000007", draft(line("1", "10")),
+                actor, T0);
+        order.issue(actor, T0);
+
+        assertThat(order.recordReceipt(true, actor, T0)).isEqualTo(PurchaseOrderStatus.ISSUED);
+        assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.RECEIVED);
+        assertThatThrownBy(() -> order.close("Fully received orders stay received", actor, T0))
+                .isInstanceOf(IllegalStateException.class);
+    }
 }

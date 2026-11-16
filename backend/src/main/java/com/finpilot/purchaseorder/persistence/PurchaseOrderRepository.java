@@ -8,11 +8,14 @@ import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 import com.finpilot.purchaseorder.domain.PurchaseOrderStatus;
+
+import jakarta.persistence.LockModeType;
 
 /**
  * Workspace-owned repository (scoped access only; checked by {@code WorkspaceIsolationArchitectureTest}).
@@ -24,6 +27,15 @@ public interface PurchaseOrderRepository extends Repository<PurchaseOrderEntity,
     PurchaseOrderEntity saveAndFlush(PurchaseOrderEntity order);
 
     Optional<PurchaseOrderEntity> findByWorkspaceIdAndId(UUID workspaceId, UUID id);
+
+    /**
+     * Same lookup with {@code SELECT … FOR UPDATE}: serialises everything that consumes this order's quantities
+     * (receipts now, invoice submission later). Lock order: purchase order first (database-constraints §5).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM PurchaseOrderEntity p WHERE p.workspaceId = :workspaceId AND p.id = :id")
+    Optional<PurchaseOrderEntity> findForUpdateByWorkspaceIdAndId(@Param("workspaceId") UUID workspaceId,
+            @Param("id") UUID id);
 
     /** Discards a draft; its lines go with it (cascade). Returns the number of orders deleted. */
     long deleteByWorkspaceIdAndId(UUID workspaceId, UUID id);

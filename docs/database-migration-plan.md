@@ -29,8 +29,8 @@ tested against `finpilot_test` and committed in its own roadmap slice, and only 
 | V4 | `suppliers` | 4 | Applied |
 | V5 | `purchase_orders`, `purchase_order_items` | 5 | Applied (`fce1c99`) |
 | V6 | `demo_seed_versions` + FK from `demo_workspaces.seed_version` | 5 | Applied (Phase 5 slice 2) |
-| V7 | `goods_receipts` (with `UNIQUE (workspace_id, id, purchase_order_id)`), `goods_receipt_items` | 6 | Planned |
-| V8 | `invoices`, `invoice_items`, `invoice_documents`; generic `reject_update()` trigger function | 7 | Planned |
+| V7 | `goods_receipts` (with `UNIQUE (workspace_id, id, purchase_order_id)`), `goods_receipt_items`; generic `reject_update()` trigger function; seed version 4 row | 5 | Applied (Phase 5 slice 4) |
+| V8 | `invoices`, `invoice_items`, `invoice_documents` | 7 | Planned |
 | V9 | `matching_rule_versions` (seeded v1), `matching_runs`, `matching_line_results`, `matching_discrepancies` | 8 | Planned |
 | V10 | `ap_exceptions`, `ap_exception_events` | 8 | Planned |
 | V11 | `approval_requests`, `approval_decisions` | 9 | Planned |
@@ -58,9 +58,11 @@ newest row must match; a test asserts this.
 
 **V7 — goods receipts.** Relies on V5's `(workspace_id, purchase_order_id, id)` key on `purchase_order_items` and adds
 `(workspace_id, id, purchase_order_id)` on `goods_receipts`. Together they make the same-parent FK possible ("a receipt
-line refers to a line of the receipt's own PO"). The short-close transition (`CLOSED`, D-D2) is implemented here.
+line refers to a line of the receipt's own PO"). It also introduces the reusable `reject_update()` trigger
+function (receipts are immutable, WF-23) and the catalogue row for seed version 4. The short-close transition
+(`CLOSED`, D-D2) ships in the same slice.
 
-**V8 — invoices.** Introduces `reject_update()` as a reusable function, so V3's audit-specific function is left as it is.
+**V8 — invoices.** Reuses V7's `reject_update()` trigger function (V3's audit-specific function is left as it is).
 The partial unique index on accepted invoice numbers and the `payment_ready_at` CHECK land here.
 
 **V9 — matching.** Seeds `matching_rule_versions` with version 1 (tolerances from business-requirements). Any later

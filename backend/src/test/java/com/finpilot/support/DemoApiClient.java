@@ -5,6 +5,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -38,6 +39,12 @@ public class DemoApiClient {
     }
 
     public Response send(String method, String path, String sessionToken, String csrfToken, String jsonBody) {
+        return send(method, path, sessionToken, csrfToken, jsonBody, Map.of());
+    }
+
+    /** Same, with extra request headers (e.g. {@code Idempotency-Key}). */
+    public Response send(String method, String path, String sessionToken, String csrfToken, String jsonBody,
+            Map<String, String> headers) {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path))
                 .method(method, jsonBody == null
                         ? HttpRequest.BodyPublishers.noBody()
@@ -51,6 +58,7 @@ public class DemoApiClient {
         if (csrfToken != null) {
             builder.header("X-CSRF-Token", csrfToken);
         }
+        headers.forEach(builder::header);
         try {
             HttpResponse<String> response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             return new Response(response.statusCode(), response.body(),

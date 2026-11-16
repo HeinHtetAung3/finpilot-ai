@@ -24,6 +24,7 @@ import com.finpilot.common.web.ApiException;
 import com.finpilot.common.web.PageRequests;
 import com.finpilot.common.web.PageResponse;
 import com.finpilot.purchaseorder.api.PurchaseOrderRequests.CancelRequest;
+import com.finpilot.purchaseorder.api.PurchaseOrderRequests.CloseRequest;
 import com.finpilot.purchaseorder.api.PurchaseOrderRequests.PurchaseOrderRequest;
 import com.finpilot.purchaseorder.api.PurchaseOrderResponses.PurchaseOrderResponse;
 import com.finpilot.purchaseorder.api.PurchaseOrderResponses.PurchaseOrderSummaryResponse;
@@ -110,6 +111,12 @@ public class PurchaseOrderController {
     public PurchaseOrderResponse cancel(@AuthenticationPrincipal DemoPrincipal principal, @PathVariable UUID id,
             @Valid @RequestBody CancelRequest request) {
         return PurchaseOrderResponse.from(orders.cancel(principal, id, request.reason()));
+    }
+
+    @PostMapping("/{id}/close")
+    public PurchaseOrderResponse close(@AuthenticationPrincipal DemoPrincipal principal, @PathVariable UUID id,
+            @Valid @RequestBody CloseRequest request) {
+        return PurchaseOrderResponse.from(orders.close(principal, id, request.reason()));
     }
 
     private static PurchaseOrderStatus parseStatus(String status) {

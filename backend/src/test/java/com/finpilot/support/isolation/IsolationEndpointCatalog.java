@@ -1,8 +1,11 @@
 package com.finpilot.support.isolation;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
@@ -211,6 +214,60 @@ public final class IsolationEndpointCatalog {
                                 "{\"reason\":\"Cancelled by somebody else entirely\"}"),
                         404))));
 
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/purchase-orders/{id}/close"),
+                Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B short-closes A's partly received purchase order",
+                        w -> w.api().send("POST", "/api/v1/purchase-orders/" + w.victimPurchaseOrderId("PO-000002")
+                                + "/close", w.attacker().token(), w.attacker().csrfToken(),
+                                "{\"reason\":\"Closed by somebody else entirely\"}"),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/purchase-orders/{id}/receipts"),
+                Exposure.WORKSPACE_REFERENCE,
+                List.of(
+                        new Attack("B receives goods on A's purchase order",
+                                w -> w.api().send("POST", "/api/v1/purchase-orders/"
+                                        + w.victimPurchaseOrderId("PO-000002") + "/receipts", w.attacker().token(),
+                                        w.attacker().csrfToken(), receiptBody(w.victimPurchaseOrderLineId("PO-000002")),
+                                        Map.of("Idempotency-Key", "isolation-probe-1")),
+                                404),
+                        // I-3: B's own order, but a line id of A's order in the body.
+                        new Attack("B receives A's PO line on its own purchase order",
+                                w -> w.api().send("POST", "/api/v1/purchase-orders/"
+                                        + w.attackerPurchaseOrderId("PO-000002") + "/receipts", w.attacker().token(),
+                                        w.attacker().csrfToken(), receiptBody(w.victimPurchaseOrderLineId("PO-000002")),
+                                        Map.of("Idempotency-Key", "isolation-probe-2")),
+                                422),
+                        new Attack("B posts a receipt on its own purchase order",
+                                w -> w.api().send("POST", "/api/v1/purchase-orders/"
+                                        + w.attackerPurchaseOrderId("PO-000002") + "/receipts", w.attacker().token(),
+                                        w.attacker().csrfToken(),
+                                        receiptBody(w.attackerPurchaseOrderLineId("PO-000002")),
+                                        Map.of("Idempotency-Key", "isolation-probe-3")),
+                                201))));
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/purchase-orders/{id}/receipts"),
+                Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B reads receiving progress of A's purchase order",
+                        w -> w.api().send("GET", "/api/v1/purchase-orders/" + w.victimPurchaseOrderId("PO-000002")
+                                + "/receipts", w.attacker().token(), null, null),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/goods-receipts"), Exposure.CALLER_SESSION, List.of(
+                new Attack("B lists goods receipts (only B's appear)",
+                        w -> w.api().send("GET", "/api/v1/goods-receipts?size=100", w.attacker().token(), null, null),
+                        200),
+                new Attack("B filters goods receipts by A's purchase order (empty page)",
+                        w -> w.api().send("GET", "/api/v1/goods-receipts?purchaseOrderId="
+                                + w.victimPurchaseOrderId("PO-000002"), w.attacker().token(), null, null),
+                        200))));
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/goods-receipts/{id}"), Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B reads A's goods receipt",
+                        w -> w.api().send("GET", "/api/v1/goods-receipts/" + w.victimReceiptId("GR-000002"),
+                                w.attacker().token(), null, null),
+                        404))));
+
         entries.add(new Entry(new ApiEndpoint("DELETE", "/api/v1/demo/session"), Exposure.CALLER_SESSION, List.of(
                 new Attack("B ends its own demo",
                         w -> w.api().send("DELETE", "/api/v1/demo/session", w.attacker().token(),
@@ -225,6 +282,12 @@ public final class IsolationEndpointCatalog {
                 {"supplierId":"%s","currency":"USD","orderDate":"2026-01-10",%s
                  "lines":[{"description":"Isolation probe","quantity":"1","unitOfMeasure":"EA","unitPrice":"1.00"}]}"""
                 .formatted(supplierId, version == null ? "" : "\"version\":" + version + ",");
+    }
+
+    private static String receiptBody(String purchaseOrderItemId) {
+        return """
+                {"receivedDate":"%s","lines":[{"purchaseOrderItemId":"%s","quantity":"1"}]}"""
+                .formatted(LocalDate.now(ZoneOffset.UTC), purchaseOrderItemId);
     }
 
     private static Attack switchToVictimActor(String title) {

@@ -174,6 +174,25 @@ public class PurchaseOrderService {
         return detail(principal, order);
     }
 
+    /** Short close of a partly received order (D-D2): the open quantity will not be delivered or invoiced. */
+    @Transactional
+    @PreAuthorize(Roles.AP_CLERK)
+    public Detail close(DemoPrincipal principal, UUID id, String reason) {
+        PurchaseOrderEntity order = load(principal, id);
+        if (order.getStatus() != PurchaseOrderStatus.PARTIALLY_RECEIVED) {
+            throw ApiException.conflict("INVALID_STATE",
+                    "Only a partially received purchase order can be closed; cancel an issued order instead.");
+        }
+        order.close(reason, principal.actorId(), now());
+        order = orders.saveAndFlush(order);
+        audit.record(AuditActor.of(principal), event("PO_CLOSED", order)
+                .summary("Purchase order " + order.getPoNumber() + " closed before full receipt")
+                .change("status", PurchaseOrderStatus.PARTIALLY_RECEIVED, PurchaseOrderStatus.CLOSED)
+                .change("closeReason", null, order.getCloseReason())
+                .build());
+        return detail(principal, order);
+    }
+
     // --- helpers ---
 
     private PurchaseOrderEntity load(DemoPrincipal principal, UUID id) {
@@ -215,7 +234,8 @@ public class PurchaseOrderService {
         BigDecimal total = o.total();
         return new Detail(o.getId(), o.getPoNumber(), supplier, o.getCurrency(), o.getOrderDate(),
                 o.getExpectedDeliveryDate(), o.getStatus(), o.getNotes(), total, lines, o.getVersion(),
-                o.getIssuedAt(), o.getCancelledAt(), o.getCancelReason(), o.getCreatedAt(), o.getUpdatedAt());
+                o.getIssuedAt(), o.getCancelledAt(), o.getCancelReason(), o.getClosedAt(), o.getCloseReason(),
+                o.getCreatedAt(), o.getUpdatedAt());
     }
 
     private static AuditEvent.Builder event(String action, PurchaseOrderEntity order) {

@@ -62,7 +62,7 @@ class PurchaseOrderIT {
         assertThat(page.get("items").findValuesAsString("poNumber"))
                 .containsExactly("PO-000005", "PO-000004", "PO-000003", "PO-000002", "PO-000001");
         JsonNode po1 = page.get("items").get(4);
-        assertThat(po1.get("status").asString()).isEqualTo("ISSUED");
+        assertThat(po1.get("status").asString()).isEqualTo("RECEIVED"); // seed v4 receipts
         assertThat(po1.get("totalAmount").isString()).isTrue();
         assertThat(po1.get("totalAmount").asString()).isEqualTo("619.00");
         assertThat(po1.get("lineCount").asInt()).isEqualTo(2);
@@ -172,7 +172,7 @@ class PurchaseOrderIT {
 
     @Test
     void issuedOrdersAreFrozen() {
-        String id = poId("PO-000001");
+        String id = poId("PO-000001"); // issued, then fully received by the seed
 
         assertThat(code(put(id, body(supplierId("HARBOR-01"), "GBP", oneLine(), 1L)))).isEqualTo("INVALID_STATE");
         assertThat(code(send("DELETE", POS + "/" + id, null))).isEqualTo("INVALID_STATE");
@@ -198,6 +198,28 @@ class PurchaseOrderIT {
                 .isEqualTo("INVALID_STATE");
 
         assertThat(audit(id)).containsExactly("PO_ISSUED", "PO_CANCELLED");
+    }
+
+    @Test
+    void aPartlyReceivedOrderCanBeClosedWithAReasonButNotCancelled() {
+        String partial = poId("PO-000002"); // 6 of 10 received (seed v4)
+
+        assertThat(code(send("POST", POS + "/" + partial + "/cancel",
+                "{\"reason\":\"Goods were already received\"}"))).isEqualTo("INVALID_STATE");
+        assertThat(send("POST", POS + "/" + partial + "/close", "{\"reason\":\"short\"}").status()).isEqualTo(400);
+
+        JsonNode closed = send("POST", POS + "/" + partial + "/close",
+                "{\"reason\":\"Carrier cannot deliver the remaining 4 pallets\"}").jsonBody();
+        assertThat(closed.get("status").asString()).isEqualTo("CLOSED");
+        assertThat(closed.get("closeReason").asString()).startsWith("Carrier cannot deliver");
+        assertThat(closed.get("closedAt").isNull()).isFalse();
+        assertThat(audit(partial)).containsExactly("PO_CLOSED");
+
+        // Fully received and draft orders cannot be closed.
+        assertThat(code(send("POST", POS + "/" + poId("PO-000001") + "/close",
+                "{\"reason\":\"Nothing left to deliver here\"}"))).isEqualTo("INVALID_STATE");
+        assertThat(code(send("POST", POS + "/" + poId("PO-000005") + "/close",
+                "{\"reason\":\"A draft cannot be closed at all\"}"))).isEqualTo("INVALID_STATE");
     }
 
     @Test
@@ -248,8 +270,7 @@ class PurchaseOrderIT {
 
     @Test
     void theDatabaseRequiresAReasonAndTimestampForAClosedOrder() {
-        String id = jdbc.queryForObject("SELECT id::text FROM purchase_orders WHERE workspace_id = ?"
-                + " AND status = 'ISSUED' LIMIT 1", String.class, workspace);
+        String id = poId("PO-000002"); // partially received
 
         assertThatThrownBy(() -> jdbc.update("UPDATE purchase_orders SET status = 'CLOSED' WHERE id = ?::uuid", id))
                 .isInstanceOf(DataIntegrityViolationException.class)

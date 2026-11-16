@@ -1,6 +1,6 @@
 # FinPilot AI — Implementation Progress
 
-**Last verified:** 2026-11-16, against the repository after Phase 5 slice 3 (purchase-order screens). Status here is derived from the code, Git history and **test runs actually executed**; when this file
+**Last verified:** 2026-11-16, against the repository after Phase 5 slice 4 (goods-receipt backend). Status here is derived from the code, Git history and **test runs actually executed**; when this file
 and the repository disagree, the repository wins.
 
 Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritative, Phase 1–11).
@@ -9,8 +9,8 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 5 — purchase orders and goods receipts: slices 1–3 implemented and verified. |
-| **Next recommended task** | Phase 5 slice 4 — goods receipts backend (`V7`), with the short-close (`CLOSED`) transition. |
+| **Current phase** | Phase 5 — purchase orders and goods receipts: slices 1–4 implemented and verified. |
+| **Next recommended task** | Phase 5 slice 5 — receipt screens and per-line progress on the PO detail, plus the close action in the UI. |
 | **Blocked on** | Nothing. |
 
 ## Phase status
@@ -52,7 +52,8 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 5.1 PO backend | ✅ | `V5__purchase_orders.sql` aligned with the approved design (composite keys, same-parent key for receipt/invoice lines, line-amount CHECK, `CLOSED` status with `closed_at`/`close_reason` CHECKs per D-D2); `purchaseorder` module: draft create/replace lines (version check), issue, cancel with reason, discard draft, list/detail with derived totals, `PO-000001` numbering, audit, PO seeder (seed v3), isolation attacks; shared `Money` and `PendingChanges` | this commit |
 | 5.2 Seed versions | ✅ | `V6__demo_seed_versions.sql`: global catalogue (versions 1–3 back-filled), FK from `demo_workspaces.seed_version` added `NOT VALID` then validated; `SeedVersionCatalogIT` (4) checks the catalogue matches `SEED_VERSION`, unknown versions are rejected, in-use versions cannot be removed, FK validated | this commit |
 | 5.3 PO screens | ✅ | `/app/purchase-orders` list (number search, status and supplier filters and page in the URL, server totals), detail (lines, derived total, issue/discard draft with confirmation, cancel with a 10–500 character reason, approver read-only, 404 page), create/edit draft form (line editor with add/remove, active suppliers only, supplier currency default, exact BigInt line-amount and total preview with HALF_UP, server field errors mapped to `lines.N.field`, version conflict with reload, issued orders not editable); shared `FormField`, `lib/decimal.ts`; nav and home links | this commit |
-| 5.4 Goods receipts | ⏳ | Per roadmap; short close (`CLOSED`) transition lands with receipts | — |
+| 5.4 Goods receipts backend | ✅ | `V7__goods_receipts.sql` (same-parent composite FKs, immutable rows via `reject_update()` triggers, INCLUDE index for cumulative quantities, seed v4 catalogue row); `goodsreceipt` module: post under the PO row lock (`SELECT … FOR UPDATE`) with whole-receipt `422 OVER_RECEIPT` and per-line errors, `Idempotency-Key` required, received-date rule, PO status `PARTIALLY_RECEIVED`/`RECEIVED`, `GR-000001` numbering, `GOODS_RECEIVED` audit; receiving overview, list (PO and date filters) and detail; PO short close `POST /purchase-orders/{id}/close` (D-D2); `PurchaseOrderReceiving` contract (receipt module never uses PO persistence); seed v4 receipts; `ApiException.withErrors`; isolation catalogue +5 endpoints | this commit |
+| 5.5 Receipt screens | ⏳ | Receive form, receipts list/detail, PO line progress, close action | — |
 
 Shared pieces added for every later module: `PageResponse` / `PageRequests` (paging envelope, sort allow-list),
 `CurrencyCode`, `@ExampleDomainEmail`.
@@ -65,8 +66,8 @@ correlation in logs and audit, per-session mutation rate limit.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend unit + web slice | `mvnw verify` (Surefire) | **86 passed**, 0 failed (after Phase 5 slice 2) |
-| Backend PostgreSQL integration | `mvnw verify` (Failsafe, `finpilot_test`) | **122 passed**, 0 failed (after Phase 5 slice 2) |
+| Backend unit + web slice | `mvnw verify` (Surefire) | **88 passed**, 0 failed (after Phase 5 slice 4) |
+| Backend PostgreSQL integration | `mvnw verify` (Failsafe, `finpilot_test`) | **145 passed**, 0 failed (after Phase 5 slice 4; incl. `GoodsReceiptIT` 14 with a 4-thread over-receipt race) |
 | Supplier acceptance (Phase 4 slice 1) | `SupplierIT`, isolation catalogue | CRUD, per-workspace uniqueness, optimistic locking, audit diffs, validation field errors, filter/search/sort/paging, approver read-only, manager allowed, no hard delete; B cannot read/update/(de)activate A's suppliers |
 | Reset & cleanup acceptance (3.6) | `WorkspaceResetIT`, `WorkspaceResetFailureIT`, `WorkspaceCleanupIT`, isolation catalogue | fresh workspace + same identity + rotated tokens; old ids 404; no extension of expiry; failure leaves everything unchanged; only due workspaces expired/deleted; overlapping run skips |
 | Seed acceptance (3.5) | `WorkspaceSeedIT`, `WorkspaceSeedFailureIT` | deterministic content across workspaces; failure rolls back everything; median seed **5 ms** (budget 300 ms); no non-example e-mail domains |
@@ -148,13 +149,14 @@ correlation in logs and audit, per-session mutation rate limit.
 | `45d828f` | Relational database design (design only) |
 | `fce1c99` | Purchase-order backend (Phase 5 slice 1) |
 | `09b1cfa` | Seed-version catalogue V6 (Phase 5 slice 2) |
-| *(next)* | Purchase-order screens (Phase 5 slice 3) |
+| `3505b10` | Purchase-order screens (Phase 5 slice 3) |
+| *(next)* | Goods-receipt backend (Phase 5 slice 4) |
 
 ## Next recommended step
 
-**Phase 5 slice 4:** goods receipts backend: `V7` goods_receipts + goods_receipt_items (same-parent FKs to the PO's lines),
-posting under the PO row lock (no over-receipt), PO status PARTIALLY_RECEIVED/RECEIVED, short close (`CLOSED`, D-D2),
-`GR-000001` numbering, audit, seed (bump to v4 with a `demo_seed_versions` row), isolation attacks, concurrency test.
-Then the receipt screens and per-line progress on the PO detail.
+**Phase 5 slice 5:** receipt screens: receive-goods form on an issued/partially received PO (remaining quantity per
+line, `Idempotency-Key` per form submission, over-receipt errors on the line), receipts list and detail, per-line
+ordered/received progress on the PO detail, and the short-close action with a reason. That completes Phase 5
+(sign-off gate).
 
 Open item: the production JS bundle is 547 KB (Vite warns above 500 KB); route-level code splitting is a candidate for Phase 10.

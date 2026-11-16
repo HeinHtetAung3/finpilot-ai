@@ -49,13 +49,14 @@ public final class PurchaseOrderResponses {
     public record PurchaseOrderResponse(UUID id, String poNumber, SupplierRef supplier, String currency,
             LocalDate orderDate, LocalDate expectedDeliveryDate, String status, String notes, String totalAmount,
             List<LineResponse> lines, long version, Instant issuedAt, Instant cancelledAt, String cancelReason,
-            Instant createdAt, Instant updatedAt) {
+            Instant closedAt, String closeReason, Instant createdAt, Instant updatedAt) {
 
         static PurchaseOrderResponse from(PurchaseOrderViews.Detail d) {
             return new PurchaseOrderResponse(d.id(), d.poNumber(), SupplierRef.of(d.supplier()), d.currency().name(),
                     d.orderDate(), d.expectedDeliveryDate(), d.status().name(), d.notes(),
                     Money.formatAmount(d.totalAmount()), d.lines().stream().map(LineResponse::from).toList(),
-                    d.version(), d.issuedAt(), d.cancelledAt(), d.cancelReason(), d.createdAt(), d.updatedAt());
+                    d.version(), d.issuedAt(), d.cancelledAt(), d.cancelReason(), d.closedAt(), d.closeReason(),
+                    d.createdAt(), d.updatedAt());
         }
     }
 }

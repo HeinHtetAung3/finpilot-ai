@@ -103,7 +103,8 @@ class WorkspaceFoundationIT {
     void sequencesAreIndependentPerWorkspaceAndPerDocumentType() {
         assertThat(sequences.nextNumber(workspaceA, DocumentSequence.INVOICE)).isEqualTo("AP-000001");
         assertThat(sequences.nextNumber(workspaceA, DocumentSequence.INVOICE)).isEqualTo("AP-000002");
-        assertThat(sequences.nextNumber(workspaceA, DocumentSequence.GOODS_RECEIPT)).isEqualTo("GR-000001");
+        // The seed already posted GR-000001..GR-000004 in every workspace.
+        assertThat(sequences.nextNumber(workspaceA, DocumentSequence.GOODS_RECEIPT)).isEqualTo("GR-000005");
         assertThat(sequences.nextNumber(workspaceB, DocumentSequence.INVOICE)).isEqualTo("AP-000001");
     }
 

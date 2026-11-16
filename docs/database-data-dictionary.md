@@ -172,7 +172,7 @@ Indexes: `(ws, purchase_order_id)`. No tax columns: PO prices are net of tax (BD
 
 ---
 
-## Module E — Goods receipts *(proposed)*
+## Module E — Goods receipts *(implemented: V7)*
 
 ### `goods_receipts`
 | Column | Type | Null | Default | Constraints | Purpose |

@@ -198,11 +198,12 @@ status, version, createdAt, updatedAt`. Deactivate/reactivate on the wrong statu
 |---|---|---|---|
 | GET | `/purchase-orders?status=&supplierId=&q=&page=&size=&sort=` | Any | List with derived total |
 | POST | `/purchase-orders` | C | Create `DRAFT` with lines |
-| GET | `/purchase-orders/{id}` | Any | Detail with lines and per-line `orderedQty`, `receivedQty`, `invoicedQty` |
+| GET | `/purchase-orders/{id}` | Any | Detail with lines (received progress: `GET /purchase-orders/{id}/receipts`; invoiced quantities arrive with invoices) |
 | PUT | `/purchase-orders/{id}` | C | Replace header + lines (`DRAFT` only, `version`) |
 | DELETE | `/purchase-orders/{id}` | C | Discard draft (`DRAFT` only). **204** |
 | POST | `/purchase-orders/{id}/issue` | C | `DRAFT → ISSUED` |
 | POST | `/purchase-orders/{id}/cancel` | C | `ISSUED` without receipts → `CANCELLED`; body `{ "reason": "…" }` (10–500 chars) |
+| POST | `/purchase-orders/{id}/close` | C | Short close (D-D2): `PARTIALLY_RECEIVED → CLOSED`; body `{ "reason": "…" }` (10–500 chars) |
 
 `CreatePurchaseOrderRequest`: `supplierId` (scoped lookup; must be `ACTIVE` → otherwise `422`), `currency`
 (allowed set), `orderDate`, `expectedDeliveryDate?` (≥ orderDate), `notes?` (≤ 1000), and `lines[1..50]`.
@@ -216,13 +217,24 @@ whole, validated as a whole, and protected by `version`); issued POs reject `PUT
 | Method | Path | Role | Purpose |
 |---|---|---|---|
 | POST | `/purchase-orders/{id}/receipts` | C | Post a receipt. **Idempotency-Key required** |
-| GET | `/purchase-orders/{id}/receipts` | Any | Receipts for one PO |
+| GET | `/purchase-orders/{id}/receipts` | Any | Receiving overview: per-line `quantityOrdered` / `quantityReceived` / `quantityRemaining` plus the PO's receipts |
 | GET | `/goods-receipts?purchaseOrderId=&from=&to=&page=&size=` | Any | All receipts |
 | GET | `/goods-receipts/{id}` | Any | Detail |
 
-`CreateGoodsReceiptRequest`: `receivedDate` (not in the future; ≥ PO order date), `notes?`, and
-`lines[1..50]`, each `{ purchaseOrderItemId, quantity > 0 }` with no duplicate line IDs. Over-receipt →
-`422 OVER_RECEIPT` with per-line errors. PO not issued → `409 INVALID_STATE`.
+`PostGoodsReceiptRequest`: `receivedDate` (≥ PO order date and not in the future, with one day of tolerance for
+visitors ahead of UTC → otherwise `422 INVALID_RECEIVED_DATE`), `notes?` (≤ 1000), and `lines[1..50]`, each
+`{ purchaseOrderItemId, quantity }` (> 0, ≤ 3 dp, ≤ 1,000,000) with no duplicate line IDs (`400`).
+- A line of another order (or another workspace) → `422 REFERENCE_NOT_FOUND` with `errors[].field`
+  `lines[i].purchaseOrderItemId`.
+- Over-receipt → `422 OVER_RECEIPT`; `errors[]` names each offending `lines[i].quantity` with the already
+  received and the remaining quantity. **Nothing** is posted (whole-receipt rejection, WF-21).
+- PO not `ISSUED` / `PARTIALLY_RECEIVED` → `409 INVALID_STATE`.
+- Missing `Idempotency-Key` → `400 IDEMPOTENCY_KEY_REQUIRED`. A retry with the same key and body returns the
+  stored `201` (header `Idempotent-Replayed: true`); a failed post stores nothing, so a corrected retry may reuse
+  the key.
+- The PO row is locked (`SELECT … FOR UPDATE`) while received quantities are summed, so concurrent receipts
+  cannot together exceed the ordered quantity. Receipts are immutable (no PUT/DELETE; a database trigger rejects
+  updates).
 
 ### 3.6 Invoices (BR-06)
 

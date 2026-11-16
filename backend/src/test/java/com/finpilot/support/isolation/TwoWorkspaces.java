@@ -90,6 +90,34 @@ public final class TwoWorkspaces {
                 String.class, workspaceA, poNumber);
     }
 
+    /** Id of the first line of one of A's seeded purchase orders. */
+    public String victimPurchaseOrderLineId(String poNumber) {
+        return jdbc.queryForObject("""
+                SELECT i.id::text FROM purchase_order_items i JOIN purchase_orders p ON p.id = i.purchase_order_id
+                 WHERE p.workspace_id = ? AND p.po_number = ? ORDER BY i.line_number LIMIT 1""",
+                String.class, workspaceA, poNumber);
+    }
+
+    /** Id of one of A's seeded goods receipts, e.g. {@code GR-000002}. */
+    public String victimReceiptId(String receiptNumber) {
+        return jdbc.queryForObject("SELECT id::text FROM goods_receipts WHERE workspace_id = ? AND receipt_number = ?",
+                String.class, workspaceA, receiptNumber);
+    }
+
+    /** Id of one of B's own seeded purchase orders. */
+    public String attackerPurchaseOrderId(String poNumber) {
+        return jdbc.queryForObject("SELECT id::text FROM purchase_orders WHERE workspace_id = ? AND po_number = ?",
+                String.class, workspaceB, poNumber);
+    }
+
+    /** Id of the first line of one of B's own seeded purchase orders. */
+    public String attackerPurchaseOrderLineId(String poNumber) {
+        return jdbc.queryForObject("""
+                SELECT i.id::text FROM purchase_order_items i JOIN purchase_orders p ON p.id = i.purchase_order_id
+                 WHERE p.workspace_id = ? AND p.po_number = ? ORDER BY i.line_number LIMIT 1""",
+                String.class, workspaceB, poNumber);
+    }
+
     /** Id of one of B's own seeded suppliers (for requests that must otherwise be valid). */
     public String attackerSupplierId(String supplierCode) {
         return jdbc.queryForObject("SELECT id::text FROM suppliers WHERE workspace_id = ? AND supplier_code = ?",

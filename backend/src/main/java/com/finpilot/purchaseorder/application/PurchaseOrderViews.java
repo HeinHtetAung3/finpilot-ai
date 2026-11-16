@@ -24,7 +24,7 @@ public final class PurchaseOrderViews {
     public record Detail(UUID id, String poNumber, SupplierSummary supplier, CurrencyCode currency,
             LocalDate orderDate, LocalDate expectedDeliveryDate, PurchaseOrderStatus status, String notes,
             BigDecimal totalAmount, List<Line> lines, long version, Instant issuedAt, Instant cancelledAt,
-            String cancelReason, Instant createdAt, Instant updatedAt) {
+            String cancelReason, Instant closedAt, String closeReason, Instant createdAt, Instant updatedAt) {
     }
 
     public record Line(UUID id, int lineNumber, String itemCode, String description, BigDecimal quantity,

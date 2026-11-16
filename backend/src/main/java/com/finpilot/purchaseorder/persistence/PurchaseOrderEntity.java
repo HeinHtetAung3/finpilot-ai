@@ -172,6 +172,36 @@ public class PurchaseOrderEntity {
         touch(actorId, now);
     }
 
+    /**
+     * A goods receipt was posted (WF-14): the status follows the cumulative received quantities. Returns the
+     * previous status when it changed, or {@code null}. Only issued or partially received orders accept receipts
+     * (WF-20); the caller holds the PO row lock.
+     */
+    public PurchaseOrderStatus recordReceipt(boolean everyLineFullyReceived, UUID actorId, Instant now) {
+        if (status != PurchaseOrderStatus.ISSUED && status != PurchaseOrderStatus.PARTIALLY_RECEIVED) {
+            throw new IllegalStateException("Only an issued or partially received purchase order accepts receipts");
+        }
+        PurchaseOrderStatus next = everyLineFullyReceived ? PurchaseOrderStatus.RECEIVED
+                : PurchaseOrderStatus.PARTIALLY_RECEIVED;
+        if (next == status) {
+            return null;
+        }
+        PurchaseOrderStatus previous = status;
+        status = next;
+        touch(actorId, now);
+        return previous;
+    }
+
+    /** PARTIALLY_RECEIVED → CLOSED: the rest will not be delivered (short close, decision D-D2). */
+    public void close(String reason, UUID actorId, Instant now) {
+        requireStatus(PurchaseOrderStatus.PARTIALLY_RECEIVED,
+                "Only a partially received purchase order can be closed");
+        status = PurchaseOrderStatus.CLOSED;
+        closedAt = now;
+        closeReason = Objects.requireNonNull(reason).strip();
+        touch(actorId, now);
+    }
+
     public BigDecimal total() {
         return Money.sum(items.stream().map(PurchaseOrderItemEntity::getLineAmount).toList());
     }

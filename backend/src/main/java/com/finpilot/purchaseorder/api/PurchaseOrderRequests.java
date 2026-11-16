@@ -69,4 +69,8 @@ public final class PurchaseOrderRequests {
 
     public record CancelRequest(@NotBlank @Size(min = 10, max = 500) String reason) {
     }
+
+    /** Short close (D-D2); same reason rule as cancelling. */
+    public record CloseRequest(@NotBlank @Size(min = 10, max = 500) String reason) {
+    }
 }
