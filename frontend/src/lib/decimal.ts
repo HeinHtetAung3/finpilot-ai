@@ -38,6 +38,24 @@ export function lineAmount(quantity: string, unitPrice: string): string | undefi
   return formatScaled(cents, 2);
 }
 
+/**
+ * Compares two quantities (up to 3 decimals) exactly: negative, zero or positive like `a - b`; undefined while
+ * either is not a valid quantity.
+ */
+export function compareQuantities(a: string, b: string): number | undefined {
+  const x = toScaled(a, 3);
+  const y = toScaled(b, 3);
+  if (x === undefined || y === undefined) return undefined;
+  return x === y ? 0 : x < y ? -1 : 1;
+}
+
+/** Share of `part` in `whole` as a percentage 0–100 for progress bars (display only, so a float is fine here). */
+export function percentOf(part: string, whole: string): number {
+  const w = Number(whole);
+  if (!(w > 0)) return 0;
+  return Math.min(100, Math.max(0, (Number(part) / w) * 100));
+}
+
 /** Sum of `"0.00"` amounts as a `"0.00"` string. */
 export function sumAmounts(amounts: readonly string[]): string {
   let total = 0n;

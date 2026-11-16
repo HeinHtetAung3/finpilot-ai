@@ -63,6 +63,8 @@ export interface PurchaseOrder {
   issuedAt: string | null;
   cancelledAt: string | null;
   cancelReason: string | null;
+  closedAt: string | null;
+  closeReason: string | null;
   createdAt: string;
   updatedAt: string;
 }

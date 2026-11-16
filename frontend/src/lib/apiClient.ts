@@ -39,6 +39,8 @@ export class NetworkError extends Error {
 export interface RequestOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Extra request headers, e.g. `Idempotency-Key` for goods receipts. */
+  headers?: Record<string, string>;
 }
 
 const DEFAULT_TIMEOUT_MS = 5000;
@@ -79,7 +81,7 @@ async function request<T>(
   const timeout = AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
 
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: 'application/json', ...options.headers };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (method !== 'GET' && csrfToken) headers[CSRF_HEADER] = csrfToken;
 

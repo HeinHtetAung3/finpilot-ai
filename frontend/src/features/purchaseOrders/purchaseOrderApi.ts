@@ -34,4 +34,8 @@ export const issuePurchaseOrder = (id: string) => apiPost<PurchaseOrder>(`${one(
 export const cancelPurchaseOrder = (id: string, reason: string) =>
   apiPost<PurchaseOrder>(`${one(id)}/cancel`, { reason });
 
+/** Short close of a partly received order (decision D-D2). */
+export const closePurchaseOrder = (id: string, reason: string) =>
+  apiPost<PurchaseOrder>(`${one(id)}/close`, { reason });
+
 export const discardPurchaseOrder = (id: string) => apiDelete(one(id));

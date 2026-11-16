@@ -7,6 +7,7 @@ import type {
 } from '../../types/purchaseOrder';
 import {
   cancelPurchaseOrder,
+  closePurchaseOrder,
   createPurchaseOrder,
   discardPurchaseOrder,
   getPurchaseOrder,
@@ -70,6 +71,14 @@ export function useCancelPurchaseOrder(id: string) {
   const onSaved = useOnSaved();
   return useMutation({
     mutationFn: (reason: string) => cancelPurchaseOrder(id, reason),
+    onSuccess: onSaved,
+  });
+}
+
+export function useClosePurchaseOrder(id: string) {
+  const onSaved = useOnSaved();
+  return useMutation({
+    mutationFn: (reason: string) => closePurchaseOrder(id, reason),
     onSuccess: onSaved,
   });
 }

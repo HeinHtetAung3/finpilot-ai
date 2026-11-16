@@ -47,6 +47,8 @@ export function purchaseOrder(overrides: Partial<PurchaseOrder> = {}): PurchaseO
     issuedAt: null,
     cancelledAt: null,
     cancelReason: null,
+    closedAt: null,
+    closeReason: null,
     createdAt: '2026-01-10T09:00:00Z',
     updatedAt: '2026-01-10T09:00:00Z',
     ...overrides,

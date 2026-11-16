@@ -4,6 +4,9 @@ import { DemoEntryPage } from '../features/session/DemoEntryPage';
 import { RequireSession } from '../features/session/RequireSession';
 import { WorkspaceHomePage } from '../features/session/WorkspaceHomePage';
 import { WorkspaceSettingsPage } from '../features/session/WorkspaceSettingsPage';
+import { GoodsReceiptDetailPage } from '../features/goodsReceipts/GoodsReceiptDetailPage';
+import { GoodsReceiptsListPage } from '../features/goodsReceipts/GoodsReceiptsListPage';
+import { ReceiveGoodsPage } from '../features/goodsReceipts/ReceiveGoodsPage';
 import { PurchaseOrderDetailPage } from '../features/purchaseOrders/PurchaseOrderDetailPage';
 import {
   PurchaseOrderCreatePage,
@@ -39,6 +42,9 @@ export const routes: RouteObject[] = [
           { path: 'purchase-orders/new', element: <PurchaseOrderCreatePage /> },
           { path: 'purchase-orders/:id', element: <PurchaseOrderDetailPage /> },
           { path: 'purchase-orders/:id/edit', element: <PurchaseOrderEditPage /> },
+          { path: 'purchase-orders/:id/receive', element: <ReceiveGoodsPage /> },
+          { path: 'goods-receipts', element: <GoodsReceiptsListPage /> },
+          { path: 'goods-receipts/:id', element: <GoodsReceiptDetailPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

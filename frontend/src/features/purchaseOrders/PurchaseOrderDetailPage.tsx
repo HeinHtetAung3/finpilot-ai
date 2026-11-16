@@ -6,10 +6,12 @@ import { ApiError } from '../../lib/apiClient';
 import { formatMoney, formatQuantity } from '../../lib/decimal';
 import { describeApiError, problemCode } from '../../lib/problems';
 import type { PurchaseOrder } from '../../types/purchaseOrder';
+import { ReceivingSection } from '../goodsReceipts/ReceivingSection';
 import { useHasRole } from '../session/roles';
 import { PoStatusBadge } from './PoStatusBadge';
 import {
   useCancelPurchaseOrder,
+  useClosePurchaseOrder,
   useDiscardPurchaseOrder,
   useIssuePurchaseOrder,
   usePurchaseOrder,
@@ -128,6 +130,14 @@ export function PurchaseOrderDetailPage() {
               </dd>
             </>
           )}
+          {po.closedAt && (
+            <>
+              <dt className="text-slate-500">Closed</dt>
+              <dd>
+                {new Date(po.closedAt).toLocaleString()} — {po.closeReason}
+              </dd>
+            </>
+          )}
         </dl>
       </section>
 
@@ -193,9 +203,12 @@ export function PurchaseOrderDetailPage() {
         </div>
         <p className="text-xs text-slate-500">
           Amounts are computed by the server: quantity × unit price, rounded half-up to 2 decimals.
-          Receipt and invoice progress per line appears once goods receipts are available.
         </p>
       </section>
+
+      {po.status !== 'DRAFT' && po.status !== 'CANCELLED' && (
+        <ReceivingSection purchaseOrderId={po.id} closed={po.status === 'CLOSED'} />
+      )}
     </div>
   );
 }
@@ -211,10 +224,8 @@ function Actions({ po, onMessage, onFailure }: ActionsProps) {
   const issue = useIssuePurchaseOrder(po.id);
   const discard = useDiscardPurchaseOrder(po.id);
   const cancel = useCancelPurchaseOrder(po.id);
-  const [cancelling, setCancelling] = useState(false);
-  const [reason, setReason] = useState('');
-  const [reasonError, setReasonError] = useState<string>();
-  const busy = issue.isPending || discard.isPending || cancel.isPending;
+  const close = useClosePurchaseOrder(po.id);
+  const busy = issue.isPending || discard.isPending || cancel.isPending || close.isPending;
 
   const onIssue = async () => {
     if (!window.confirm(`Issue ${po.poNumber}? Issued purchase orders can no longer be edited.`)) {
@@ -242,22 +253,25 @@ function Actions({ po, onMessage, onFailure }: ActionsProps) {
     }
   };
 
-  const onCancel = async (event: FormEvent) => {
-    event.preventDefault();
-    const trimmed = reason.trim();
-    if (trimmed.length < 10 || trimmed.length > 500) {
-      setReasonError('Give a reason of 10 to 500 characters.');
-      return;
-    }
-    setReasonError(undefined);
-    onMessage(undefined);
-    try {
-      await cancel.mutateAsync(trimmed);
-      onMessage({ kind: 'success', text: `${po.poNumber} cancelled.` });
-    } catch (error) {
-      onFailure(error);
-    }
-  };
+  const withReason =
+    (action: (reason: string) => Promise<unknown>, done: string) => async (reason: string) => {
+      onMessage(undefined);
+      try {
+        await action(reason);
+        onMessage({ kind: 'success', text: `${po.poNumber} ${done}.` });
+      } catch (error) {
+        onFailure(error);
+      }
+    };
+
+  const receiveLink = (
+    <Link
+      to={`/app/purchase-orders/${po.id}/receive`}
+      className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800"
+    >
+      Receive goods
+    </Link>
+  );
 
   if (po.status === 'DRAFT') {
     return (
@@ -288,30 +302,101 @@ function Actions({ po, onMessage, onFailure }: ActionsProps) {
     );
   }
 
-  if (po.status !== 'ISSUED') return null;
+  if (po.status === 'ISSUED') {
+    return (
+      <div className="flex flex-wrap items-start gap-2">
+        {receiveLink}
+        <ReasonAction
+          id="cancel"
+          openLabel="Cancel order…"
+          label="Reason for cancelling"
+          submitLabel="Cancel purchase order"
+          busy={busy}
+          onSubmit={withReason((reason) => cancel.mutateAsync(reason), 'cancelled')}
+        />
+      </div>
+    );
+  }
 
-  return cancelling ? (
+  if (po.status === 'PARTIALLY_RECEIVED') {
+    return (
+      <div className="flex flex-wrap items-start gap-2">
+        {receiveLink}
+        <ReasonAction
+          id="close"
+          openLabel="Close order…"
+          label="Reason for closing (the open quantity will not be delivered)"
+          submitLabel="Close purchase order"
+          busy={busy}
+          onSubmit={withReason((reason) => close.mutateAsync(reason), 'closed')}
+        />
+      </div>
+    );
+  }
+
+  return null;
+}
+
+interface ReasonActionProps {
+  id: string;
+  openLabel: string;
+  label: string;
+  submitLabel: string;
+  busy: boolean;
+  onSubmit: (reason: string) => Promise<void>;
+}
+
+/** A button that opens a short form asking for a 10–500 character reason (cancel and short close). */
+function ReasonAction({ id, openLabel, label, submitLabel, busy, onSubmit }: ReasonActionProps) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string>();
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const trimmed = reason.trim();
+    if (trimmed.length < 10 || trimmed.length > 500) {
+      setError('Give a reason of 10 to 500 characters.');
+      return;
+    }
+    setError(undefined);
+    await onSubmit(trimmed);
+  };
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="rounded-lg border border-rose-300 px-4 py-2 text-sm font-medium text-rose-800 hover:bg-rose-50"
+      >
+        {openLabel}
+      </button>
+    );
+  }
+
+  return (
     <form
-      onSubmit={(event) => void onCancel(event)}
+      onSubmit={(event) => void submit(event)}
       noValidate
       className="w-full max-w-md space-y-2 rounded-xl border border-slate-200 bg-white p-4 sm:w-auto"
     >
-      <label htmlFor="cancel-reason" className="block text-sm font-medium text-slate-800">
-        Reason for cancelling
+      <label htmlFor={`${id}-reason`} className="block text-sm font-medium text-slate-800">
+        {label}
       </label>
       <textarea
-        id="cancel-reason"
+        id={`${id}-reason`}
         value={reason}
         onChange={(event) => setReason(event.target.value)}
         rows={2}
         maxLength={500}
-        aria-invalid={Boolean(reasonError)}
-        aria-describedby={reasonError ? 'cancel-reason-error' : undefined}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${id}-reason-error` : undefined}
         className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm aria-[invalid=true]:border-rose-500"
       />
-      {reasonError && (
-        <p id="cancel-reason-error" className="text-xs font-medium text-rose-700">
-          {reasonError}
+      {error && (
+        <p id={`${id}-reason-error`} className="text-xs font-medium text-rose-700">
+          {error}
         </p>
       )}
       <div className="flex gap-2">
@@ -320,24 +405,16 @@ function Actions({ po, onMessage, onFailure }: ActionsProps) {
           disabled={busy}
           className="rounded-lg bg-rose-700 px-4 py-2 text-sm font-medium text-white hover:bg-rose-800 disabled:opacity-60"
         >
-          Cancel purchase order
+          {submitLabel}
         </button>
         <button
           type="button"
-          onClick={() => setCancelling(false)}
+          onClick={() => setOpen(false)}
           className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
         >
           Keep it
         </button>
       </div>
     </form>
-  ) : (
-    <button
-      type="button"
-      onClick={() => setCancelling(true)}
-      className="rounded-lg border border-rose-300 px-4 py-2 text-sm font-medium text-rose-800 hover:bg-rose-50"
-    >
-      Cancel order…
-    </button>
   );
 }
