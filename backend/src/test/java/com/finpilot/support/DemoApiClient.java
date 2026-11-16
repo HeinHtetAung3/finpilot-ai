@@ -80,7 +80,7 @@ public class DemoApiClient {
     /** Credentials a browser would hold: the HttpOnly cookie value and the in-memory CSRF token. */
     public record DemoSession(String token, String csrfToken, JsonNode body) {
 
-        static DemoSession from(Response response) {
+        public static DemoSession from(Response response) {
             JsonNode body = response.jsonBody();
             return new DemoSession(response.sessionToken().orElseThrow(), body.get("csrfToken").asString(), body);
         }

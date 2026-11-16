@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 class DemoPropertiesTest {
 
     private static DemoProperties create(String cookieName, boolean secure, String secret) {
-        return new DemoProperties(Duration.ofMinutes(60), Duration.ofHours(4), cookieName, secure, secret, 10, 300, 120);
+        return new DemoProperties(Duration.ofMinutes(60), Duration.ofHours(4), cookieName, secure, secret, 10, 300, 120, 10, Duration.ofHours(1));
     }
 
     @Test

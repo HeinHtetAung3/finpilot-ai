@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { ApiError, setCsrfToken } from '../../lib/apiClient';
 import type { DemoSession } from '../../types/session';
 import { SessionContext, type SessionState } from './SessionContext';
-import { endDemo, fetchSession, startDemo, switchActor } from './sessionApi';
+import { endDemo, fetchSession, resetWorkspace, startDemo, switchActor } from './sessionApi';
 
 /**
  * Holds the current demo session for the whole app. On load it asks the server whether the HttpOnly session
@@ -55,6 +55,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           () => clear('Demo ended. Its data will be deleted shortly.'),
           handleSessionError,
         ),
+      reset: () => resetWorkspace().then(activate, handleSessionError),
     }),
     [state, activate, clear, handleSessionError],
   );

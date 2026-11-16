@@ -366,5 +366,5 @@ portfolio. This Markdown contract is the design source until the endpoints exist
 is authoritative and a test fails if it drifts from the committed file.
 
 **Implemented so far (Phase 3):** `POST /demo/sessions`, `GET /demo/session`, `PUT /demo/session/actor`,
-`DELETE /demo/session`, plus `GET /system/ping` and `GET /actuator/health`. Every error already uses the §2.5 format
+`DELETE /demo/session`, `POST /demo/workspace/reset`, plus `GET /system/ping` and `GET /actuator/health`. Every error already uses the §2.5 format
 with `code` and `requestId`.

@@ -21,6 +21,7 @@ import com.finpilot.support.DemoApiClient.Response;
 public final class IsolationEndpointCatalog {
 
     private static final String SWITCH_BODY = "{\"actorId\":\"%s\"}";
+    private static final String RESET_BODY = "{\"confirmation\":\"RESET\"}";
 
     private IsolationEndpointCatalog() {
     }
@@ -93,6 +94,23 @@ public final class IsolationEndpointCatalog {
                                         w.victim().csrfToken(),
                                         SWITCH_BODY.formatted(w.attacker().actorIdWithTitle("Approver"))),
                                 403))));
+
+        // I-8: resetting B's workspace must leave A's workspace, session and audit untouched.
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/demo/workspace/reset"), Exposure.CALLER_SESSION,
+                List.of(
+                        new Attack("B resets its own workspace",
+                                w -> w.api().send("POST", "/api/v1/demo/workspace/reset", w.attacker().token(),
+                                        w.attacker().csrfToken(), RESET_BODY),
+                                200),
+                        new Attack("B tries to reset with A's CSRF token",
+                                w -> w.api().send("POST", "/api/v1/demo/workspace/reset", w.attacker().token(),
+                                        w.victim().csrfToken(), RESET_BODY),
+                                403),
+                        new Attack("B names A's workspace in the reset request",
+                                w -> w.api().send("POST", "/api/v1/demo/workspace/reset", w.attacker().token(),
+                                        w.attacker().csrfToken(),
+                                        "{\"confirmation\":\"RESET\",\"workspaceId\":\"" + w.victimWorkspace() + "\"}"),
+                                400))));
 
         entries.add(new Entry(new ApiEndpoint("DELETE", "/api/v1/demo/session"), Exposure.CALLER_SESSION, List.of(
                 new Attack("B ends its own demo",

@@ -15,6 +15,8 @@ export interface SessionContextValue {
   switchTo: (actorId: string) => Promise<void>;
   /** Ends the demo and discards its workspace. */
   end: () => Promise<void>;
+  /** Replaces the workspace with fresh demo data, keeping the current identity. */
+  reset: () => Promise<void>;
 }
 
 export const SessionContext = createContext<SessionContextValue | undefined>(undefined);

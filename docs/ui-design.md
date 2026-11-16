@@ -1,7 +1,8 @@
 # FinPilot AI — UI/UX Architecture (Phase 2 design proposal)
 
 **Status:** Approved baseline, refreshed for the master roadmap. Implemented so far: landing page (`/`), session
-guard, workspace home (`/app`), identity switcher, DEMO banner with end-demo, System status (`/system-status`).
+guard, workspace home (`/app`), Workspace settings (`/app/workspace`: countdown, type-to-confirm reset, end demo),
+identity switcher, DEMO banner with end-demo, System status (`/system-status`).
 API contracts are in [api-design.md](api-design.md); workflows are in [business-workflows.md](business-workflows.md).
 
 ---

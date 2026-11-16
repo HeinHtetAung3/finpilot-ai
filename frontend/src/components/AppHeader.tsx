@@ -21,9 +21,14 @@ export function AppHeader() {
         </NavLink>
         <nav aria-label="Main" className="flex flex-wrap items-center gap-4">
           {state.status === 'active' && (
-            <NavLink to="/app" end className={navClass}>
-              Workspace
-            </NavLink>
+            <>
+              <NavLink to="/app" end className={navClass}>
+                Workspace
+              </NavLink>
+              <NavLink to="/app/workspace" className={navClass}>
+                Settings
+              </NavLink>
+            </>
           )}
           <NavLink to="/system-status" className={navClass}>
             System status

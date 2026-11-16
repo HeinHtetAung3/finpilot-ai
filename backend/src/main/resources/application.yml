@@ -54,6 +54,13 @@ finpilot:
     session-creation-limit-per-hour: 10
     max-active-workspaces: 300
     mutation-limit-per-minute: 120
+    reset-limit-per-hour: 10
+    # Expired workspaces are deleted this long after expiry (security-design §8).
+    cleanup-grace-period: 1h
+    cleanup:
+      enabled: true
+      # How often the cleanup job runs (ISO-8601 duration).
+      interval: PT10M
 
 logging:
   pattern:

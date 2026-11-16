@@ -1,8 +1,8 @@
 # FinPilot AI — Demo Security Architecture (Phase 2 design proposal)
 
 **Status:** Approved baseline. **Implemented (Phase 3):** §2–§7 sessions, cookies, CSRF, Fetch Metadata, workspace
-context, role checks, identity switching, rate limits, and the §12.1–12.3 tests. **Pending:** §8 cleanup job,
-§9 reset (Phase 3 tasks 3.5–3.6), §10 uploads (Phase 6), §13 AI (Phase 9).
+context, role checks, identity switching, rate limits, and the §12.1–12.3 tests. §8 cleanup job and §9 reset are
+implemented (Phase 3 tasks 3.5–3.6). **Pending:** §10 uploads (Phase 6), §13 AI (Phase 9).
 Tables are in [database-design.md](database-design.md); endpoints are in [api-design.md](api-design.md).
 
 ---
@@ -258,7 +258,9 @@ In one transaction:
 2. Create a **new** workspace with fresh actors and the seed. Its expiry is reset to the full lifetime. **ASSUMPTION:** a reset does not extend the *session's* absolute lifetime beyond 4 hours from session start, so the workspace expiry is capped at the session expiry.
 3. Point the session at the new workspace and at the new actor with the **same `actor_key`** as before (clerk stays clerk).
 4. Mark the old workspace `EXPIRED` with `expires_at = now()`. The cleanup job deletes it after the grace period.
-5. Write audit `WORKSPACE_RESET` in the **new** workspace, recording `previous_workspace_id` and the old workspace's record counts.
+5. Write audit `WORKSPACE_RESET` in the **new** workspace (entity = previous workspace id, summary with the old
+   workspace's audit-event count). *As implemented:* it follows the seed's own `WORKSPACE_SEEDED` event, because the
+   reset event is attributed to the visitor's new identity, which the seed creates.
 6. Rotate the session token, which also rotates the CSRF token.
 
 | Alternative | Why not |

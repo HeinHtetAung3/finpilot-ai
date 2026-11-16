@@ -11,3 +11,6 @@ finpilot:
     session-creation-limit-per-hour: 100000
     # Integration tests share one database per context; don't let the global demo cap interfere.
     max-active-workspaces: 100000
+    # Tests call WorkspaceCleanupService directly with controlled data; no background job.
+    cleanup:
+      enabled: false

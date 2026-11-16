@@ -10,3 +10,7 @@ export const switchActor = (actorId: string) =>
   apiPut<DemoSession>('/api/v1/demo/session/actor', { actorId });
 
 export const endDemo = () => apiDelete('/api/v1/demo/session');
+
+/** Replaces the workspace with fresh demo data; the server requires the literal confirmation word. */
+export const resetWorkspace = () =>
+  apiPost<DemoSession>('/api/v1/demo/workspace/reset', { confirmation: 'RESET' });

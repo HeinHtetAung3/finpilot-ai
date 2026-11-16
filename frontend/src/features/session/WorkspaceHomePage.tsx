@@ -1,3 +1,5 @@
+import { Link } from 'react-router';
+
 import { useSession } from './SessionContext';
 
 /**
@@ -34,6 +36,12 @@ export function WorkspaceHomePage() {
           <dt className="text-slate-500">Seed data version</dt>
           <dd>{workspace.seedVersion}</dd>
         </dl>
+        <Link
+          to="/app/workspace"
+          className="mt-3 inline-block text-sm font-medium text-teal-700 hover:underline"
+        >
+          Reset or end this demo
+        </Link>
       </section>
 
       <section className="rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-600">

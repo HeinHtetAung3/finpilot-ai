@@ -18,6 +18,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param sessionCreationLimitPerHour    max new demos per client IP per hour
  * @param maxActiveWorkspaces            global cap on concurrently active demo workspaces
  * @param mutationLimitPerMinute         max state-changing requests per session per minute
+ * @param resetLimitPerHour              max workspace resets per session per hour
+ * @param cleanupGracePeriod             how long an expired workspace is kept before the cleanup job deletes it
  */
 @ConfigurationProperties("finpilot.demo")
 public record DemoProperties(
@@ -28,7 +30,9 @@ public record DemoProperties(
         String csrfSecret,
         @DefaultValue("10") int sessionCreationLimitPerHour,
         @DefaultValue("300") int maxActiveWorkspaces,
-        @DefaultValue("120") int mutationLimitPerMinute) {
+        @DefaultValue("120") int mutationLimitPerMinute,
+        @DefaultValue("10") int resetLimitPerHour,
+        @DefaultValue("1h") Duration cleanupGracePeriod) {
 
     private static final int MIN_SECRET_BYTES = 32;
 
@@ -54,6 +58,7 @@ public record DemoProperties(
                 + sessionAbsoluteLifetime + ", cookieName=" + cookieName + ", cookieSecure=" + cookieSecure
                 + ", csrfSecret=****, sessionCreationLimitPerHour=" + sessionCreationLimitPerHour
                 + ", maxActiveWorkspaces=" + maxActiveWorkspaces + ", mutationLimitPerMinute="
-                + mutationLimitPerMinute + "]";
+                + mutationLimitPerMinute + ", resetLimitPerHour=" + resetLimitPerHour + ", cleanupGracePeriod="
+                + cleanupGracePeriod + "]";
     }
 }

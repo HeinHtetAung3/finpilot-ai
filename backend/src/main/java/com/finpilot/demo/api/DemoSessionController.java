@@ -55,6 +55,13 @@ public class DemoSessionController {
         return withCookie(ResponseEntity.ok(), sessions.switchActor(principal, request.actorId()));
     }
 
+    /** Replaces the caller's workspace with fresh demo data; body must be {@code {"confirmation":"RESET"}}. */
+    @PostMapping("/workspace/reset")
+    public ResponseEntity<SessionResponse> resetWorkspace(@AuthenticationPrincipal DemoPrincipal principal,
+            @Valid @RequestBody ResetWorkspaceRequest request) {
+        return withCookie(ResponseEntity.ok(), sessions.resetWorkspace(principal));
+    }
+
     @DeleteMapping("/session")
     public ResponseEntity<Void> end(@AuthenticationPrincipal DemoPrincipal principal) {
         sessions.end(principal);

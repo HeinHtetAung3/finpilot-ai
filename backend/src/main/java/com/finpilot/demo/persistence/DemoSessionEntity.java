@@ -73,6 +73,15 @@ public class DemoSessionEntity {
         this.lastSeenAt = now;
     }
 
+    /**
+     * Workspace reset: the same session continues in a freshly seeded workspace, as the same identity slot, with a
+     * new token (the old cookie and CSRF token stop working immediately).
+     */
+    public void moveToWorkspace(UUID newWorkspaceId, UUID actorId, byte[] newTokenHash, Instant now) {
+        this.workspaceId = Objects.requireNonNull(newWorkspaceId);
+        switchActor(actorId, newTokenHash, now);
+    }
+
     public void revoke(SessionRevokeReason reason, Instant now) {
         if (revokedAt == null) {
             this.revokedAt = now;

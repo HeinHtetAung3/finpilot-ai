@@ -75,6 +75,14 @@ public class AuditService {
         return id;
     }
 
+    /** Number of audit events in a workspace (e.g. to summarise a workspace that is being reset). */
+    public long countEvents(UUID workspaceId) {
+        return jdbc.sql("SELECT count(*) FROM audit_logs WHERE workspace_id = :workspaceId")
+                .param("workspaceId", workspaceId)
+                .query(Long.class)
+                .single();
+    }
+
     /**
      * A direct {@code EntityManager} call bypasses Spring's repository exception translation, so a constraint
      * violation would surface as a raw Hibernate exception (HTTP 500). Translate it like a repository would, so it

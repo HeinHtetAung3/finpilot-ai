@@ -3,6 +3,7 @@ import type { RouteObject } from 'react-router';
 import { DemoEntryPage } from '../features/session/DemoEntryPage';
 import { RequireSession } from '../features/session/RequireSession';
 import { WorkspaceHomePage } from '../features/session/WorkspaceHomePage';
+import { WorkspaceSettingsPage } from '../features/session/WorkspaceSettingsPage';
 import { SystemStatusPage } from '../features/system/SystemStatusPage';
 import { AppLayout } from './AppLayout';
 import { NotFoundPage } from './NotFoundPage';
@@ -18,7 +19,10 @@ export const routes: RouteObject[] = [
       {
         path: 'app',
         element: <RequireSession />,
-        children: [{ index: true, element: <WorkspaceHomePage /> }],
+        children: [
+          { index: true, element: <WorkspaceHomePage /> },
+          { path: 'workspace', element: <WorkspaceSettingsPage /> },
+        ],
       },
       { path: '*', element: <NotFoundPage /> },
     ],

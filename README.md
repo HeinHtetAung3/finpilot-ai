@@ -11,8 +11,8 @@ isolated per-visitor demo workspace.
 ## Status
 
 **Phase 1 — foundation: complete.**
-**Phase 2 — design: complete.** **Phase 3 — demo security: in progress** (sessions and identities, workspace
-authorization and audit, isolation test harness and the synthetic seed framework are done; reset is next): visitors start a private demo without registration and can act
+**Phase 2 — design: complete.** **Phase 3 — demo security: implemented** (sessions and identities, workspace
+authorization and audit, isolation test harness, synthetic seed framework, workspace reset and expiry cleanup): visitors start a private demo without registration and can act
 as the AP Clerk, the Approver or the Finance Manager; every action is audited. No finance features
 exist yet. See the [development roadmap](docs/development-roadmap.md) and the
 [Phase 2 implementation plan](docs/phase-2-implementation-plan.md).
@@ -137,7 +137,8 @@ npm run dev
 ```
 
 Open http://localhost:5173 and click **Try the demo**. You land in your private workspace as the AP Clerk;
-use **Acting as** in the header to switch identity. **System status** (`/system-status`) shows whether the
+use **Acting as** in the header to switch identity, and **Settings** to reset or end the demo.
+A background job (every 10 minutes) expires demos after 4 hours and deletes them one hour later. **System status** (`/system-status`) shows whether the
 browser can reach the API and whether the backend (including PostgreSQL) is healthy.
 
 In development the browser only talks to Vite; Vite proxies `/api/*` and `/actuator/health` to
@@ -154,6 +155,7 @@ In development the browser only talks to Vite; Vite proxies `/api/*` and `/actua
 | `GET /api/v1/demo/session` | session | Current identity, available identities, expiry, CSRF token |
 | `PUT /api/v1/demo/session/actor` | session + CSRF | Switch identity (rotates session cookie and CSRF token) |
 | `DELETE /api/v1/demo/session` | session + CSRF | End the demo (workspace is expired and later deleted) |
+| `POST /api/v1/demo/workspace/reset` | session + CSRF | Body `{"confirmation":"RESET"}`: fresh seeded workspace, same identity, rotated cookie (10/h) |
 | other `/api/v1/**` | session | 401 without a valid session |
 | anything else | denied | Deny by default |
 

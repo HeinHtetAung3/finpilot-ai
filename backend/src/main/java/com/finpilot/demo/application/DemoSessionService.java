@@ -54,6 +54,7 @@ public class DemoSessionService {
     private final DemoProperties properties;
     private final Clock clock;
     private final FixedWindowRateLimiter startLimiter;
+    private final FixedWindowRateLimiter resetLimiter;
     private final AuditService audit;
     private final WorkspaceSeedService seeder;
 
@@ -71,6 +72,7 @@ public class DemoSessionService {
         this.seeder = seeder;
         this.startLimiter = new FixedWindowRateLimiter(properties.sessionCreationLimitPerHour(),
                 Duration.ofHours(1), clock);
+        this.resetLimiter = new FixedWindowRateLimiter(properties.resetLimitPerHour(), Duration.ofHours(1), clock);
     }
 
     /**
@@ -154,6 +156,48 @@ public class DemoSessionService {
         List<DemoActorEntity> all = actors.findByWorkspaceId(principal.workspaceId());
         return new StartedSession(token.token(), session.getAbsoluteExpiresAt(),
                 snapshot(workspace(principal), target, all, session, token.hash()));
+    }
+
+    /**
+     * Workspace reset by <b>atomic replacement</b> (docs/security-design.md §9): a freshly seeded workspace is created,
+     * the caller's session moves to it as the same identity slot with a rotated token, and the old workspace is
+     * expired for the cleanup job. Everything happens in one transaction: if any step fails, the visitor keeps the old
+     * workspace and session unchanged. Other visitors' workspaces are never touched — the old workspace comes from the
+     * principal, not from the request.
+     */
+    @Transactional
+    public StartedSession resetWorkspace(DemoPrincipal principal) {
+        resetLimiter.tryAcquire(principal.sessionId().toString()).ifPresent(retryAfter -> {
+            throw ApiException.rateLimited(retryAfter);
+        });
+        Instant now = clock.instant();
+        DemoSessionEntity session = lockedSession(principal);
+        DemoWorkspaceEntity previous = workspace(principal);
+        DemoActorEntity currentIdentity = actorIn(principal.workspaceId(), principal.actorId());
+        long previousEvents = audit.countEvents(previous.getId());
+
+        // The new workspace lives exactly as long as the session; a reset never extends the demo.
+        DemoWorkspaceEntity fresh = workspaces.save(new DemoWorkspaceEntity(UUID.randomUUID(),
+                WorkspaceSeedService.SEED_VERSION, DemoWorkspaceStatus.ACTIVE, now, session.getAbsoluteExpiresAt()));
+        SeededIdentities identities = seeder.seed(fresh.getId(), now).require(SeededIdentities.class);
+        DemoActorEntity sameIdentity = identities.get(currentIdentity.getActorKey());
+
+        IssuedToken token = tokens.issue();
+        session.moveToWorkspace(fresh.getId(), sameIdentity.getId(), token.hash(), now);
+        previous.expire(now);
+
+        audit.record(AuditActor.actor(fresh.getId(), sameIdentity.getId(), sameIdentity.getRoles()),
+                AuditEvent.of("WORKSPACE_RESET", "DEMO_WORKSPACE")
+                        .entity(previous.getId(), "previous workspace")
+                        .summary(sameIdentity.getDisplayName() + " reset the workspace to fresh demo data"
+                                + " (previous workspace had " + previousEvents
+                                + (previousEvents == 1 ? " audit event)" : " audit events)"))
+                        .change("auditEvents", previousEvents, 0)
+                        .build());
+        log.info("demo.workspace.reset previousAuditEvents={} seedVersion={}", previousEvents,
+                WorkspaceSeedService.SEED_VERSION);
+        return new StartedSession(token.token(), session.getAbsoluteExpiresAt(),
+                snapshot(fresh, sameIdentity, identities.all(), session, token.hash()));
     }
 
     /** "End demo": revoke the session and expire its workspace for cleanup. */

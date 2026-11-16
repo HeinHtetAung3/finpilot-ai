@@ -11,7 +11,7 @@ import com.finpilot.config.DemoProperties;
 class CsrfTokenServiceTest {
 
     private static DemoProperties properties(String secret) {
-        return new DemoProperties(Duration.ofMinutes(60), Duration.ofHours(4), "fp_session", false, secret, 10, 300, 120);
+        return new DemoProperties(Duration.ofMinutes(60), Duration.ofHours(4), "fp_session", false, secret, 10, 300, 120, 10, Duration.ofHours(1));
     }
 
     private final SessionTokenService tokens = new SessionTokenService();
