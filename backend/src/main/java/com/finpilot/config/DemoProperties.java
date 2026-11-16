@@ -17,6 +17,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param csrfSecret                     HMAC key for session-bound CSRF tokens; at least 32 bytes, from env
  * @param sessionCreationLimitPerHour    max new demos per client IP per hour
  * @param maxActiveWorkspaces            global cap on concurrently active demo workspaces
+ * @param mutationLimitPerMinute         max state-changing requests per session per minute
  */
 @ConfigurationProperties("finpilot.demo")
 public record DemoProperties(
@@ -26,7 +27,8 @@ public record DemoProperties(
         @DefaultValue("false") boolean cookieSecure,
         String csrfSecret,
         @DefaultValue("10") int sessionCreationLimitPerHour,
-        @DefaultValue("300") int maxActiveWorkspaces) {
+        @DefaultValue("300") int maxActiveWorkspaces,
+        @DefaultValue("120") int mutationLimitPerMinute) {
 
     private static final int MIN_SECRET_BYTES = 32;
 
@@ -51,6 +53,7 @@ public record DemoProperties(
         return "DemoProperties[sessionIdleTimeout=" + sessionIdleTimeout + ", sessionAbsoluteLifetime="
                 + sessionAbsoluteLifetime + ", cookieName=" + cookieName + ", cookieSecure=" + cookieSecure
                 + ", csrfSecret=****, sessionCreationLimitPerHour=" + sessionCreationLimitPerHour
-                + ", maxActiveWorkspaces=" + maxActiveWorkspaces + "]";
+                + ", maxActiveWorkspaces=" + maxActiveWorkspaces + ", mutationLimitPerMinute="
+                + mutationLimitPerMinute + "]";
     }
 }

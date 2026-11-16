@@ -32,6 +32,16 @@ public class ApiException extends RuntimeException {
         return new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", what + " was not found.");
     }
 
+    /** 409: the request conflicts with the current state (invalid transition, duplicate key, ...). */
+    public static ApiException conflict(String code, String detail) {
+        return new ApiException(HttpStatus.CONFLICT, code, detail);
+    }
+
+    /** 422: syntactically valid, but breaks a business rule that needs database state to check. */
+    public static ApiException unprocessable(String code, String detail) {
+        return new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, code, detail);
+    }
+
     public static ApiException rateLimited(Duration retryAfter) {
         return new ApiException(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED",
                 "Too many requests. Please try again later.", retryAfter);

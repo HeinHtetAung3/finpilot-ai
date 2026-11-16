@@ -33,6 +33,10 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  jackson:
+    deserialization:
+      # Reject unknown JSON properties instead of silently ignoring them, e.g. a smuggled "workspaceId".
+      fail-on-unknown-properties: true
   mvc:
     # RFC 9457 "problem detail" JSON for framework errors (validation, unsupported method, ...).
     problemdetails:
@@ -49,6 +53,12 @@ finpilot:
     csrf-secret: ${CSRF_SECRET:}
     session-creation-limit-per-hour: 10
     max-active-workspaces: 300
+    mutation-limit-per-minute: 120
+
+logging:
+  pattern:
+    # Adds the per-request correlation id (RequestIdFilter) to every log line.
+    level: "%5p [%X{requestId:-}]"
 
 server:
   port: ${SERVER_PORT:8081}

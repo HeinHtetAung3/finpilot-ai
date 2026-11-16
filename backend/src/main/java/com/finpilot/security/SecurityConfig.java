@@ -1,22 +1,28 @@
 package com.finpilot.security;
 
+import java.time.Clock;
+import java.time.Duration;
+
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
+import com.finpilot.common.ratelimit.FixedWindowRateLimiter;
 import com.finpilot.config.DemoProperties;
 
 /**
- * Security filter chain (Phase 2, slice 1). See docs/security-design.md.
+ * Security filter chain (Phase 2, slices 1–2). See docs/security-design.md.
  *
  * <ul>
  *   <li><b>Public:</b> health, ping, and {@code POST /api/v1/demo/sessions} (start a demo).</li>
@@ -24,20 +30,27 @@ import com.finpilot.config.DemoProperties;
  *   <li><b>Denied:</b> anything not listed (deny by default).</li>
  *   <li><b>CSRF:</b> session-bound HMAC token in {@code X-CSRF-Token} on every state-changing request, except
  *       starting a demo (there is no session yet).</li>
+ *   <li><b>Fetch Metadata:</b> cross-site state-changing requests are rejected before CSRF checks.</li>
+ *   <li><b>Rate limit:</b> state-changing requests per session per minute.</li>
+ *   <li><b>Method security:</b> {@code @PreAuthorize(Roles.AP_CLERK)} / {@code Roles.APPROVER} on services.</li>
  *   <li>No HttpSession, form login, HTTP Basic or default user: the database session row is the only state.</li>
  * </ul>
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(DemoProperties.class)
+@EnableMethodSecurity
 public class SecurityConfig {
 
     static final String START_DEMO_PATH = "/api/v1/demo/sessions";
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, SessionCookieService cookies,
-            SessionTokenService tokens, CsrfTokenService csrfTokens, SessionPrincipalResolver resolver)
-            throws Exception {
+            SessionTokenService tokens, CsrfTokenService csrfTokens, SessionPrincipalResolver resolver,
+            DemoProperties properties, Clock clock) throws Exception {
         ProblemDetailsSecurityHandler problemHandler = new ProblemDetailsSecurityHandler();
+        DemoSessionAuthenticationFilter sessionFilter = new DemoSessionAuthenticationFilter(cookies, resolver);
+        MutationRateLimitFilter mutationLimit = new MutationRateLimitFilter(
+                new FixedWindowRateLimiter(properties.mutationLimitPerMinute(), Duration.ofMinutes(1), clock));
 
         http
                 .authorizeHttpRequests(auth -> auth
@@ -48,8 +61,10 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/v1/**").authenticated()
                         .anyRequest().denyAll())
-                .addFilterBefore(new DemoSessionAuthenticationFilter(cookies, resolver),
-                        AnonymousAuthenticationFilter.class)
+                // Order: Fetch Metadata → CSRF → session authentication → per-session mutation limit.
+                .addFilterBefore(new FetchMetadataFilter(), CsrfFilter.class)
+                .addFilterBefore(sessionFilter, AnonymousAuthenticationFilter.class)
+                .addFilterAfter(mutationLimit, DemoSessionAuthenticationFilter.class)
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(new SessionCsrfTokenRepository(cookies, tokens, csrfTokens))
                         // Plain (unmasked) token comparison; the SPA receives the token in JSON, not in HTML.

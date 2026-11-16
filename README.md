@@ -11,8 +11,9 @@ isolated per-visitor demo workspace.
 ## Status
 
 **Phase 1 — foundation: complete.**
-**Phase 2 — in progress.** Slice 1 (demo sessions and identities) is done: visitors start a private demo
-without registration and can act as the AP Clerk, the Approver or the Finance Manager. No finance features
+**Phase 2 — in progress.** Slice 1 (demo sessions and identities) and slice 2 (workspace context,
+authorization and audit foundation) are done: visitors start a private demo without registration and can act
+as the AP Clerk, the Approver or the Finance Manager; every action is audited. No finance features
 exist yet. See the [development roadmap](docs/development-roadmap.md) and the
 [Phase 2 implementation plan](docs/phase-2-implementation-plan.md).
 
@@ -39,12 +40,13 @@ backend/                 Spring Boot API (modular monolith, package com.finpilot
   src/main/java/com/finpilot/
     config/              Cross-cutting configuration (UTC Clock, demo settings)
     security/            Filter chain, session-cookie authentication, HMAC CSRF tokens
-    common/web/          Global RFC 9457 exception handling
+    common/              Error model (RFC 9457 + codes), request ids, rate limiter, sequences, idempotency
     system/api/          GET /api/v1/system/ping
     demo/                Demo workspaces, identities and sessions (api / application / domain / persistence)
   src/main/resources/
     application.yml      Environment-driven configuration (no secrets)
-    db/migration/        Flyway migrations (V1 workspaces, V2 identities and sessions)
+    db/migration/        Flyway migrations (V1 workspaces, V2 identities and sessions, V3 audit/sequences/idempotency)
+    audit/               Append-only audit trail service
   src/test/              Unit/slice tests (*Test) and PostgreSQL integration tests (*IT)
 frontend/                React SPA
   src/app/               Layout, routes, not-found page
@@ -180,7 +182,10 @@ re-migrates** `finpilot_test` from empty; a guard refuses to clean any database 
 in `_test`. They cover: all Flyway migrations applied, columns/types, CHECK and composite-FK constraints
 enforced by the database, JPA round trip, full application startup over HTTP, and the demo session lifecycle
 (cookie attributes, hash-only storage, CSRF, identity switching with token rotation, expiry, ending a demo,
-cross-workspace identity switching denied, rate limit and capacity cap).
+cross-workspace identity switching denied, rate limit and capacity cap), role-based method security,
+append-only and transactional audit, concurrent document numbering and idempotency-key replay.
+An architecture test fails the build if a workspace-owned repository exposes unscoped lookups or an API record
+contains a `workspaceId`.
 
 ### Frontend
 
@@ -225,7 +230,12 @@ directory via `spring.config.import`; real environment variables take precedence
   only its SHA-256 hash. Idle timeout 60 min, absolute lifetime 4 h.
 - The workspace and identity come only from the server-side session — never from request data.
 - CSRF: session-bound HMAC token in `X-CSRF-Token`, held in memory by the SPA (never in storage).
-- Rate limit on starting demos (per client IP) and a global cap on active workspaces.
+- Fetch Metadata check: state-changing requests marked `cross-site`/`same-site` by the browser are rejected.
+- Rate limits: starting demos (per client IP), state-changing requests (per session), global workspace cap.
+- Role checks with `@PreAuthorize`; workspace-owned repositories only offer workspace-scoped lookups, enforced
+  by an architecture test.
+- Append-only audit trail (database trigger blocks updates), written in the same transaction as the change.
+- Every response has a server-generated `X-Request-Id`, also in error bodies, audit rows and log lines.
 - No default generated user/password; no form login or HTTP Basic.
 - Error responses are RFC 9457 problem JSON without stack traces or exception messages.
 - Database access uses a dedicated least-privilege role; credentials only in `.env` / environment.

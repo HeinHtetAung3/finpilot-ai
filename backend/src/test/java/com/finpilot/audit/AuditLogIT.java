@@ -1,0 +1,133 @@
+package com.finpilot.audit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.finpilot.audit.application.AuditActor;
+import com.finpilot.audit.application.AuditEvent;
+import com.finpilot.audit.application.AuditService;
+import com.finpilot.support.CleanTestDatabaseConfig;
+import com.finpilot.support.DemoApiClient;
+import com.finpilot.support.DemoApiClient.DemoSession;
+import com.finpilot.support.TestSessions;
+
+/**
+ * Audit trail guarantees against real PostgreSQL: session events are recorded with actor snapshots, rows cannot
+ * be updated, and an audit row lives or dies with its business transaction.
+ */
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+@Import(CleanTestDatabaseConfig.class)
+class AuditLogIT {
+
+    @LocalServerPort
+    private int port;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private AuditService audit;
+
+    @Autowired
+    private TransactionTemplate tx;
+
+    private DemoApiClient api;
+
+    @BeforeEach
+    void setUp() {
+        api = new DemoApiClient(port);
+    }
+
+    @Test
+    void sessionLifecycleIsAuditedWithActorSnapshotsAndRequestIds() {
+        DemoSession session = api.startDemo();
+        UUID workspace = TestSessions.workspaceOf(jdbc, session.token());
+        api.send("PUT", "/api/v1/demo/session/actor", session.token(), session.csrfToken(),
+                "{\"actorId\":\"" + session.actorIdWithTitle("Finance Manager") + "\"}");
+
+        List<Map<String, Object>> events = jdbc.queryForList("""
+                SELECT action, actor_display_name, actor_roles, summary, changes::text AS changes, request_id
+                  FROM audit_logs WHERE workspace_id = ? ORDER BY occurred_at""", workspace);
+
+        assertThat(events).extracting(e -> e.get("action")).containsExactly("SESSION_STARTED", "ACTOR_SWITCHED");
+        assertThat(events.get(0)).containsEntry("actor_display_name", "Jordan Lee")
+                .containsEntry("actor_roles", "AP_CLERK");
+        assertThat(events.get(1)).containsEntry("actor_display_name", "Jordan Lee");
+        assertThat((String) events.get(1).get("summary")).contains("Morgan Diaz");
+        assertThat((String) events.get(1).get("changes"))
+                .contains("\"identity\"", "\"Jordan Lee\"", "\"Morgan Diaz\"");
+        assertThat(events).allSatisfy(e -> assertThat(e.get("request_id")).isNotNull());
+        // Never any session token or CSRF value in the trail.
+        assertThat(events.toString()).doesNotContain(session.token(), session.csrfToken());
+    }
+
+    @Test
+    void auditRowsCannotBeUpdated() {
+        DemoSession session = api.startDemo();
+        UUID workspace = TestSessions.workspaceOf(jdbc, session.token());
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE audit_logs SET summary = 'rewritten' WHERE workspace_id = ?",
+                workspace))
+                .isInstanceOf(DataAccessException.class)
+                .hasMessageContaining("append-only");
+    }
+
+    @Test
+    void auditRowRollsBackWithItsBusinessTransaction() {
+        UUID workspace = TestSessions.workspaceOf(jdbc, api.startDemo().token());
+        int before = count(workspace);
+
+        assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
+            audit.record(AuditActor.system(workspace),
+                    AuditEvent.of("TEST_EVENT", "TEST").summary("written, then rolled back").build());
+            throw new IllegalStateException("business rule failed after auditing");
+        })).isInstanceOf(IllegalStateException.class);
+
+        assertThat(count(workspace)).isEqualTo(before);
+    }
+
+    @Test
+    void auditCanOnlyBeWrittenInsideATransaction() {
+        UUID workspace = TestSessions.workspaceOf(jdbc, api.startDemo().token());
+
+        assertThatThrownBy(() -> audit.record(AuditActor.system(workspace),
+                AuditEvent.of("TEST_EVENT", "TEST").summary("no transaction").build()))
+                .isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    @Test
+    void systemEventsAreRecordedWithoutAnActor() {
+        UUID workspace = TestSessions.workspaceOf(jdbc, api.startDemo().token());
+
+        tx.executeWithoutResult(status -> audit.record(AuditActor.system(workspace),
+                AuditEvent.of("SEED_APPLIED", "DEMO_WORKSPACE").summary("Seed applied").build()));
+
+        Map<String, Object> row = jdbc.queryForMap("SELECT actor_id, actor_display_name, actor_roles FROM audit_logs"
+                + " WHERE workspace_id = ? AND action = 'SEED_APPLIED'", workspace);
+        assertThat(row).containsEntry("actor_id", null).containsEntry("actor_display_name", "SYSTEM")
+                .containsEntry("actor_roles", "SYSTEM");
+    }
+
+    private int count(UUID workspace) {
+        return jdbc.queryForObject("SELECT count(*) FROM audit_logs WHERE workspace_id = ?", Integer.class,
+                workspace);
+    }
+}

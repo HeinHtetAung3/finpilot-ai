@@ -14,6 +14,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.finpilot.audit.application.AuditActor;
+import com.finpilot.audit.application.AuditEvent;
+import com.finpilot.audit.application.AuditService;
 import com.finpilot.common.ratelimit.FixedWindowRateLimiter;
 import com.finpilot.common.web.ApiException;
 import com.finpilot.config.DemoProperties;
@@ -53,10 +56,11 @@ public class DemoSessionService {
     private final DemoProperties properties;
     private final Clock clock;
     private final FixedWindowRateLimiter startLimiter;
+    private final AuditService audit;
 
     public DemoSessionService(DemoWorkspaceRepository workspaces, DemoActorRepository actors,
             DemoSessionRepository sessions, SessionTokenService tokens, CsrfTokenService csrfTokens,
-            DemoProperties properties, Clock clock) {
+            DemoProperties properties, Clock clock, AuditService audit) {
         this.workspaces = workspaces;
         this.actors = actors;
         this.sessions = sessions;
@@ -64,6 +68,7 @@ public class DemoSessionService {
         this.csrfTokens = csrfTokens;
         this.properties = properties;
         this.clock = clock;
+        this.audit = audit;
         this.startLimiter = new FixedWindowRateLimiter(properties.sessionCreationLimitPerHour(),
                 Duration.ofHours(1), clock);
     }
@@ -110,6 +115,10 @@ public class DemoSessionService {
         DemoSessionEntity session = sessions.save(
                 DemoSessionEntity.start(workspace.getId(), clerk.getId(), token.hash(), now, expiresAt));
 
+        audit.record(AuditActor.actor(workspace.getId(), clerk.getId(), clerk.getRoles()),
+                AuditEvent.of("SESSION_STARTED", "DEMO_SESSION")
+                        .summary("Demo workspace created with synthetic data; acting as " + clerk.getDisplayName())
+                        .build());
         log.info("demo.session.started workspaceExpiresAt={}", expiresAt);
         return new StartedSession(token.token(), session.getAbsoluteExpiresAt(),
                 snapshot(workspace, clerk, seeded, session, token.hash()));
@@ -117,7 +126,7 @@ public class DemoSessionService {
 
     @Transactional(readOnly = true)
     public SessionSnapshot current(DemoPrincipal principal) {
-        DemoSessionEntity session = sessions.findById(principal.sessionId())
+        DemoSessionEntity session = sessions.findByWorkspaceIdAndId(principal.workspaceId(), principal.sessionId())
                 .orElseThrow(() -> ApiException.notFound("Session"));
         DemoWorkspaceEntity workspace = workspace(principal);
         List<DemoActorEntity> all = actors.findByWorkspaceId(principal.workspaceId());
@@ -133,10 +142,18 @@ public class DemoSessionService {
     @Transactional
     public StartedSession switchActor(DemoPrincipal principal, UUID actorId) {
         DemoActorEntity target = actorIn(principal.workspaceId(), actorId);
+        DemoActorEntity previous = actorIn(principal.workspaceId(), principal.actorId());
         DemoSessionEntity session = lockedSession(principal);
 
         IssuedToken token = tokens.issue();
         session.switchActor(target.getId(), token.hash(), clock.instant());
+        audit.record(AuditActor.of(principal),
+                AuditEvent.of("ACTOR_SWITCHED", "DEMO_SESSION")
+                        .summary(previous.getDisplayName() + " switched to " + target.getDisplayName()
+                                + " (" + target.getTitle() + ")")
+                        .change("identity", previous.getDisplayName(), target.getDisplayName())
+                        .build());
+        log.info("demo.session.actor_switched to={}", target.getActorKey());
 
         List<DemoActorEntity> all = actors.findByWorkspaceId(principal.workspaceId());
         return new StartedSession(token.token(), session.getAbsoluteExpiresAt(),
@@ -152,11 +169,15 @@ public class DemoSessionService {
     private void endSession(DemoPrincipal principal, SessionRevokeReason reason, Instant now) {
         lockedSession(principal).revoke(reason, now);
         workspace(principal).expire(now);
+        audit.record(AuditActor.of(principal),
+                AuditEvent.of("SESSION_ENDED", "DEMO_SESSION")
+                        .summary("Demo session ended (" + reason.name().toLowerCase().replace('_', ' ') + ")")
+                        .build());
         log.info("demo.session.ended reason={}", reason);
     }
 
     private DemoSessionEntity lockedSession(DemoPrincipal principal) {
-        return sessions.findWithLockById(principal.sessionId())
+        return sessions.findWithLockByWorkspaceIdAndId(principal.workspaceId(), principal.sessionId())
                 .orElseThrow(() -> ApiException.notFound("Session"));
     }
 

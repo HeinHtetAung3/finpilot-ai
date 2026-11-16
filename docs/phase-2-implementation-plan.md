@@ -33,6 +33,8 @@ don't exist yet.
 
 ## Slice 1 — Demo sessions and actors
 
+> **Implemented** (commit `9ee2ccb`).
+
 **Scope**
 - Migration `V2__demo_actors_and_sessions.sql`: `demo_actors`, `demo_actor_roles`, `demo_sessions`.
 - Backend module `demo`:
@@ -68,6 +70,10 @@ don't exist yet.
 - Vitest: landing, SessionProvider bootstrap, ActorSwitcher, CSRF header attached
 
 ## Slice 2 — Workspace context, authorization and audit foundation
+
+> **Implemented.** Deviation: the repository/API rules are enforced by a plain JUnit test using Spring's
+> classpath scanner instead of ArchUnit, so no new dependency was needed. The Fetch Metadata check also rejects
+> `same-site` (not only `cross-site`), because the SPA and API share one origin.
 
 **Scope**
 - `CurrentActor` / `DemoPrincipal` access; method security (`@EnableMethodSecurity`, `@PreAuthorize`).
@@ -173,7 +179,7 @@ required) and the countdown.
 | P2-4 | Production hosting must serve `/api` from the same site as the UI (reverse proxy) | Approve; verify the host in Phase 8 |
 | P2-5 | Reset = atomic replacement with a new workspace; audit discarded with the old workspace | Approve |
 | P2-6 | Third identity "Finance Manager" with both roles | Approve; it makes maker-checker demonstrable |
-| P2-7 | New dependencies: **ArchUnit** (test), **TanStack Query**, **React Hook Form + Zod** (frontend), **Playwright** (E2E, downloads browsers), **springdoc-openapi** (API docs) | Approve individually; each is installed only in the slice that needs it |
+| P2-7 | New dependencies: ~~**ArchUnit** (test)~~ not needed (see slice 2), **TanStack Query**, **React Hook Form + Zod** (frontend), **Playwright** (E2E, downloads browsers), **springdoc-openapi** (API docs) | Approve individually; each is installed only in the slice that needs it |
 | P2-8 | In-memory rate limiting (single instance), no Redis | Approve |
 | P2-9 | Rename business "Exception" to `ap_exceptions` / `ExceptionCase` | Approve |
 | P2-10 | Update `development-roadmap.md` so Phase 2 includes demo sessions, seed and reset (originally Phase 3) | Approve; done as a docs commit at the start of slice 1 |
