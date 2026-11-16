@@ -14,27 +14,30 @@
 8. Run builds and tests, document commands and commit a clean baseline.
 **Done when:** PostgreSQL starts; Flyway succeeds; Spring Boot starts and responds; React starts; frontend communicates with backend; tests pass; no committed secrets.
 
-## Phase 2 — Backend and database foundation
-- Finalize ERD, status transitions, validation, API conventions, exception handling.
-- Implement workspace context, secure session resolution, role authorization and base repository scoping.
-- Add migration constraints, composite relations and backend isolation integration tests.
-**Done when:** cross-workspace requests are blocked even with guessed IDs; migrations are reproducible.
+## Phase 2 — Design, demo security and first feature
+*Updated after the Phase 2 design review: demo sessions, seed and reset (originally Phase 3) moved here.*
+Design documents: [business-workflows](business-workflows.md), [database-design](database-design.md),
+[security-design](security-design.md), [api-design](api-design.md), [ui-design](ui-design.md),
+[phase-2-implementation-plan](phase-2-implementation-plan.md).
+1. Demo sessions and actors (opaque hashed tokens, HttpOnly cookie, CSRF, identity switching).
+2. Workspace context, role authorization, scoped repositories and audit foundation.
+3. Workspace isolation test harness.
+4. Synthetic seed framework.
+5. Workspace reset and expiry cleanup.
+6. Supplier management end-to-end (first complete business feature).
+**Done when:** two visitors can operate without interfering; cross-workspace requests are blocked even with guessed IDs; reset is scoped and repeatable; suppliers work end-to-end.
 
-## Phase 3 — Interactive demo environment
-- Demo creation, per-visitor workspace provisioning, synthetic seed records, session expiration and reset.
-- Separate demo clerk and approver actor identities with server-enforced permissions.
-- Apply session creation throttling and cleanup safeguards.
-**Done when:** two visitors can operate without interfering; reset is scoped and repeatable.
+## Phase 3 — (merged into Phase 2)
+Demo environment work now lives in Phase 2 slices 1–5.
 
 ## Phase 4 — Core finance workflows
-Build incrementally, with tests after each slice:
-1. Suppliers.
-2. Purchase orders and line items.
-3. Receipts and cumulative quantity validation.
-4. Invoices and document metadata/manual entry.
-5. Matching rules, discrepancy codes and exception lifecycle.
-6. Submit / approve / reject with separation of duties.
-7. Audit trail and payment-ready status only.
+Build incrementally, with tests after each slice (suppliers are delivered in Phase 2, slice 6):
+1. Purchase orders and line items.
+2. Receipts and cumulative quantity validation.
+3. Invoices and document metadata/manual entry.
+4. Matching rules, discrepancy codes and exception lifecycle.
+5. Submit / approve / reject with separation of duties.
+6. Audit events for every finance action and payment-ready status only.
 **Done when:** happy path and mismatch scenarios pass API integration tests.
 
 ## Phase 5 — Frontend experience
