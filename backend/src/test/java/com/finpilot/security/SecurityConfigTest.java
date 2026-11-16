@@ -1,0 +1,54 @@
+package com.finpilot.security;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.web.servlet.MockMvc;
+
+import com.finpilot.config.TimeConfig;
+import com.finpilot.system.api.PingController;
+
+/**
+ * Verifies the Phase 1 "deny by default" policy at the HTTP layer.
+ */
+@WebMvcTest(PingController.class)
+@Import({SecurityConfig.class, TimeConfig.class})
+class SecurityConfigTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Test
+    void unknownApiEndpointIsUnauthorized() throws Exception {
+        mockMvc.perform(get("/api/v1/suppliers"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void mutatingRequestWithoutCsrfTokenIsRejected() throws Exception {
+        // CSRF protection is on by default; a cross-site POST is refused before reaching any controller.
+        mockMvc.perform(post("/api/v1/system/ping"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void responsesCarrySecurityHeaders() throws Exception {
+        mockMvc.perform(get("/api/v1/system/ping"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().exists("Cache-Control"));
+    }
+
+    @Test
+    void noLoginPageIsExposed() throws Exception {
+        mockMvc.perform(get("/login"))
+                .andExpect(status().isUnauthorized());
+    }
+}

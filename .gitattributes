@@ -1,0 +1,15 @@
+# Normalize line endings in the repository; check out with platform defaults.
+* text=auto
+
+# Shell scripts must keep LF so they run in Linux containers and CI.
+*.sh text eol=lf
+backend/mvnw text eol=lf
+
+# Windows scripts keep CRLF.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+*.jar binary
+*.png binary
+*.jpg binary
+*.pdf binary

@@ -1,0 +1,59 @@
+# FinPilot AI backend configuration.
+# All environment-specific values come from environment variables (or a git-ignored .env file).
+# No secrets are stored here.
+
+spring:
+  application:
+    name: finpilot-backend
+  autoconfigure:
+    # Don't let Spring Boot create a default user with a generated password.
+    # Demo identities are designed explicitly in Phase 2. (Set here, not on @SpringBootApplication,
+    # so test slices such as @WebMvcTest honour it too.)
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  config:
+    # Optional local .env (KEY=VALUE) — repo root when run from backend/, or the current directory.
+    import:
+      - optional:file:../.env[.properties]
+      - optional:file:.env[.properties]
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/finpilot_demo}
+    username: ${SPRING_DATASOURCE_USERNAME:finpilot}
+    # Intentionally no default: the password must be supplied by the environment.
+    password: ${SPRING_DATASOURCE_PASSWORD}
+  jpa:
+    # Flyway owns the schema; Hibernate only validates that entities match it.
+    hibernate:
+      ddl-auto: validate
+    # Avoid lazy-loading from the web layer; transactions belong in services.
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  mvc:
+    # RFC 9457 "problem detail" JSON for framework errors (validation, unsupported method, ...).
+    problemdetails:
+      enabled: true
+
+server:
+  port: ${SERVER_PORT:8081}
+  error:
+    # Never leak internals to public visitors.
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+    include-exception: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
