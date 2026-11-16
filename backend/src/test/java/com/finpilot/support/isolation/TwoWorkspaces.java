@@ -11,8 +11,6 @@ import com.finpilot.support.DemoApiClient;
 import com.finpilot.support.DemoApiClient.DemoSession;
 import com.finpilot.support.TestSessions;
 
-import tools.jackson.databind.JsonNode;
-
 /**
  * Two independent demo visitors: <b>A</b> (the victim, whose data must never change) and <b>B</b> (the attacker,
  * who knows A's identifiers). Created through the real API, exactly as browsers would.
@@ -59,14 +57,31 @@ public final class TwoWorkspaces {
         return workspaceB;
     }
 
-    /** Every identifier of A that B could have learned (from a shared link, a screenshot, a guess...). */
+    /**
+     * Every identifier A owns that B could have learned (shared link, screenshot, guess): the workspace id plus the
+     * {@code id} of every row in every workspace-owned table, read from PostgreSQL so new modules are covered
+     * automatically.
+     */
     public List<String> victimIds() {
         List<String> ids = new ArrayList<>();
-        for (JsonNode actor : a.body().get("availableActors")) {
-            ids.add(actor.get("id").asString());
-        }
         ids.add(workspaceA.toString());
+        List<String> tablesWithId = jdbc.queryForList("""
+                SELECT c.table_name FROM information_schema.columns c
+                 WHERE c.table_schema = 'public' AND c.column_name = 'id'
+                   AND c.table_name IN (SELECT table_name FROM information_schema.columns
+                                         WHERE table_schema = 'public' AND column_name = 'workspace_id')""",
+                String.class);
+        for (String table : tablesWithId) {
+            ids.addAll(jdbc.queryForList("SELECT id::text FROM \"" + table + "\" WHERE workspace_id = ?",
+                    String.class, workspaceA));
+        }
         return ids;
+    }
+
+    /** Id of one of A's seeded suppliers, e.g. {@code HARBOR-01} (active) or {@code ORBIT-04} (inactive). */
+    public String victimSupplierId(String supplierCode) {
+        return jdbc.queryForObject("SELECT id::text FROM suppliers WHERE workspace_id = ? AND supplier_code = ?",
+                String.class, workspaceA, supplierCode);
     }
 
     public Map<String, String> victimDigest() {

@@ -11,8 +11,8 @@ isolated per-visitor demo workspace.
 ## Status
 
 **Phase 1 — foundation: complete.**
-**Phase 2 — design: complete.** **Phase 3 — demo security: implemented** (sessions and identities, workspace
-authorization and audit, isolation test harness, synthetic seed framework, workspace reset and expiry cleanup): visitors start a private demo without registration and can act
+**Phase 2 — design: complete.** **Phase 3 — demo security: complete.** **Phase 4 — suppliers: in progress**
+(backend API done; screens next): visitors start a private demo without registration and can act
 as the AP Clerk, the Approver or the Finance Manager; every action is audited. No finance features
 exist yet. See the [development roadmap](docs/development-roadmap.md) and the
 [Phase 2 implementation plan](docs/phase-2-implementation-plan.md).
@@ -43,6 +43,7 @@ backend/                 Spring Boot API (modular monolith, package com.finpilot
     common/              Error model (RFC 9457 + codes), request ids, rate limiter, sequences, idempotency
     system/api/          GET /api/v1/system/ping
     demo/                Demo workspaces, identities, sessions and the synthetic seed framework (demo/seed)
+    supplier/            Supplier management (api / application / domain / persistence / seed)
   src/main/resources/
     application.yml      Environment-driven configuration (no secrets)
     db/migration/        Flyway migrations (V1 workspaces, V2 identities and sessions, V3 audit/sequences/idempotency)
@@ -156,6 +157,11 @@ In development the browser only talks to Vite; Vite proxies `/api/*` and `/actua
 | `PUT /api/v1/demo/session/actor` | session + CSRF | Switch identity (rotates session cookie and CSRF token) |
 | `DELETE /api/v1/demo/session` | session + CSRF | End the demo (workspace is expired and later deleted) |
 | `POST /api/v1/demo/workspace/reset` | session + CSRF | Body `{"confirmation":"RESET"}`: fresh seeded workspace, same identity, rotated cookie (10/h) |
+| `GET /api/v1/suppliers?status=&q=&page=&size=&sort=` | session | Paged supplier list (search code/name; sort `name`, `supplierCode`, `createdAt`) |
+| `POST /api/v1/suppliers` | AP clerk + CSRF | Create (`409 DUPLICATE_SUPPLIER_CODE` if the code exists in your workspace) |
+| `GET /api/v1/suppliers/{id}` | session | Supplier detail |
+| `PUT /api/v1/suppliers/{id}` | AP clerk + CSRF | Update (send the current `version`; stale → `409 VERSION_CONFLICT`) |
+| `POST /api/v1/suppliers/{id}/deactivate`, `/reactivate` | AP clerk + CSRF | Lifecycle (no hard delete) |
 | other `/api/v1/**` | session | 401 without a valid session |
 | anything else | denied | Deny by default |
 

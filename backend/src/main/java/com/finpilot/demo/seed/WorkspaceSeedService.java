@@ -32,9 +32,10 @@ public class WorkspaceSeedService {
      * workspace always tells which data set it started from.
      * <ul>
      *   <li>1 — three demo identities (AP Clerk, Approver, Finance Manager).</li>
+     *   <li>2 — plus four fictional suppliers, one inactive (Phase 4).</li>
      * </ul>
      */
-    public static final int SEED_VERSION = 1;
+    public static final int SEED_VERSION = 2;
 
     private static final Logger log = LoggerFactory.getLogger(WorkspaceSeedService.class);
 

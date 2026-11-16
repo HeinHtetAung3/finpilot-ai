@@ -322,7 +322,7 @@ bumps `WorkspaceSeedService.SEED_VERSION`, which is stored on every workspace.
 | Seed version | Seeders (order) | Content | Status |
 |---|---|---|---|
 | 1 | `identities` (100) | Jordan Lee (AP Clerk), Sam Rivera (Approver), Morgan Diaz (Finance Manager) | ✅ implemented |
-| 2 | + `suppliers` (200) | 4 suppliers, 1 inactive | Phase 4 |
+| 2 | + `suppliers` (200) | HARBOR-01 (GBP), COPPER-02 (EUR), BLUEPEAK-03 (USD), ORBIT-04 (USD, inactive) | ✅ implemented |
 | 3+ | + POs/receipts (300), invoices (400), matching/exceptions (500), approvals (600) | Rows below | Phases 5–8 |
 
 **Target content** once all modules exist (**ASSUMPTION**), so every BRD §8 scenario can be run immediately:

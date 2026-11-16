@@ -22,6 +22,11 @@ public final class IsolationEndpointCatalog {
 
     private static final String SWITCH_BODY = "{\"actorId\":\"%s\"}";
     private static final String RESET_BODY = "{\"confirmation\":\"RESET\"}";
+    private static final String NEW_SUPPLIER_BODY = """
+            {"supplierCode":"ATTACKER-01","name":"Attacker Test Supplier","defaultCurrency":"USD",\
+            "paymentTermsDays":30}""";
+    private static final String UPDATE_SUPPLIER_BODY = """
+            {"name":"Hijacked","defaultCurrency":"USD","paymentTermsDays":0,"version":0}""";
 
     private IsolationEndpointCatalog() {
     }
@@ -111,6 +116,47 @@ public final class IsolationEndpointCatalog {
                                         w.attacker().csrfToken(),
                                         "{\"confirmation\":\"RESET\",\"workspaceId\":\"" + w.victimWorkspace() + "\"}"),
                                 400))));
+
+        // --- Suppliers (Phase 4) ---
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/suppliers"), Exposure.CALLER_SESSION, List.of(
+                new Attack("B lists suppliers (only B's appear)",
+                        w -> w.api().send("GET", "/api/v1/suppliers?size=100", w.attacker().token(), null, null),
+                        200),
+                new Attack("B searches for A's supplier name (finds only its own seeded copy)",
+                        w -> w.api().send("GET", "/api/v1/suppliers?q=Harbor", w.attacker().token(), null, null),
+                        200))));
+
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/suppliers"), Exposure.CALLER_SESSION, List.of(
+                new Attack("B creates a supplier in its own workspace",
+                        w -> w.api().send("POST", "/api/v1/suppliers", w.attacker().token(),
+                                w.attacker().csrfToken(), NEW_SUPPLIER_BODY),
+                        201))));
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/suppliers/{id}"), Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B reads A's supplier by id",
+                        w -> w.api().send("GET", "/api/v1/suppliers/" + w.victimSupplierId("HARBOR-01"),
+                                w.attacker().token(), null, null),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("PUT", "/api/v1/suppliers/{id}"), Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B updates A's supplier by id",
+                        w -> w.api().send("PUT", "/api/v1/suppliers/" + w.victimSupplierId("HARBOR-01"),
+                                w.attacker().token(), w.attacker().csrfToken(), UPDATE_SUPPLIER_BODY),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/suppliers/{id}/deactivate"),
+                Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B deactivates A's active supplier",
+                        w -> w.api().send("POST", "/api/v1/suppliers/" + w.victimSupplierId("HARBOR-01")
+                                + "/deactivate", w.attacker().token(), w.attacker().csrfToken(), null),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/suppliers/{id}/reactivate"),
+                Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B reactivates A's inactive supplier",
+                        w -> w.api().send("POST", "/api/v1/suppliers/" + w.victimSupplierId("ORBIT-04")
+                                + "/reactivate", w.attacker().token(), w.attacker().csrfToken(), null),
+                        404))));
 
         entries.add(new Entry(new ApiEndpoint("DELETE", "/api/v1/demo/session"), Exposure.CALLER_SESSION, List.of(
                 new Attack("B ends its own demo",

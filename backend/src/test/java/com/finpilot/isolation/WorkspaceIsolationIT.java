@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +33,9 @@ import com.finpilot.support.isolation.IsolationEndpointCatalog.ApiEndpoint;
 import com.finpilot.support.isolation.IsolationEndpointCatalog.Attack;
 import com.finpilot.support.isolation.IsolationEndpointCatalog.Entry;
 import com.finpilot.support.isolation.TwoWorkspaces;
+
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Workspace isolation, table-driven from {@link IsolationEndpointCatalog} (docs/security-design.md §12.1).
@@ -59,6 +63,8 @@ class WorkspaceIsolationIT {
     @Qualifier("requestMappingHandlerMapping")
     private RequestMappingHandlerMapping mappings;
 
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
     private DemoApiClient api;
 
     @BeforeEach
@@ -84,11 +90,24 @@ class WorkspaceIsolationIT {
         Response response = attack.call().apply(w);
 
         assertThat(response.status()).as("status").isEqualTo(attack.expectedStatus());
-        assertThat(response.body()).as("response must not leak A's identifiers")
+        assertThat(withoutEchoedRequestPath(response.body())).as("response must not leak A's identifiers")
                 .doesNotContain(w.victimIds());
         assertThat(w.victimDigest()).as("A's data must be unchanged").isEqualTo(victimBefore);
         assertThat(api.send("GET", "/api/v1/demo/session", w.victim().token(), null, null).status())
                 .as("A's session still works").isEqualTo(200);
+    }
+
+    /**
+     * RFC 9457's {@code instance} member echoes the request path, which contains the id B itself sent — that tells B
+     * nothing new. Everything else in the body must be free of A's identifiers.
+     */
+    private String withoutEchoedRequestPath(String body) {
+        if (body == null || !body.startsWith("{")) {
+            return body;
+        }
+        ObjectNode json = (ObjectNode) JSON.readTree(body);
+        json.remove("instance");
+        return json.toString();
     }
 
     @Test
@@ -106,7 +125,7 @@ class WorkspaceIsolationIT {
     @Test
     void completenessCheckReportsANewUncataloguedEndpoint() {
         List<ApiEndpoint> mapped = new ArrayList<>(mappedApiEndpoints());
-        ApiEndpoint newEndpoint = new ApiEndpoint("GET", "/api/v1/suppliers/{id}");
+        ApiEndpoint newEndpoint = new ApiEndpoint("GET", "/api/v1/purchase-orders/{id}"); // a future endpoint
         mapped.add(newEndpoint);
 
         Set<ApiEndpoint> missing = IsolationEndpointCatalog.uncatalogued(mapped, IsolationEndpointCatalog.entries());
@@ -138,7 +157,7 @@ class WorkspaceIsolationIT {
                 + " AND action = 'ACTOR_SWITCHED'", Integer.class, w.attackerWorkspace())).isEqualTo(1);
     }
 
-    private int auditCount(java.util.UUID workspace) {
+    private int auditCount(UUID workspace) {
         return jdbc.queryForObject("SELECT count(*) FROM audit_logs WHERE workspace_id = ?", Integer.class,
                 workspace);
     }

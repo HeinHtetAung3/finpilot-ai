@@ -1,6 +1,6 @@
 # FinPilot AI — Implementation Progress
 
-**Last verified:** 2026-11-16, against the repository after Phase 3 task 3.6 (reset and expiry cleanup). Status here is derived from the code, Git history and **test runs actually executed**; when this file
+**Last verified:** 2026-11-16, against the repository after Phase 4 slice 1 (supplier backend). Status here is derived from the code, Git history and **test runs actually executed**; when this file
 and the repository disagree, the repository wins.
 
 Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritative, Phase 1–11).
@@ -9,9 +9,9 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 3 — all tasks (3.1–3.7) implemented and verified; **awaiting your approval to close Phase 3**. |
-| **Next recommended task** | Phase 4 — supplier management (first: `V4__suppliers.sql` + backend slice). Starts only after approval. |
-| **Blocked on** | Your Phase 3 sign-off (major-phase gate). |
+| **Current phase** | Phase 4 — supplier management. Slice 1 (backend: 4.1, 4.2, backend part of 4.4) done. |
+| **Next recommended task** | Phase 4 slice 2 — supplier screens (4.3) and frontend tests. |
+| **Blocked on** | Your approval of the frontend dependencies for forms and server state (TanStack Query, React Hook Form, Zod — ui-design §7), or a decision to build slice 2 without them. |
 
 ## Phase status
 
@@ -19,8 +19,9 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 |---|---|---|
 | 1 — Project foundation | ✅ Complete | Commits `481679f`, `332531e`, `074e058`, `065c611`; tests below |
 | 2 — System & business design | ✅ Approved (`101f209`); refresh for the master roadmap approved (`381111c`) | `docs/business-workflows.md`, `database-design.md`, `api-design.md`, `security-design.md`, `ui-design.md` |
-| 3 — Demo auth, isolation & security | ✅ Implemented — awaiting sign-off | See task table |
-| 4–11 | ⏳ Not started | — |
+| 3 — Demo auth, isolation & security | ✅ Complete (signed off) | See task table |
+| 4 — Supplier management | 🟡 In progress | See Phase 4 table |
+| 5–11 | ⏳ Not started | — |
 
 ### Phase 3 tasks
 
@@ -34,6 +35,18 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 3.6 Workspace reset (+ expiry cleanup) | ✅ | `POST /api/v1/demo/workspace/reset` (atomic replacement, same identity slot, rotated tokens, confirmation word, 10/h per session); `WorkspaceCleanupService` + scheduled job (advisory lock, expire → revoke → delete after 1 h grace, 24 h idempotency-key retention); Workspace settings page with countdown and type-to-confirm reset | this commit |
 | 3.7 Security tests | ✅ | Expired/invalid sessions, CSRF, Fetch Metadata, roles, cross-workspace (table-driven catalogue + schema rules), rate limits, reset isolation I-8 (3 catalogue attacks), reset rollback, cleanup scope | `9ee2ccb`, `57411f6`, `c9e867c`, this commit |
 
+### Phase 4 tasks
+
+| Task | Status | Implementation | Commit |
+|---|---|---|---|
+| 4.1 Database | ✅ | `V4__suppliers.sql`: workspace FK + composite `(workspace_id, id)`, unique code per workspace, composite actor FKs, CHECKs for code format, trimmed name, e-mail shape, currency, terms, status, deactivation consistency, version; list + FK indexes | this commit |
+| 4.2 Backend | ✅ | `supplier` module (api/application/domain/persistence/seed): list (status, search, sort allow-list, paging), create (`409 DUPLICATE_SUPPLIER_CODE`, DB constraint as race backstop), get, update (version check → `409 VERSION_CONFLICT`, unchanged update not saved), deactivate/reactivate (`409 INVALID_STATE`), no DELETE; `@PreAuthorize(AP_CLERK)` on writes; one audit event per change with allow-listed diff; supplier seeder (seed v2) | this commit |
+| 4.3 Frontend | ⏳ Next slice | Needs the dependency decision above | — |
+| 4.4 Testing | 🟡 Backend done | `SupplierIT` (13), `SupplierDomainTest` (5), `CommonWebRulesTest` (15), 7 supplier attacks in the isolation catalogue; frontend tests come with 4.3 | this commit |
+
+Shared pieces added for every later module: `PageResponse` / `PageRequests` (paging envelope, sort allow-list),
+`CurrencyCode`, `@ExampleDomainEmail`.
+
 Also delivered in Phase 3 (from the security design): append-only audit trail written in the business transaction,
 per-workspace document numbering, idempotency keys, RFC 9457 errors with `code` + `requestId`, request-id
 correlation in logs and audit, per-session mutation rate limit.
@@ -42,15 +55,17 @@ correlation in logs and audit, per-session mutation rate limit.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend unit + web slice | `mvnw.cmd verify` (Surefire) | **55 passed**, 0 failed |
-| Backend PostgreSQL integration | `mvnw.cmd verify` (Failsafe, `finpilot_test`) | **75 passed**, 0 failed |
+| Backend unit + web slice | `mvnw.cmd verify` (Surefire) | **75 passed**, 0 failed |
+| Backend PostgreSQL integration | `mvnw.cmd verify` (Failsafe, `finpilot_test`) | **95 passed**, 0 failed |
+| Supplier acceptance (Phase 4 slice 1) | `SupplierIT`, isolation catalogue | CRUD, per-workspace uniqueness, optimistic locking, audit diffs, validation field errors, filter/search/sort/paging, approver read-only, manager allowed, no hard delete; B cannot read/update/(de)activate A's suppliers |
 | Reset & cleanup acceptance (3.6) | `WorkspaceResetIT`, `WorkspaceResetFailureIT`, `WorkspaceCleanupIT`, isolation catalogue | fresh workspace + same identity + rotated tokens; old ids 404; no extension of expiry; failure leaves everything unchanged; only due workspaces expired/deleted; overlapping run skips |
 | Seed acceptance (3.5) | `WorkspaceSeedIT`, `WorkspaceSeedFailureIT` | deterministic content across workspaces; failure rolls back everything; median seed **5 ms** (budget 300 ms); no non-example e-mail domains |
 | Frontend unit/component | `npm test` | **30 passed** (6 files) |
 | Frontend static checks | `npm run typecheck`, `lint`, `format:check`, `build` | all OK |
 | Dependency audit (frontend runtime) | `npm audit --omit=dev` | 0 vulnerabilities |
-| Dev database | `flyway_schema_history` in `finpilot_dev` | V1, V2, V3 applied, success (3.5 needs no migration) |
+| Dev database | `flyway_schema_history` in `finpilot_dev` | V1–V4 applied, success |
 | Runtime (3.5) | `POST /api/v1/demo/sessions` against `finpilot_dev` | 201; audit starts with `WORKSPACE_SEEDED` (SYSTEM) then `SESSION_STARTED` |
+| Runtime (4, slice 1) | Supplier API via Vite proxy against `finpilot_dev` | V4 applied; seed v2 with 4 suppliers; create 201, update 200 (version 1), duplicate 409, deactivate 200, approver write 403; audit diffs recorded |
 | Runtime (3.6) | Browser reset on `/app/workspace`; scheduled cleanup | 200 + success message; old workspace `EXPIRED`; new audit `WORKSPACE_SEEDED`, `WORKSPACE_RESET`; job ran after 1 min (nothing due yet) |
 | Runtime | `GET /actuator/health` via Vite proxy | 200 UP |
 | Isolation mutation check | planted unscoped lookup (then reverted) | caught by architecture test and by 3 runtime isolation tests |
@@ -65,6 +80,7 @@ correlation in logs and audit, per-session mutation rate limit.
 | 2 | `architecture.md` still lists Testcontainers and `infrastructure/docker-compose.yml` | Docs | Note the local-PostgreSQL decision there, or leave as historical — your call |
 | 3 | ~~Reset isolation test (I-8) missing~~ | Closed | Added in 3.6 |
 | 5 | Reset audit order is `WORKSPACE_SEEDED` then `WORKSPACE_RESET` (design said reset first) | Docs deviation | Accepted: the reset event needs the new identity, which the seed creates; security-design §9 updated |
+| 6 | `suppliers.default_currency` is `varchar(3)` and `payment_terms_days` is `integer` (design: `char(3)`, `smallint`) | Docs deviation | Accepted for exact Hibernate validation; database-design §3.7 annotated |
 | 4 | Rate limits are in-memory (per instance) | Accepted limitation | Documented; revisit only if the deployment runs several instances |
 | — | Fixed during Phase 3: constraint violations flushed by `AuditService` returned 500 instead of 409 | Fixed | `c9e867c`, regression test in `AuditLogIT` |
 
@@ -110,11 +126,12 @@ correlation in logs and audit, per-session mutation rate limit.
 | `c9e867c` | Workspace isolation test harness (Phase 3: 3.7) |
 | `381111c` | Roadmap reconciled with Phase 1–11; Phase 2 design refresh; this progress file |
 | `8bf9141` | Synthetic seed framework (Phase 3: 3.5) |
-| *(next)* | Workspace reset and expiry cleanup (Phase 3: 3.6) |
+| `18493a6` | Workspace reset and expiry cleanup (Phase 3: 3.6) |
+| *(next)* | Supplier backend (Phase 4 slice 1) |
 
 ## Next recommended step
 
-**Close Phase 3 (your sign-off), then Phase 4 — supplier management**, starting with the smallest vertical
-slice: `V4__suppliers.sql`, supplier entity/repository/service/controller with validation, audit and isolation
-catalogue entries, and the supplier seeder (seed version 2). The frontend screens follow as a second slice.
-Phase 4 needs one dependency decision first: TanStack Query + React Hook Form + Zod (ui-design §7).
+**Phase 4 slice 2 — supplier screens:** list with search/status filter/paging, detail, create and edit forms
+with field errors, deactivate/reactivate confirmation, loading/empty/error states, and Vitest coverage. Decide first
+whether to add TanStack Query + React Hook Form + Zod (recommended in ui-design §7: caching, cache invalidation after
+writes, dynamic line-item forms later for POs and invoices) or to continue with plain React state.

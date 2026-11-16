@@ -19,6 +19,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.finpilot.demo.seed.WorkspaceSeedService;
 import com.finpilot.support.CleanTestDatabaseConfig;
 import com.finpilot.support.DemoApiClient;
 import com.finpilot.support.DemoApiClient.DemoSession;
@@ -65,7 +66,7 @@ class DemoSessionIT {
         assertThat(body.get("availableActors")).hasSize(3);
         assertThat(body.get("availableActors").findValuesAsString("title"))
                 .containsExactly("AP Clerk", "Approver", "Finance Manager");
-        assertThat(body.get("workspace").get("seedVersion").asInt()).isEqualTo(1);
+        assertThat(body.get("workspace").get("seedVersion").asInt()).isEqualTo(WorkspaceSeedService.SEED_VERSION);
         assertThat(body.get("csrfToken").asString()).isNotBlank();
         // Internal identifiers never leave the server.
         assertThat(body.has("workspaceId")).isFalse();

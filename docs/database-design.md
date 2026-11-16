@@ -1,8 +1,8 @@
 # FinPilot AI — Database Design (Phase 2 design proposal)
 
-**Status:** Approved baseline. **Implemented** (V1–V3): `demo_workspaces`, `demo_actors`, `demo_actor_roles`,
-`demo_sessions`, `audit_logs`, `workspace_sequences`, `idempotency_keys`. **Proposed** (not yet migrated): all business
-tables from §3.7 onwards. Applied migrations are never edited; every change arrives in a **new** Flyway version (V4+).
+**Status:** Approved baseline. **Implemented** (V1–V4): `demo_workspaces`, `demo_actors`, `demo_actor_roles`,
+`demo_sessions`, `audit_logs`, `workspace_sequences`, `idempotency_keys`, `suppliers`. **Proposed** (not yet migrated):
+all business tables from §3.8 onwards. Applied migrations are never edited; every change arrives in a **new** Flyway version (V4+).
 **Database:** PostgreSQL 18 locally. The design uses only features available since PostgreSQL 15
 (e.g. `NULLS NOT DISTINCT`), so it also works on managed hosts that lag behind.
 Business rules are in [business-workflows.md](business-workflows.md).
@@ -353,8 +353,8 @@ It never stores tokens, CSRF values, document contents or raw AI prompts (BR-10)
 | name | varchar(200) | NOT NULL |
 | contact_name | varchar(120) NULL | |
 | contact_email | varchar(254) NULL | Reserved example domains only (service validation) |
-| default_currency | char(3) | CK IN ('USD','EUR','GBP') |
-| payment_terms_days | smallint | CK BETWEEN 0 AND 180 |
+| default_currency | varchar(3) *(implemented; design said char(3), which pads)* | CK IN ('USD','EUR','GBP') |
+| payment_terms_days | integer *(implemented; design said smallint)* | CK BETWEEN 0 AND 180 |
 | status | varchar(20) | CK IN ('ACTIVE','INACTIVE') |
 | deactivated_at | timestamptz NULL | |
 | version | bigint | Optimistic lock |
@@ -566,7 +566,7 @@ IX `(created_at)` for the global daily budget, IX `(workspace_id, created_at)` f
 | `V1__demo_workspace_foundation.sql` | demo_workspaces | 1 | ✅ applied |
 | `V2__demo_actors_and_sessions.sql` | demo_actors, demo_actor_roles, demo_sessions | 3 | ✅ applied |
 | `V3__audit_logs_sequences_idempotency.sql` | audit_logs (+ trigger), workspace_sequences, idempotency_keys | 3 | ✅ applied |
-| `V4__suppliers.sql` | suppliers | 4 | proposed |
+| `V4__suppliers.sql` | suppliers | 4 | ✅ applied |
 | V5+ | POs → receipts → invoices/documents → matching/exceptions → approvals → AI | 5–9 | proposed |
 
 V1 is never edited. Flyway checksums would fail on an edited applied migration, and editing history is
