@@ -1,0 +1,7 @@
+# Integration-test profile: points at the dedicated, disposable PostgreSQL test database.
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_TEST_NAME:finpilot_test}
+  flyway:
+    # Tests wipe the test database and migrate from empty (guarded by CleanTestDatabaseConfig).
+    clean-disabled: false

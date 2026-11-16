@@ -16,10 +16,10 @@ spring:
       - optional:file:../.env[.properties]
       - optional:file:.env[.properties]
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/finpilot_demo}
-    username: ${SPRING_DATASOURCE_USERNAME:finpilot}
-    # Intentionally no default: the password must be supplied by the environment.
-    password: ${SPRING_DATASOURCE_PASSWORD}
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:finpilot_dev}
+    username: ${DB_USERNAME:finpilot_app}
+    # Intentionally no default: the password must be supplied by the environment / .env file.
+    password: ${DB_PASSWORD}
   jpa:
     # Flyway owns the schema; Hibernate only validates that entities match it.
     hibernate:
