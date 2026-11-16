@@ -3,6 +3,7 @@ package com.finpilot.audit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -15,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.IllegalTransactionStateException;
@@ -23,6 +25,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.finpilot.audit.application.AuditActor;
 import com.finpilot.audit.application.AuditEvent;
 import com.finpilot.audit.application.AuditService;
+import com.finpilot.demo.domain.ActorKey;
+import com.finpilot.demo.persistence.DemoActorEntity;
+import com.finpilot.demo.persistence.DemoActorRepository;
 import com.finpilot.support.CleanTestDatabaseConfig;
 import com.finpilot.support.DemoApiClient;
 import com.finpilot.support.DemoApiClient.DemoSession;
@@ -48,6 +53,9 @@ class AuditLogIT {
 
     @Autowired
     private TransactionTemplate tx;
+
+    @Autowired
+    private DemoActorRepository actors;
 
     private DemoApiClient api;
 
@@ -102,6 +110,19 @@ class AuditLogIT {
         })).isInstanceOf(IllegalStateException.class);
 
         assertThat(count(workspace)).isEqualTo(before);
+    }
+
+    /** Regression: found by mutation-testing the isolation suite (a raw Hibernate exception became HTTP 500). */
+    @Test
+    void constraintViolationsFlushedByAuditAreTranslatedForA409() {
+        UUID workspace = TestSessions.workspaceOf(jdbc, api.startDemo().token());
+        UUID nonExistentWorkspace = UUID.randomUUID();
+
+        assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
+            actors.save(DemoActorEntity.seeded(nonExistentWorkspace, ActorKey.CLERK, Instant.now()));
+            audit.record(AuditActor.system(workspace),
+                    AuditEvent.of("TEST_EVENT", "TEST").summary("flush hits the FK violation").build());
+        })).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

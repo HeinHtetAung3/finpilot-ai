@@ -11,8 +11,8 @@ isolated per-visitor demo workspace.
 ## Status
 
 **Phase 1 — foundation: complete.**
-**Phase 2 — in progress.** Slice 1 (demo sessions and identities) and slice 2 (workspace context,
-authorization and audit foundation) are done: visitors start a private demo without registration and can act
+**Phase 2 — in progress.** Slices 1–3 are done (demo sessions and identities; workspace context, authorization
+and audit foundation; workspace isolation test harness): visitors start a private demo without registration and can act
 as the AP Clerk, the Approver or the Finance Manager; every action is audited. No finance features
 exist yet. See the [development roadmap](docs/development-roadmap.md) and the
 [Phase 2 implementation plan](docs/phase-2-implementation-plan.md).
@@ -186,6 +186,11 @@ cross-workspace identity switching denied, rate limit and capacity cap), role-ba
 append-only and transactional audit, concurrent document numbering and idempotency-key replay.
 An architecture test fails the build if a workspace-owned repository exposes unscoped lookups or an API record
 contains a `workspaceId`.
+
+**Workspace isolation suite** (`com.finpilot.isolation`): every `/api/v1` endpoint is listed in
+`IsolationEndpointCatalog` with attacks by visitor B against visitor A; each attack must return the expected status,
+leak none of A's identifiers and leave A's data byte-for-byte unchanged. A completeness test fails if a new endpoint
+is not catalogued, and a schema test checks every workspace-owned table's foreign keys and indexes in PostgreSQL.
 
 ### Frontend
 

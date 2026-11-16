@@ -53,6 +53,10 @@ class WorkspaceIsolationArchitectureTest {
                 .anySatisfy(v -> assertThat(v).contains("findById"));
         assertThat(WorkspaceIsolationRules.unscopedRepositoryAccess(LeakyMinimalRepository.class))
                 .singleElement().satisfies(v -> assertThat(v).contains("findAll"));
+        assertThat(WorkspaceIsolationRules.unscopedRepositoryAccess(SneakyDerivedQueryRepository.class))
+                .hasSize(2)
+                .anySatisfy(v -> assertThat(v).contains("findOneById"))
+                .anySatisfy(v -> assertThat(v).contains("countByStatus"));
         assertThat(WorkspaceIsolationRules.unscopedRepositoryAccess(ScopedRepository.class)).isEmpty();
         assertThat(WorkspaceIsolationRules.workspaceIdInApiContract(LeakyRequest.class))
                 .singleElement().satisfies(v -> assertThat(v).contains("workspaceId"));
@@ -72,8 +76,18 @@ class WorkspaceIsolationArchitectureTest {
         List<OwnedEntity> findAll();
     }
 
+    interface SneakyDerivedQueryRepository extends Repository<OwnedEntity, UUID> {
+        OwnedEntity findOneById(UUID id);
+
+        long countByStatus(String status);
+    }
+
     interface ScopedRepository extends Repository<OwnedEntity, UUID> {
         OwnedEntity findByWorkspaceIdAndId(UUID workspaceId, UUID id);
+
+        long countByWorkspaceIdAndStatus(UUID workspaceId, String status);
+
+        OwnedEntity save(OwnedEntity entity);
     }
 
     record LeakyRequest(UUID workspaceId, String name) {

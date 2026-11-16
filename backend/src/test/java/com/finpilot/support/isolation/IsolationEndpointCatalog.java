@@ -1,0 +1,127 @@
+package com.finpilot.support.isolation;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Function;
+
+import com.finpilot.support.DemoApiClient.Response;
+
+/**
+ * Every {@code /api/v1} endpoint, with the ways visitor B tries to misuse it against visitor A
+ * (docs/security-design.md §12.1). {@code WorkspaceIsolationIT} turns each attack into a test that checks the
+ * expected status, that the response leaks none of A's identifiers, and that A's data is byte-for-byte unchanged.
+ *
+ * <p><b>Adding an endpoint?</b> Add it here with at least one attack. The completeness test fails for any mapped
+ * endpoint that is missing (and for catalogue entries whose endpoint no longer exists).
+ */
+public final class IsolationEndpointCatalog {
+
+    private static final String SWITCH_BODY = "{\"actorId\":\"%s\"}";
+
+    private IsolationEndpointCatalog() {
+    }
+
+    /** How an endpoint relates to workspaces. */
+    public enum Exposure {
+        /** No session needed (health-style or "start demo"). */
+        PUBLIC,
+        /** Acts only on the caller's own session; takes no identifiers. */
+        CALLER_SESSION,
+        /** Takes identifiers (path or body) that must resolve inside the caller's workspace only. */
+        WORKSPACE_REFERENCE
+    }
+
+    public record ApiEndpoint(String method, String path) implements Comparable<ApiEndpoint> {
+
+        @Override
+        public int compareTo(ApiEndpoint other) {
+            return toString().compareTo(other.toString());
+        }
+
+        @Override
+        public String toString() {
+            return method + " " + path;
+        }
+    }
+
+    /** One misuse attempt by B, and the status that proves it was contained. */
+    public record Attack(String description, Function<TwoWorkspaces, Response> call, int expectedStatus) {
+    }
+
+    public record Entry(ApiEndpoint endpoint, Exposure exposure, List<Attack> attacks) {
+
+        public Entry {
+            Objects.requireNonNull(endpoint);
+            if (attacks.isEmpty()) {
+                throw new IllegalArgumentException(endpoint + " needs at least one attack");
+            }
+        }
+    }
+
+    public static List<Entry> entries() {
+        List<Entry> entries = new ArrayList<>();
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/system/ping"), Exposure.PUBLIC, List.of(
+                new Attack("B pings the API", w -> w.api().send("GET", "/api/v1/system/ping", null, null, null),
+                        200))));
+
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/demo/sessions"), Exposure.PUBLIC, List.of(
+                new Attack("B starts another demo while holding a session",
+                        w -> w.api().send("POST", "/api/v1/demo/sessions", w.attacker().token(), null, null), 201))));
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/demo/session"), Exposure.CALLER_SESSION, List.of(
+                new Attack("B reads its session (must list only B's identities)",
+                        w -> w.api().send("GET", "/api/v1/demo/session", w.attacker().token(), null, null), 200))));
+
+        entries.add(new Entry(new ApiEndpoint("PUT", "/api/v1/demo/session/actor"), Exposure.WORKSPACE_REFERENCE,
+                List.of(
+                        switchToVictimActor("AP Clerk"),
+                        switchToVictimActor("Approver"),
+                        switchToVictimActor("Finance Manager"),
+                        new Attack("B sends A's workspace id as an extra field",
+                                w -> w.api().send("PUT", "/api/v1/demo/session/actor", w.attacker().token(),
+                                        w.attacker().csrfToken(),
+                                        "{\"actorId\":\"" + w.attacker().actorIdWithTitle("Approver")
+                                                + "\",\"workspaceId\":\"" + w.victimWorkspace() + "\"}"),
+                                400),
+                        new Attack("B uses A's CSRF token with its own cookie",
+                                w -> w.api().send("PUT", "/api/v1/demo/session/actor", w.attacker().token(),
+                                        w.victim().csrfToken(),
+                                        SWITCH_BODY.formatted(w.attacker().actorIdWithTitle("Approver"))),
+                                403))));
+
+        entries.add(new Entry(new ApiEndpoint("DELETE", "/api/v1/demo/session"), Exposure.CALLER_SESSION, List.of(
+                new Attack("B ends its own demo",
+                        w -> w.api().send("DELETE", "/api/v1/demo/session", w.attacker().token(),
+                                w.attacker().csrfToken(), null),
+                        204))));
+
+        return entries;
+    }
+
+    private static Attack switchToVictimActor(String title) {
+        return new Attack("B switches to A's " + title,
+                w -> w.api().send("PUT", "/api/v1/demo/session/actor", w.attacker().token(),
+                        w.attacker().csrfToken(), SWITCH_BODY.formatted(w.victim().actorIdWithTitle(title))),
+                404);
+    }
+
+    /** Mapped endpoints that have no catalogue entry — each one is an isolation gap. */
+    public static Set<ApiEndpoint> uncatalogued(Collection<ApiEndpoint> mapped, Collection<Entry> catalog) {
+        Set<ApiEndpoint> missing = new TreeSet<>(mapped);
+        catalog.forEach(entry -> missing.remove(entry.endpoint()));
+        return missing;
+    }
+
+    /** Catalogue entries whose endpoint no longer exists — the catalogue must not drift. */
+    public static Set<ApiEndpoint> stale(Collection<ApiEndpoint> mapped, Collection<Entry> catalog) {
+        Set<ApiEndpoint> stale = new TreeSet<>();
+        catalog.forEach(entry -> stale.add(entry.endpoint()));
+        stale.removeAll(mapped);
+        return stale;
+    }
+}

@@ -95,6 +95,14 @@ idempotency replay/reuse; WebMvc tests for the error `code` mapping; Fetch Metad
 
 ## Slice 3 — Workspace isolation test harness
 
+> **Implemented.** `IsolationEndpointCatalog` + `WorkspaceIsolationIT` (one dynamic test per attack; A's data is
+> compared with a digest of every table that has a `workspace_id` column, discovered from PostgreSQL) and
+> `SchemaIsolationIT` (FK/index rules read from `pg_constraint`/`pg_index`, plus direct-SQL proofs).
+> **Mutation check:** planting an unscoped actor lookup made the architecture test fail at build time and, with
+> that test skipped, 3 runtime isolation attacks fail. It also exposed a real bug (a constraint violation flushed by
+> `AuditService` surfaced as HTTP 500) — fixed to return 409, with a regression test.
+> Reset isolation (I-8) is added with slice 5.
+
 **Scope**
 - `TwoWorkspaceFixture` (sessions A and B, each with its own workspace).
 - `IsolationEndpointCatalog` plus a **completeness test**: every `/api/v1` controller mapping must be registered, or explicitly marked public/session-level. New endpoints therefore can't skip isolation tests.

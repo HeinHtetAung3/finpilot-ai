@@ -314,6 +314,12 @@ The isolation suite is **table-driven**: each feature registers its endpoints in
 `IsolationEndpointCatalog`, and a test fails if a controller mapping exists that is not in the catalog. That
 way, new endpoints can't skip isolation testing.
 
+*Implemented in slice 3.* Each attack is checked for (1) the expected status, (2) no victim identifiers in the
+response, (3) an unchanged digest of all victim rows in every workspace-owned table (tables discovered from
+PostgreSQL's catalog, so new tables are covered automatically) and (4) a still-working victim session.
+`SchemaIsolationIT` checks every workspace-owned table for a cascading FK to `demo_workspaces`, composite
+(`workspace_id`-including) FKs to other workspace-owned tables, and an index leading with `workspace_id`.
+
 ### 12.2 Session and CSRF
 
 | # | Test | Expected |

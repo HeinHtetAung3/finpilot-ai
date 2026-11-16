@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.springframework.core.ResolvableType;
 import org.springframework.data.repository.CrudRepository;
@@ -29,6 +30,10 @@ final class WorkspaceIsolationRules {
     private static final Set<String> UNSCOPED_METHOD_NAMES = Set.of("findById", "findAll", "findAllById",
             "existsById", "count", "deleteById", "delete", "deleteAll", "deleteAllById", "getReferenceById");
 
+    /** Spring Data derived-query prefixes (find…By, get…By, read…By, query…By, count…By, exists…By, delete…By...). */
+    private static final Pattern DERIVED_QUERY =
+            Pattern.compile("^(find|get|read|query|search|stream|count|exists|delete|remove)\\w*By");
+
     private WorkspaceIsolationRules() {
     }
 
@@ -49,8 +54,12 @@ final class WorkspaceIsolationRules {
             }
         }
         for (Method method : repository.getMethods()) {
-            if (UNSCOPED_METHOD_NAMES.contains(method.getName())) {
-                violations.add(repository.getName() + "." + method.getName()
+            String name = method.getName();
+            boolean inherited = UNSCOPED_METHOD_NAMES.contains(name);
+            // Any derived query (findOneById, getById, countByStatus, deleteByActorKey, ...) must filter by workspace.
+            boolean derivedQuery = DERIVED_QUERY.matcher(name).lookingAt();
+            if (inherited || (derivedQuery && !name.contains("WorkspaceId"))) {
+                violations.add(repository.getName() + "." + name
                         + " is not scoped by workspace; use ...ByWorkspaceIdAnd... instead");
             }
         }
