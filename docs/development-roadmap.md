@@ -15,8 +15,8 @@ verified work. Never modify applied Flyway migrations. Never start the next majo
 | Phase | Name | Status |
 |---|---|---|
 | 1 | Project foundation | ✅ Complete (verified) |
-| 2 | System & business design | 🟡 Designed and approved earlier; refreshed for the master roadmap — **awaiting re-approval** |
-| 3 | Demo authentication, workspace isolation & security | 🟡 In progress (3.1–3.4 and most of 3.7 done; 3.5 seed, 3.6 reset pending) |
+| 2 | System & business design | ✅ Complete (approved; refreshed for the master roadmap) |
+| 3 | Demo authentication, workspace isolation & security | 🟡 In progress (3.1–3.5 and most of 3.7 done; 3.6 reset pending) |
 | 4 | Supplier management | ⏳ Not started |
 | 5 | Purchase orders & goods receipts | ⏳ Not started |
 | 6 | Invoice management | ⏳ Not started |

@@ -3,7 +3,6 @@ package com.finpilot.demo.application;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -29,6 +28,8 @@ import com.finpilot.demo.persistence.DemoSessionEntity;
 import com.finpilot.demo.persistence.DemoSessionRepository;
 import com.finpilot.demo.persistence.DemoWorkspaceEntity;
 import com.finpilot.demo.persistence.DemoWorkspaceRepository;
+import com.finpilot.demo.seed.SeededIdentities;
+import com.finpilot.demo.seed.WorkspaceSeedService;
 import com.finpilot.security.CsrfTokenService;
 import com.finpilot.security.DemoPrincipal;
 import com.finpilot.security.SessionTokenService;
@@ -43,9 +44,6 @@ import com.finpilot.security.SessionTokenService.IssuedToken;
 @Service
 public class DemoSessionService {
 
-    /** Seed data version recorded on each workspace; the seed framework arrives in slice 4. */
-    static final int SEED_VERSION = 1;
-
     private static final Logger log = LoggerFactory.getLogger(DemoSessionService.class);
 
     private final DemoWorkspaceRepository workspaces;
@@ -57,10 +55,11 @@ public class DemoSessionService {
     private final Clock clock;
     private final FixedWindowRateLimiter startLimiter;
     private final AuditService audit;
+    private final WorkspaceSeedService seeder;
 
     public DemoSessionService(DemoWorkspaceRepository workspaces, DemoActorRepository actors,
             DemoSessionRepository sessions, SessionTokenService tokens, CsrfTokenService csrfTokens,
-            DemoProperties properties, Clock clock, AuditService audit) {
+            DemoProperties properties, Clock clock, AuditService audit, WorkspaceSeedService seeder) {
         this.workspaces = workspaces;
         this.actors = actors;
         this.sessions = sessions;
@@ -69,6 +68,7 @@ public class DemoSessionService {
         this.properties = properties;
         this.clock = clock;
         this.audit = audit;
+        this.seeder = seeder;
         this.startLimiter = new FixedWindowRateLimiter(properties.sessionCreationLimitPerHour(),
                 Duration.ofHours(1), clock);
     }
@@ -100,16 +100,12 @@ public class DemoSessionService {
 
         Instant expiresAt = now.plus(properties.sessionAbsoluteLifetime());
         DemoWorkspaceEntity workspace = workspaces.save(new DemoWorkspaceEntity(
-                UUID.randomUUID(), SEED_VERSION, DemoWorkspaceStatus.ACTIVE, now, expiresAt));
+                UUID.randomUUID(), WorkspaceSeedService.SEED_VERSION, DemoWorkspaceStatus.ACTIVE, now, expiresAt));
 
-        // Slice 4 moves identity seeding into the versioned seed framework.
-        List<DemoActorEntity> seeded = Arrays.stream(ActorKey.values())
-                .map(key -> actors.save(DemoActorEntity.seeded(workspace.getId(), key, now)))
-                .toList();
-        DemoActorEntity clerk = seeded.stream()
-                .filter(actor -> actor.getActorKey() == ActorKey.CLERK)
-                .findFirst()
-                .orElseThrow();
+        // All synthetic data comes from the seed framework, in this same transaction.
+        SeededIdentities identities = seeder.seed(workspace.getId(), now).require(SeededIdentities.class);
+        List<DemoActorEntity> seeded = identities.all();
+        DemoActorEntity clerk = identities.get(ActorKey.CLERK);
 
         IssuedToken token = tokens.issue();
         DemoSessionEntity session = sessions.save(

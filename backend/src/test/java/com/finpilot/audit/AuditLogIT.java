@@ -73,7 +73,8 @@ class AuditLogIT {
 
         List<Map<String, Object>> events = jdbc.queryForList("""
                 SELECT action, actor_display_name, actor_roles, summary, changes::text AS changes, request_id
-                  FROM audit_logs WHERE workspace_id = ? ORDER BY occurred_at""", workspace);
+                  FROM audit_logs WHERE workspace_id = ? AND action <> 'WORKSPACE_SEEDED'
+                 ORDER BY occurred_at""", workspace);
 
         assertThat(events).extracting(e -> e.get("action")).containsExactly("SESSION_STARTED", "ACTOR_SWITCHED");
         assertThat(events.get(0)).containsEntry("actor_display_name", "Jordan Lee")

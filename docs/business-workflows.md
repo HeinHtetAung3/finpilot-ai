@@ -312,9 +312,20 @@ may really be different invoices.
 | Reset | Atomically replaces the workspace with a freshly seeded one | [security-design.md §9](security-design.md#9-workspace-reset-and-audit-preservation) |
 | Expiry | The workspace and session expire; a cleanup job deletes the data | [security-design.md §8](security-design.md#8-expiration-and-cleanup) |
 
-### 5.1 Synthetic seed (BR-02), `seed_version = 1` (ASSUMPTION)
+### 5.1 Synthetic seed (BR-02)
 
-The seed is designed so that every demo scenario in BRD §8 can be run immediately:
+**Framework (implemented, Phase 3 task 3.5):** each module contributes a `WorkspaceSeeder` (unique `order()`,
+deterministic content, dates relative to the workspace creation day). `WorkspaceSeedService` runs them in the
+transaction that creates the workspace and records one `WORKSPACE_SEEDED` audit event by SYSTEM. Changing seed content
+bumps `WorkspaceSeedService.SEED_VERSION`, which is stored on every workspace.
+
+| Seed version | Seeders (order) | Content | Status |
+|---|---|---|---|
+| 1 | `identities` (100) | Jordan Lee (AP Clerk), Sam Rivera (Approver), Morgan Diaz (Finance Manager) | ✅ implemented |
+| 2 | + `suppliers` (200) | 4 suppliers, 1 inactive | Phase 4 |
+| 3+ | + POs/receipts (300), invoices (400), matching/exceptions (500), approvals (600) | Rows below | Phases 5–8 |
+
+**Target content** once all modules exist (**ASSUMPTION**), so every BRD §8 scenario can be run immediately:
 
 | Seeded record | Demonstrates |
 |---|---|

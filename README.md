@@ -11,8 +11,8 @@ isolated per-visitor demo workspace.
 ## Status
 
 **Phase 1 — foundation: complete.**
-**Phase 2 — in progress.** Slices 1–3 are done (demo sessions and identities; workspace context, authorization
-and audit foundation; workspace isolation test harness): visitors start a private demo without registration and can act
+**Phase 2 — design: complete.** **Phase 3 — demo security: in progress** (sessions and identities, workspace
+authorization and audit, isolation test harness and the synthetic seed framework are done; reset is next): visitors start a private demo without registration and can act
 as the AP Clerk, the Approver or the Finance Manager; every action is audited. No finance features
 exist yet. See the [development roadmap](docs/development-roadmap.md) and the
 [Phase 2 implementation plan](docs/phase-2-implementation-plan.md).
@@ -42,7 +42,7 @@ backend/                 Spring Boot API (modular monolith, package com.finpilot
     security/            Filter chain, session-cookie authentication, HMAC CSRF tokens
     common/              Error model (RFC 9457 + codes), request ids, rate limiter, sequences, idempotency
     system/api/          GET /api/v1/system/ping
-    demo/                Demo workspaces, identities and sessions (api / application / domain / persistence)
+    demo/                Demo workspaces, identities, sessions and the synthetic seed framework (demo/seed)
   src/main/resources/
     application.yml      Environment-driven configuration (no secrets)
     db/migration/        Flyway migrations (V1 workspaces, V2 identities and sessions, V3 audit/sequences/idempotency)

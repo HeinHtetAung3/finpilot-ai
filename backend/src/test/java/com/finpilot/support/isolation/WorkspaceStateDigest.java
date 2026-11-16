@@ -39,6 +39,52 @@ public final class WorkspaceStateDigest {
         return digest;
     }
 
+    /**
+     * The workspace's content <b>without</b> values that legitimately differ between two workspaces created from the
+     * same seed: ids ({@code uuid}), instants ({@code timestamptz}) and hashes ({@code bytea}). Used to prove seeding is
+     * deterministic. Table → sorted rows (as text).
+     */
+    public static Map<String, List<String>> comparableContent(JdbcTemplate jdbc, UUID workspaceId) {
+        Map<String, List<String>> content = new LinkedHashMap<>();
+        content.put("demo_workspaces", comparableRows(jdbc, "demo_workspaces", "id", workspaceId));
+        for (String table : workspaceOwnedTables(jdbc)) {
+            content.put(table, comparableRows(jdbc, table, "workspace_id", workspaceId));
+        }
+        return content;
+    }
+
+    /** All text-like values (text, varchar, jsonb) the workspace stores, for content scans such as e-mail checks. */
+    public static List<String> textValues(JdbcTemplate jdbc, UUID workspaceId) {
+        List<String> values = new java.util.ArrayList<>();
+        for (String table : workspaceOwnedTables(jdbc)) {
+            List<String> columns = jdbc.queryForList("""
+                    SELECT column_name FROM information_schema.columns
+                     WHERE table_schema = 'public' AND table_name = ?
+                       AND data_type IN ('text', 'character varying', 'jsonb')""", String.class, table);
+            for (String column : columns) {
+                values.addAll(jdbc.queryForList("SELECT \"" + column + "\"::text FROM \"" + table
+                        + "\" WHERE workspace_id = ? AND \"" + column + "\" IS NOT NULL", String.class, workspaceId));
+            }
+        }
+        return values;
+    }
+
+    private static List<String> comparableRows(JdbcTemplate jdbc, String table, String column, UUID workspaceId) {
+        List<String> columns = jdbc.queryForList("""
+                SELECT column_name FROM information_schema.columns
+                 WHERE table_schema = 'public' AND table_name = ?
+                   AND data_type NOT IN ('uuid', 'timestamp with time zone', 'bytea')
+                 ORDER BY ordinal_position""", String.class, table);
+        if (columns.isEmpty()) {
+            return List.of("rows=" + jdbc.queryForObject("SELECT count(*) FROM \"" + table + "\" WHERE \"" + column
+                    + "\" = ?", Integer.class, workspaceId));
+        }
+        String projection = String.join(" || '|' || ",
+                columns.stream().map(c -> "coalesce(\"" + c + "\"::text, '∅')").toList());
+        return jdbc.queryForList("SELECT " + projection + " FROM \"" + table + "\" WHERE \"" + column + "\" = ?"
+                + " ORDER BY 1", String.class, workspaceId);
+    }
+
     private static String rowDigest(JdbcTemplate jdbc, String table, String column, UUID workspaceId) {
         // Table and column names come from PostgreSQL's own catalog (or constants), never from request data.
         String sql = "SELECT count(*) || ':' || md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), ''))"
