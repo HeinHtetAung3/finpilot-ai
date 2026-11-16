@@ -52,10 +52,17 @@ export function WorkspaceHomePage() {
           </Link>{' '}
           — four fictional vendors are seeded; try creating, editing or deactivating one.
         </p>
+        <p className="mt-1">
+          <Link to="/app/purchase-orders" className="font-medium text-teal-700 hover:underline">
+            Purchase orders
+          </Link>{' '}
+          — four issued orders and one draft (PO-000005) are seeded; try editing and issuing the
+          draft.
+        </p>
         <h2 className="mt-4 font-semibold text-slate-800">Coming next</h2>
         <p className="mt-1">
-          Purchase orders, goods receipts, invoices, matching and approvals are being built in
-          upcoming phases. This page will become the finance dashboard once that data exists.
+          Goods receipts, invoices, matching and approvals are being built in upcoming phases. This
+          page will become the finance dashboard once that data exists.
         </p>
       </section>
     </div>

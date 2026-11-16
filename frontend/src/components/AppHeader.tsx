@@ -28,6 +28,9 @@ export function AppHeader() {
               <NavLink to="/app/suppliers" className={navClass}>
                 Suppliers
               </NavLink>
+              <NavLink to="/app/purchase-orders" className={navClass}>
+                Purchase orders
+              </NavLink>
               <NavLink to="/app/workspace" className={navClass}>
                 Settings
               </NavLink>

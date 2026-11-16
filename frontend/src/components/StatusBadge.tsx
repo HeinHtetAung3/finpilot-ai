@@ -1,4 +1,4 @@
-export type StatusTone = 'up' | 'down' | 'pending';
+export type StatusTone = 'up' | 'down' | 'pending' | 'neutral' | 'info' | 'warn';
 
 const toneClasses: Record<StatusTone, { pill: string; dot: string }> = {
   up: { pill: 'bg-emerald-50 text-emerald-800 ring-emerald-600/20', dot: 'bg-emerald-500' },
@@ -7,6 +7,9 @@ const toneClasses: Record<StatusTone, { pill: string; dot: string }> = {
     pill: 'bg-slate-100 text-slate-700 ring-slate-500/20',
     dot: 'bg-slate-400 animate-pulse',
   },
+  neutral: { pill: 'bg-slate-100 text-slate-700 ring-slate-500/20', dot: 'bg-slate-400' },
+  info: { pill: 'bg-sky-50 text-sky-800 ring-sky-600/20', dot: 'bg-sky-500' },
+  warn: { pill: 'bg-amber-50 text-amber-800 ring-amber-600/20', dot: 'bg-amber-500' },
 };
 
 /** Coloured pill with a text label — colour is never the only signal (accessibility). */
