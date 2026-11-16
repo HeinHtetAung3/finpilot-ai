@@ -143,7 +143,7 @@ Indexes: `(workspace_id, status, name)`; `(workspace_id, created_by_actor_id)`; 
 | currency | varchar(3) | NN | — | *money* CK | One currency per order |
 | order_date | date | NN | — | — | Business date |
 | expected_delivery_date | date | NULL | — | CK `≥ order_date` | — |
-| status | varchar(20) | NN | — | CK `IN ('DRAFT','ISSUED','PARTIALLY_RECEIVED','RECEIVED','CLOSED','CANCELLED')` | Lifecycle; `CLOSED` pending decision D-D2 |
+| status | varchar(20) | NN | — | CK `IN ('DRAFT','ISSUED','PARTIALLY_RECEIVED','RECEIVED','CLOSED','CANCELLED')` | Lifecycle; `CLOSED` = short close (D-D2, approved) |
 | notes | varchar(1000) | NULL | — | — | — |
 | issued_at / issued_by_actor_id | timestamptz / uuid | NULL | — | CK `(status = 'DRAFT') = (issued_at IS NULL)` | Freeze point |
 | cancelled_at / cancel_reason | timestamptz / varchar(500) | NULL | — | CK cancelled ⇔ both set; reason ≥ 10 chars | WF-12 |

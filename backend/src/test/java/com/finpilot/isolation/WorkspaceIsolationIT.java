@@ -125,7 +125,7 @@ class WorkspaceIsolationIT {
     @Test
     void completenessCheckReportsANewUncataloguedEndpoint() {
         List<ApiEndpoint> mapped = new ArrayList<>(mappedApiEndpoints());
-        ApiEndpoint newEndpoint = new ApiEndpoint("GET", "/api/v1/purchase-orders/{id}"); // a future endpoint
+        ApiEndpoint newEndpoint = new ApiEndpoint("GET", "/api/v1/not-yet-built/{id}"); // a hypothetical endpoint
         mapped.add(newEndpoint);
 
         Set<ApiEndpoint> missing = IsolationEndpointCatalog.uncatalogued(mapped, IsolationEndpointCatalog.entries());

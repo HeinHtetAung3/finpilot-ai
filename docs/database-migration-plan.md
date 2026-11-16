@@ -29,7 +29,7 @@ tested against `finpilot_test` and committed in its own roadmap slice, and only 
 | V4 | `suppliers` | 4 | Applied |
 | V5 | `purchase_orders`, `purchase_order_items` | 5 | **Uncommitted draft**, not applied to dev. Aligned with this design before commit (§3) |
 | V6 | `demo_seed_versions` + FK from `demo_workspaces.seed_version` | 5 | Planned |
-| V7 | `goods_receipts`, `goods_receipt_items`; `UNIQUE (workspace_id, id, purchase_order_id)` on `purchase_orders` | 6 | Planned |
+| V7 | `goods_receipts` (with `UNIQUE (workspace_id, id, purchase_order_id)`), `goods_receipt_items` | 6 | Planned |
 | V8 | `invoices`, `invoice_items`, `invoice_documents`; generic `reject_update()` trigger function | 7 | Planned |
 | V9 | `matching_rule_versions` (seeded v1), `matching_runs`, `matching_line_results`, `matching_discrepancies` | 8 | Planned |
 | V10 | `ap_exceptions`, `ap_exception_events` | 8 | Planned |
@@ -44,7 +44,7 @@ index found during load testing), later numbers shift. The order of dependencies
 
 **V5 — purchase orders (existing draft).** Before commit, compare the draft with
 [database-data-dictionary.md](database-data-dictionary.md) Module D:
-- statuses include `CLOSED`, plus `closed_at` and `close_reason` with a consistency CHECK (only if D-D2 is approved);
+- statuses include `CLOSED`, plus `closed_at` and `close_reason` with consistency CHECKs (D-D2 approved; done);
 - `UNIQUE (workspace_id, id)` exists on both tables (composite-FK target);
 - `ck_purchase_order_items_line_amount` uses `round(quantity * unit_price, 2)`;
 - there is no tax column (D-D3).
@@ -56,9 +56,9 @@ Then run the full test suite, which had not been re-run after the last `PendingC
 and then validated, so existing rows are checked without a long lock. `WorkspaceSeedService.SEED_VERSION` and the
 newest row must match; a test asserts this.
 
-**V7 — goods receipts.** Adds the `(workspace_id, id, purchase_order_id)` unique key on `purchase_order_items`. That
-key is what makes the same-parent FK possible ("a receipt line refers to a line of the receipt's own PO"). Building
-the index on a demo-sized table is instant.
+**V7 — goods receipts.** Relies on V5's `(workspace_id, purchase_order_id, id)` key on `purchase_order_items` and adds
+`(workspace_id, id, purchase_order_id)` on `goods_receipts`. Together they make the same-parent FK possible ("a receipt
+line refers to a line of the receipt's own PO"). The short-close transition (`CLOSED`, D-D2) is implemented here.
 
 **V8 — invoices.** Introduces `reject_update()` as a reusable function, so V3's audit-specific function is left as it is.
 The partial unique index on accepted invoice numbers and the `payment_ready_at` CHECK land here.

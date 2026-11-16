@@ -5,14 +5,13 @@ import java.time.Clock;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.orm.jpa.vendor.HibernateJpaDialect;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.finpilot.common.persistence.PendingChanges;
 import com.finpilot.common.web.RequestIds;
 
-import jakarta.persistence.EntityManager;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -38,25 +37,23 @@ public class AuditService {
                     CAST(:changes AS jsonb), :requestId, :occurredAt)
             """;
 
-    private static final HibernateJpaDialect HIBERNATE_TRANSLATOR = new HibernateJpaDialect();
-
     private final JdbcClient jdbc;
     private final JsonMapper json;
     private final Clock clock;
-    private final EntityManager entityManager;
+    private final PendingChanges pendingChanges;
 
-    public AuditService(JdbcClient jdbc, JsonMapper json, Clock clock, EntityManager entityManager) {
+    public AuditService(JdbcClient jdbc, JsonMapper json, Clock clock, PendingChanges pendingChanges) {
         this.jdbc = jdbc;
         this.json = json;
         this.clock = clock;
-        this.entityManager = entityManager;
+        this.pendingChanges = pendingChanges;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public UUID record(AuditActor actor, AuditEvent event) {
         // The insert below is plain SQL; write pending JPA changes of this transaction first so the foreign keys
         // and the actor-name snapshot see the current state (e.g. an identity created earlier in the same request).
-        flushPendingChanges();
+        pendingChanges.flush();
         UUID id = UUID.randomUUID();
         jdbc.sql(INSERT)
                 .param("id", id)
@@ -81,22 +78,5 @@ public class AuditService {
                 .param("workspaceId", workspaceId)
                 .query(Long.class)
                 .single();
-    }
-
-    /**
-     * A direct {@code EntityManager} call bypasses Spring's repository exception translation, so a constraint
-     * violation would surface as a raw Hibernate exception (HTTP 500). Translate it like a repository would, so it
-     * becomes a {@link org.springframework.dao.DataIntegrityViolationException} (HTTP 409).
-     */
-    private void flushPendingChanges() {
-        try {
-            entityManager.flush();
-        }
-        catch (RuntimeException ex) {
-            // Same translator Spring Data repositories use for Hibernate (the generic JPA helper would only produce
-            // a JpaSystemException for Hibernate's own constraint exceptions).
-            RuntimeException translated = HIBERNATE_TRANSLATOR.translateExceptionIfPossible(ex);
-            throw translated != null ? translated : ex;
-        }
     }
 }

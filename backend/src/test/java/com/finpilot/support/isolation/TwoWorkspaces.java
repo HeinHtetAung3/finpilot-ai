@@ -84,6 +84,18 @@ public final class TwoWorkspaces {
                 String.class, workspaceA, supplierCode);
     }
 
+    /** Id of one of A's seeded purchase orders, e.g. {@code PO-000001} (issued) or {@code PO-000005} (draft). */
+    public String victimPurchaseOrderId(String poNumber) {
+        return jdbc.queryForObject("SELECT id::text FROM purchase_orders WHERE workspace_id = ? AND po_number = ?",
+                String.class, workspaceA, poNumber);
+    }
+
+    /** Id of one of B's own seeded suppliers (for requests that must otherwise be valid). */
+    public String attackerSupplierId(String supplierCode) {
+        return jdbc.queryForObject("SELECT id::text FROM suppliers WHERE workspace_id = ? AND supplier_code = ?",
+                String.class, workspaceB, supplierCode);
+    }
+
     public Map<String, String> victimDigest() {
         return WorkspaceStateDigest.of(jdbc, workspaceA);
     }

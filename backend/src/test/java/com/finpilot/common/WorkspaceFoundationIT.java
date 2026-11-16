@@ -89,7 +89,10 @@ class WorkspaceFoundationIT {
             for (Future<Long> result : results) {
                 numbers.add(result.get(30, TimeUnit.SECONDS));
             }
-            assertThat(numbers).containsExactlyInAnyOrderElementsOf(LongStream.rangeClosed(1, threads).boxed().toList());
+            // The seed already took some numbers, so assert a gap-free block of distinct values, wherever it starts.
+            long first = numbers.stream().mapToLong(Long::longValue).min().orElseThrow();
+            assertThat(numbers).containsExactlyInAnyOrderElementsOf(
+                    LongStream.range(first, first + threads).boxed().toList());
         }
         finally {
             pool.shutdownNow();

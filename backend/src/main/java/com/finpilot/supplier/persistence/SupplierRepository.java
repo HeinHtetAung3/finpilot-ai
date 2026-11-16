@@ -1,6 +1,7 @@
 package com.finpilot.supplier.persistence;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -26,6 +27,8 @@ public interface SupplierRepository extends Repository<SupplierEntity, UUID> {
     Optional<SupplierEntity> findByWorkspaceIdAndId(UUID workspaceId, UUID id);
 
     boolean existsByWorkspaceIdAndSupplierCode(UUID workspaceId, String supplierCode);
+
+    List<SupplierEntity> findByWorkspaceIdAndIdIn(UUID workspaceId, Collection<UUID> ids);
 
     /**
      * Filtered list. {@code pattern} is a lower-case LIKE pattern with {@code !} as the escape character (user input

@@ -158,6 +158,59 @@ public final class IsolationEndpointCatalog {
                                 + "/reactivate", w.attacker().token(), w.attacker().csrfToken(), null),
                         404))));
 
+        // --- Purchase orders (Phase 5) ---
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/purchase-orders"), Exposure.CALLER_SESSION, List.of(
+                new Attack("B lists purchase orders (only B's appear)",
+                        w -> w.api().send("GET", "/api/v1/purchase-orders?size=100", w.attacker().token(), null, null),
+                        200))));
+
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/purchase-orders"), Exposure.WORKSPACE_REFERENCE,
+                List.of(
+                        new Attack("B creates a PO with its own supplier",
+                                w -> w.api().send("POST", "/api/v1/purchase-orders", w.attacker().token(),
+                                        w.attacker().csrfToken(), poBody(w.attackerSupplierId("HARBOR-01"), null)),
+                                201),
+                        // I-3: a body reference to another workspace's record behaves exactly like a missing one.
+                        new Attack("B creates a PO referencing A's supplier",
+                                w -> w.api().send("POST", "/api/v1/purchase-orders", w.attacker().token(),
+                                        w.attacker().csrfToken(), poBody(w.victimSupplierId("HARBOR-01"), null)),
+                                422))));
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/purchase-orders/{id}"), Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B reads A's purchase order",
+                        w -> w.api().send("GET", "/api/v1/purchase-orders/" + w.victimPurchaseOrderId("PO-000001"),
+                                w.attacker().token(), null, null),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("PUT", "/api/v1/purchase-orders/{id}"), Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B rewrites A's draft purchase order",
+                        w -> w.api().send("PUT", "/api/v1/purchase-orders/" + w.victimPurchaseOrderId("PO-000005"),
+                                w.attacker().token(), w.attacker().csrfToken(),
+                                poBody(w.attackerSupplierId("HARBOR-01"), 0L)),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("DELETE", "/api/v1/purchase-orders/{id}"),
+                Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B discards A's draft purchase order",
+                        w -> w.api().send("DELETE", "/api/v1/purchase-orders/" + w.victimPurchaseOrderId("PO-000005"),
+                                w.attacker().token(), w.attacker().csrfToken(), null),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/purchase-orders/{id}/issue"),
+                Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B issues A's draft purchase order",
+                        w -> w.api().send("POST", "/api/v1/purchase-orders/" + w.victimPurchaseOrderId("PO-000005")
+                                + "/issue", w.attacker().token(), w.attacker().csrfToken(), null),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/purchase-orders/{id}/cancel"),
+                Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B cancels A's issued purchase order",
+                        w -> w.api().send("POST", "/api/v1/purchase-orders/" + w.victimPurchaseOrderId("PO-000001")
+                                + "/cancel", w.attacker().token(), w.attacker().csrfToken(),
+                                "{\"reason\":\"Cancelled by somebody else entirely\"}"),
+                        404))));
+
         entries.add(new Entry(new ApiEndpoint("DELETE", "/api/v1/demo/session"), Exposure.CALLER_SESSION, List.of(
                 new Attack("B ends its own demo",
                         w -> w.api().send("DELETE", "/api/v1/demo/session", w.attacker().token(),
@@ -165,6 +218,13 @@ public final class IsolationEndpointCatalog {
                         204))));
 
         return entries;
+    }
+
+    private static String poBody(String supplierId, Long version) {
+        return """
+                {"supplierId":"%s","currency":"USD","orderDate":"2026-01-10",%s
+                 "lines":[{"description":"Isolation probe","quantity":"1","unitOfMeasure":"EA","unitPrice":"1.00"}]}"""
+                .formatted(supplierId, version == null ? "" : "\"version\":" + version + ",");
     }
 
     private static Attack switchToVictimActor(String title) {

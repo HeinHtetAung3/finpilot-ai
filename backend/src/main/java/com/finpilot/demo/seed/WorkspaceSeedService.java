@@ -33,9 +33,10 @@ public class WorkspaceSeedService {
      * <ul>
      *   <li>1 — three demo identities (AP Clerk, Approver, Finance Manager).</li>
      *   <li>2 — plus four fictional suppliers, one inactive (Phase 4).</li>
+     *   <li>3 — plus five purchase orders: PO-000001..4 issued, PO-000005 draft (Phase 5).</li>
      * </ul>
      */
-    public static final int SEED_VERSION = 2;
+    public static final int SEED_VERSION = 3;
 
     private static final Logger log = LoggerFactory.getLogger(WorkspaceSeedService.class);
 

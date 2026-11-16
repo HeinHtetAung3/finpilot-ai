@@ -1,6 +1,6 @@
 # FinPilot AI — Implementation Progress
 
-**Last verified:** 2026-11-16, against the repository after Phase 4 slice 2 (supplier screens). Status here is derived from the code, Git history and **test runs actually executed**; when this file
+**Last verified:** 2026-11-16, against the repository after Phase 5 slice 1 (purchase-order backend). Status here is derived from the code, Git history and **test runs actually executed**; when this file
 and the repository disagree, the repository wins.
 
 Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritative, Phase 1–11).
@@ -9,19 +9,20 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 4 — supplier management: all tasks implemented and verified; **awaiting your sign-off**. |
-| **Next recommended task** | Phase 5 — purchase orders and goods receipts (first slice: PO backend). Starts after sign-off. |
-| **Blocked on** | Your Phase 4 sign-off (major-phase gate). |
+| **Current phase** | Phase 5 — purchase orders and goods receipts: slice 1 (PO backend) implemented and verified. |
+| **Next recommended task** | Phase 5 slice 2 — `V6 demo_seed_versions`, then the PO screens. |
+| **Blocked on** | Nothing; V5 reaches `finpilot_dev` the next time you restart the backend. |
 
 ## Phase status
 
 | Phase | Status | Evidence |
 |---|---|---|
 | 1 — Project foundation | ✅ Complete | Commits `481679f`, `332531e`, `074e058`, `065c611`; tests below |
-| 2 — System & business design | ✅ Approved (`101f209`); refresh for the master roadmap approved (`381111c`) | `docs/business-workflows.md`, `database-design.md`, `api-design.md`, `security-design.md`, `ui-design.md` |
+| 2 — System & business design | ✅ Approved (`101f209`); refresh for the master roadmap approved (`381111c`); relational database redesign approved 2026-11-16 (`45d828f`) | `docs/business-workflows.md`, `database-design.md`, `api-design.md`, `security-design.md`, `ui-design.md` |
 | 3 — Demo auth, isolation & security | ✅ Complete (signed off) | See task table |
-| 4 — Supplier management | ✅ Implemented — awaiting sign-off | See Phase 4 table |
-| 5–11 | ⏳ Not started | — |
+| 4 — Supplier management | ✅ Complete (signed off) | See Phase 4 table |
+| 5 — Purchase orders & goods receipts | 🔄 In progress | Slice 1 below |
+| 6–11 | ⏳ Not started | — |
 
 ### Phase 3 tasks
 
@@ -44,6 +45,15 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 4.3 Frontend | ✅ | `/app/suppliers` list (search, status filter and page in the URL, loading/empty/error states, pagination), detail with deactivate/reactivate confirmation, create and edit forms (Zod rules mirroring the server, server field errors and duplicate code mapped onto fields, version-conflict message with reload), read-only notice for the Approver; TanStack Query cache cleared on every identity/workspace change | this commit |
 | 4.4 Testing | ✅ | Backend: `SupplierIT` (13), `SupplierDomainTest` (5), `CommonWebRulesTest` (15), 7 supplier isolation attacks (`514e79d`). Frontend: `suppliers.test.tsx` (12) — list states, URL filters, approver read-only, cache refetch on identity switch, client and server validation, CSRF on writes, deactivate confirm, 404 page, version conflict | `514e79d`, this commit |
 
+### Phase 5 tasks
+
+| Task | Status | Implementation | Commit |
+|---|---|---|---|
+| 5.1 PO backend | ✅ | `V5__purchase_orders.sql` aligned with the approved design (composite keys, same-parent key for receipt/invoice lines, line-amount CHECK, `CLOSED` status with `closed_at`/`close_reason` CHECKs per D-D2); `purchaseorder` module: draft create/replace lines (version check), issue, cancel with reason, discard draft, list/detail with derived totals, `PO-000001` numbering, audit, PO seeder (seed v3), isolation attacks; shared `Money` and `PendingChanges` | this commit |
+| 5.2 Seed versions | ⏳ | `V6 demo_seed_versions` + FK (database-migration-plan §3) | — |
+| 5.3 PO screens | ⏳ | List, detail, draft form | — |
+| 5.4 Goods receipts | ⏳ | Per roadmap; short close (`CLOSED`) transition lands with receipts | — |
+
 Shared pieces added for every later module: `PageResponse` / `PageRequests` (paging envelope, sort allow-list),
 `CurrencyCode`, `@ExampleDomainEmail`.
 
@@ -55,15 +65,15 @@ correlation in logs and audit, per-session mutation rate limit.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend unit + web slice | `mvnw.cmd verify` (Surefire) | **75 passed**, 0 failed |
-| Backend PostgreSQL integration | `mvnw.cmd verify` (Failsafe, `finpilot_test`) | **95 passed**, 0 failed |
+| Backend unit + web slice | `mvnw verify` (Surefire) | **86 passed**, 0 failed (after Phase 5 slice 1) |
+| Backend PostgreSQL integration | `mvnw verify` (Failsafe, `finpilot_test`) | **118 passed**, 0 failed (after Phase 5 slice 1) |
 | Supplier acceptance (Phase 4 slice 1) | `SupplierIT`, isolation catalogue | CRUD, per-workspace uniqueness, optimistic locking, audit diffs, validation field errors, filter/search/sort/paging, approver read-only, manager allowed, no hard delete; B cannot read/update/(de)activate A's suppliers |
 | Reset & cleanup acceptance (3.6) | `WorkspaceResetIT`, `WorkspaceResetFailureIT`, `WorkspaceCleanupIT`, isolation catalogue | fresh workspace + same identity + rotated tokens; old ids 404; no extension of expiry; failure leaves everything unchanged; only due workspaces expired/deleted; overlapping run skips |
 | Seed acceptance (3.5) | `WorkspaceSeedIT`, `WorkspaceSeedFailureIT` | deterministic content across workspaces; failure rolls back everything; median seed **5 ms** (budget 300 ms); no non-example e-mail domains |
 | Frontend unit/component | `npm test` | **42 passed** (7 files) |
 | Frontend static checks | `npm run typecheck`, `lint`, `format:check`, `build` | all OK |
 | Dependency audit (frontend runtime) | `npm audit --omit=dev` | 0 vulnerabilities (after adding TanStack Query 5.107, React Hook Form 7.92, Zod 4.6, @hookform/resolvers 7.0) |
-| Dev database | `flyway_schema_history` in `finpilot_dev` | V1–V4 applied, success |
+| Dev database | `flyway_schema_history` in `finpilot_dev` | V1–V4 applied, success; V5 not yet applied (backend not restarted) |
 | Runtime (3.5) | `POST /api/v1/demo/sessions` against `finpilot_dev` | 201; audit starts with `WORKSPACE_SEEDED` (SYSTEM) then `SESSION_STARTED` |
 | Runtime (4, slice 2) | Browser: reset to seed v2, switch to clerk, create supplier via form | client rule rejected `gmail.com`; lowercase code saved as `ACME-77`; detail page shown; `?q=acme` search; mobile 375 px: no page overflow (table scrolls inside its card) |
 | Runtime (4, slice 1) | Supplier API via Vite proxy against `finpilot_dev` | V4 applied; seed v2 with 4 suppliers; create 201, update 200 (version 1), duplicate 409, deactivate 200, approver write 403; audit diffs recorded |
@@ -133,12 +143,12 @@ correlation in logs and audit, per-session mutation rate limit.
 | `8bf9141` | Synthetic seed framework (Phase 3: 3.5) |
 | `18493a6` | Workspace reset and expiry cleanup (Phase 3: 3.6) |
 | `514e79d` | Supplier backend (Phase 4 slice 1) |
-| *(next)* | Supplier screens (Phase 4 slice 2) |
+| `b41ed7c` | Supplier screens (Phase 4 slice 2) |
+| `45d828f` | Relational database design (design only) |
+| *(next)* | Purchase-order backend (Phase 5 slice 1) |
 
 ## Next recommended step
 
-**Close Phase 4 (your sign-off), then Phase 5 — purchase orders and goods receipts**, first slice: PO backend
-(`V5` purchase_orders + purchase_order_items with composite keys to suppliers, draft create/update with lines,
-issue, cancel, list/detail with derived totals, `PO-000001` numbering via `workspace_sequences`, audit, isolation
-attacks). Business decisions BD-1…BD-3 and BD-9 (currencies, tax, rounding, immutable issued POs) are already
-approved and apply.
+**Phase 5 slice 2:** `V6 demo_seed_versions` (create, back-fill versions 1–3, add the FK `NOT VALID` then validate), followed by
+the PO screens (list, detail, draft form) and then goods receipts (V7) with the short-close transition. Restart the
+backend first so `finpilot_dev` receives V5.
