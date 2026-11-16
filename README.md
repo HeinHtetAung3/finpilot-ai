@@ -11,8 +11,8 @@ isolated per-visitor demo workspace.
 ## Status
 
 **Phase 1 — foundation: complete.**
-**Phase 2 — design: complete.** **Phase 3 — demo security: complete.** **Phase 4 — suppliers: in progress**
-(backend API done; screens next): visitors start a private demo without registration and can act
+**Phase 2 — design: complete.** **Phase 3 — demo security: complete.** **Phase 4 — suppliers: implemented**
+(API and screens; awaiting sign-off): visitors start a private demo without registration and can act
 as the AP Clerk, the Approver or the Finance Manager; every action is audited. No finance features
 exist yet. See the [development roadmap](docs/development-roadmap.md) and the
 [Phase 2 implementation plan](docs/phase-2-implementation-plan.md).
@@ -30,7 +30,7 @@ exist yet. See the [development roadmap](docs/development-roadmap.md) and the
 |---|---|
 | Backend | Java 21, Spring Boot 4.1.2 (Web MVC, Security, Data JPA, Validation, Actuator), Maven Wrapper |
 | Database | PostgreSQL 18, Flyway migrations, Hibernate `ddl-auto: validate` |
-| Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, React Router 8 |
+| Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, React Router 8, TanStack Query 5, React Hook Form 7 + Zod 4 |
 | Quality | JUnit 5, AssertJ, Spring MockMvc, Mockito (mocks the session lookup and services in web-layer tests), Vitest, Testing Library, ESLint, Prettier |
 
 ## Repository layout
@@ -52,7 +52,8 @@ backend/                 Spring Boot API (modular monolith, package com.finpilot
 frontend/                React SPA
   src/app/               Layout, routes, not-found page
   src/components/        Header, DEMO banner, connectivity indicator, status badge
-  src/features/session/  Landing page, session provider, route guard, workspace home
+  src/features/session/  Landing page, session provider, route guard, workspace home and settings
+  src/features/suppliers/ Supplier list, detail, create/edit forms, API calls and query hooks
   src/features/system/   System status page, API calls, status hook
   src/lib/apiClient.ts   Typed fetch wrapper (timeouts, ApiError / NetworkError)
   src/types/             API response types
@@ -138,7 +139,8 @@ npm run dev
 ```
 
 Open http://localhost:5173 and click **Try the demo**. You land in your private workspace as the AP Clerk;
-use **Acting as** in the header to switch identity, and **Settings** to reset or end the demo.
+use **Acting as** in the header to switch identity, **Suppliers** to browse and manage the seeded vendors,
+and **Settings** to reset or end the demo.
 A background job (every 10 minutes) expires demos after 4 hours and deletes them one hour later. **System status** (`/system-status`) shows whether the
 browser can reach the API and whether the backend (including PostgreSQL) is healthy.
 

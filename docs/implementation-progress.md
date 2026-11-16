@@ -1,6 +1,6 @@
 # FinPilot AI — Implementation Progress
 
-**Last verified:** 2026-11-16, against the repository after Phase 4 slice 1 (supplier backend). Status here is derived from the code, Git history and **test runs actually executed**; when this file
+**Last verified:** 2026-11-16, against the repository after Phase 4 slice 2 (supplier screens). Status here is derived from the code, Git history and **test runs actually executed**; when this file
 and the repository disagree, the repository wins.
 
 Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritative, Phase 1–11).
@@ -9,9 +9,9 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 4 — supplier management. Slice 1 (backend: 4.1, 4.2, backend part of 4.4) done. |
-| **Next recommended task** | Phase 4 slice 2 — supplier screens (4.3) and frontend tests. |
-| **Blocked on** | Your approval of the frontend dependencies for forms and server state (TanStack Query, React Hook Form, Zod — ui-design §7), or a decision to build slice 2 without them. |
+| **Current phase** | Phase 4 — supplier management: all tasks implemented and verified; **awaiting your sign-off**. |
+| **Next recommended task** | Phase 5 — purchase orders and goods receipts (first slice: PO backend). Starts after sign-off. |
+| **Blocked on** | Your Phase 4 sign-off (major-phase gate). |
 
 ## Phase status
 
@@ -20,7 +20,7 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 1 — Project foundation | ✅ Complete | Commits `481679f`, `332531e`, `074e058`, `065c611`; tests below |
 | 2 — System & business design | ✅ Approved (`101f209`); refresh for the master roadmap approved (`381111c`) | `docs/business-workflows.md`, `database-design.md`, `api-design.md`, `security-design.md`, `ui-design.md` |
 | 3 — Demo auth, isolation & security | ✅ Complete (signed off) | See task table |
-| 4 — Supplier management | 🟡 In progress | See Phase 4 table |
+| 4 — Supplier management | ✅ Implemented — awaiting sign-off | See Phase 4 table |
 | 5–11 | ⏳ Not started | — |
 
 ### Phase 3 tasks
@@ -41,8 +41,8 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 |---|---|---|---|
 | 4.1 Database | ✅ | `V4__suppliers.sql`: workspace FK + composite `(workspace_id, id)`, unique code per workspace, composite actor FKs, CHECKs for code format, trimmed name, e-mail shape, currency, terms, status, deactivation consistency, version; list + FK indexes | this commit |
 | 4.2 Backend | ✅ | `supplier` module (api/application/domain/persistence/seed): list (status, search, sort allow-list, paging), create (`409 DUPLICATE_SUPPLIER_CODE`, DB constraint as race backstop), get, update (version check → `409 VERSION_CONFLICT`, unchanged update not saved), deactivate/reactivate (`409 INVALID_STATE`), no DELETE; `@PreAuthorize(AP_CLERK)` on writes; one audit event per change with allow-listed diff; supplier seeder (seed v2) | this commit |
-| 4.3 Frontend | ⏳ Next slice | Needs the dependency decision above | — |
-| 4.4 Testing | 🟡 Backend done | `SupplierIT` (13), `SupplierDomainTest` (5), `CommonWebRulesTest` (15), 7 supplier attacks in the isolation catalogue; frontend tests come with 4.3 | this commit |
+| 4.3 Frontend | ✅ | `/app/suppliers` list (search, status filter and page in the URL, loading/empty/error states, pagination), detail with deactivate/reactivate confirmation, create and edit forms (Zod rules mirroring the server, server field errors and duplicate code mapped onto fields, version-conflict message with reload), read-only notice for the Approver; TanStack Query cache cleared on every identity/workspace change | this commit |
+| 4.4 Testing | ✅ | Backend: `SupplierIT` (13), `SupplierDomainTest` (5), `CommonWebRulesTest` (15), 7 supplier isolation attacks (`514e79d`). Frontend: `suppliers.test.tsx` (12) — list states, URL filters, approver read-only, cache refetch on identity switch, client and server validation, CSRF on writes, deactivate confirm, 404 page, version conflict | `514e79d`, this commit |
 
 Shared pieces added for every later module: `PageResponse` / `PageRequests` (paging envelope, sort allow-list),
 `CurrencyCode`, `@ExampleDomainEmail`.
@@ -60,11 +60,12 @@ correlation in logs and audit, per-session mutation rate limit.
 | Supplier acceptance (Phase 4 slice 1) | `SupplierIT`, isolation catalogue | CRUD, per-workspace uniqueness, optimistic locking, audit diffs, validation field errors, filter/search/sort/paging, approver read-only, manager allowed, no hard delete; B cannot read/update/(de)activate A's suppliers |
 | Reset & cleanup acceptance (3.6) | `WorkspaceResetIT`, `WorkspaceResetFailureIT`, `WorkspaceCleanupIT`, isolation catalogue | fresh workspace + same identity + rotated tokens; old ids 404; no extension of expiry; failure leaves everything unchanged; only due workspaces expired/deleted; overlapping run skips |
 | Seed acceptance (3.5) | `WorkspaceSeedIT`, `WorkspaceSeedFailureIT` | deterministic content across workspaces; failure rolls back everything; median seed **5 ms** (budget 300 ms); no non-example e-mail domains |
-| Frontend unit/component | `npm test` | **30 passed** (6 files) |
+| Frontend unit/component | `npm test` | **42 passed** (7 files) |
 | Frontend static checks | `npm run typecheck`, `lint`, `format:check`, `build` | all OK |
-| Dependency audit (frontend runtime) | `npm audit --omit=dev` | 0 vulnerabilities |
+| Dependency audit (frontend runtime) | `npm audit --omit=dev` | 0 vulnerabilities (after adding TanStack Query 5.107, React Hook Form 7.92, Zod 4.6, @hookform/resolvers 7.0) |
 | Dev database | `flyway_schema_history` in `finpilot_dev` | V1–V4 applied, success |
 | Runtime (3.5) | `POST /api/v1/demo/sessions` against `finpilot_dev` | 201; audit starts with `WORKSPACE_SEEDED` (SYSTEM) then `SESSION_STARTED` |
+| Runtime (4, slice 2) | Browser: reset to seed v2, switch to clerk, create supplier via form | client rule rejected `gmail.com`; lowercase code saved as `ACME-77`; detail page shown; `?q=acme` search; mobile 375 px: no page overflow (table scrolls inside its card) |
 | Runtime (4, slice 1) | Supplier API via Vite proxy against `finpilot_dev` | V4 applied; seed v2 with 4 suppliers; create 201, update 200 (version 1), duplicate 409, deactivate 200, approver write 403; audit diffs recorded |
 | Runtime (3.6) | Browser reset on `/app/workspace`; scheduled cleanup | 200 + success message; old workspace `EXPIRED`; new audit `WORKSPACE_SEEDED`, `WORKSPACE_RESET`; job ran after 1 min (nothing due yet) |
 | Runtime | `GET /actuator/health` via Vite proxy | 200 UP |
@@ -81,6 +82,8 @@ correlation in logs and audit, per-session mutation rate limit.
 | 3 | ~~Reset isolation test (I-8) missing~~ | Closed | Added in 3.6 |
 | 5 | Reset audit order is `WORKSPACE_SEEDED` then `WORKSPACE_RESET` (design said reset first) | Docs deviation | Accepted: the reset event needs the new identity, which the seed creates; security-design §9 updated |
 | 6 | `suppliers.default_currency` is `varchar(3)` and `payment_terms_days` is `integer` (design: `char(3)`, `smallint`) | Docs deviation | Accepted for exact Hibernate validation; database-design §3.7 annotated |
+| 7 | Production JS bundle is 513 kB (158 kB gzip), just over Vite's 500 kB warning, after adding the form/query libraries | Performance (minor) | Route-level code splitting in Phase 10 |
+| 8 | On phones the supplier table scrolls horizontally inside its card instead of collapsing to cards (ui-design §3) | UX polish | Phase 10 |
 | 4 | Rate limits are in-memory (per instance) | Accepted limitation | Documented; revisit only if the deployment runs several instances |
 | — | Fixed during Phase 3: constraint violations flushed by `AuditService` returned 500 instead of 409 | Fixed | `c9e867c`, regression test in `AuditLogIT` |
 
@@ -96,6 +99,8 @@ correlation in logs and audit, per-session mutation rate limit.
 | Audit in the same transaction, append-only trigger | Change and audit commit or fail together; history immutable | V3, `AuditService` |
 | Architecture rules as plain JUnit (no ArchUnit) | Same guarantee without a new dependency | `WorkspaceIsolationArchitectureTest` |
 | Pluggable, versioned seeders in the workspace-creation transaction | Each module owns its demo data; a demo starts complete or not at all | `demo.seed`, business-workflows §5.1 |
+| TanStack Query for server state, cache cleared on identity/workspace change | One identity never sees another identity's cached view; writes invalidate affected lists | `lib/queryClient.ts`, `SessionProvider` |
+| React Hook Form + Zod mirroring server rules; server stays authoritative | Instant field feedback; server field errors land on the same fields | `features/suppliers/SupplierForm.tsx` |
 | Three seeded identities incl. Finance Manager | Makes the identity-based maker-checker rule demonstrable | business-workflows §1 |
 
 ## Decisions approved in the Phase 2 refresh (`381111c`)
@@ -127,11 +132,13 @@ correlation in logs and audit, per-session mutation rate limit.
 | `381111c` | Roadmap reconciled with Phase 1–11; Phase 2 design refresh; this progress file |
 | `8bf9141` | Synthetic seed framework (Phase 3: 3.5) |
 | `18493a6` | Workspace reset and expiry cleanup (Phase 3: 3.6) |
-| *(next)* | Supplier backend (Phase 4 slice 1) |
+| `514e79d` | Supplier backend (Phase 4 slice 1) |
+| *(next)* | Supplier screens (Phase 4 slice 2) |
 
 ## Next recommended step
 
-**Phase 4 slice 2 — supplier screens:** list with search/status filter/paging, detail, create and edit forms
-with field errors, deactivate/reactivate confirmation, loading/empty/error states, and Vitest coverage. Decide first
-whether to add TanStack Query + React Hook Form + Zod (recommended in ui-design §7: caching, cache invalidation after
-writes, dynamic line-item forms later for POs and invoices) or to continue with plain React state.
+**Close Phase 4 (your sign-off), then Phase 5 — purchase orders and goods receipts**, first slice: PO backend
+(`V5` purchase_orders + purchase_order_items with composite keys to suppliers, draft create/update with lines,
+issue, cancel, list/detail with derived totals, `PO-000001` numbering via `workspace_sequences`, audit, isolation
+attacks). Business decisions BD-1…BD-3 and BD-9 (currencies, tax, rounding, immutable issued POs) are already
+approved and apply.

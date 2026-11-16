@@ -2,7 +2,9 @@
 
 **Status:** Approved baseline, refreshed for the master roadmap. Implemented so far: landing page (`/`), session
 guard, workspace home (`/app`), Workspace settings (`/app/workspace`: countdown, type-to-confirm reset, end demo),
-identity switcher, DEMO banner with end-demo, System status (`/system-status`).
+identity switcher, DEMO banner with end-demo, System status (`/system-status`), and **suppliers** (`/app/suppliers`,
+`/new`, `/:id`, `/:id/edit`). As implemented, list filters live in the URL query, and on phones the table scrolls
+inside its card (card layout deferred to Phase 10).
 API contracts are in [api-design.md](api-design.md); workflows are in [business-workflows.md](business-workflows.md).
 
 ---
@@ -168,8 +170,8 @@ spinner → toast "Workspace reset" → redirect to the dashboard.
 | Concern | Proposal | Status |
 |---|---|---|
 | Folders | `src/features/<module>/` (api.ts, hooks, pages, components) — matches backend modules | Agreed pattern (Phase 1) |
-| Data fetching | **TanStack Query**: caching, request de-duplication, mutation → cache invalidation, retry policy, consistent loading/error states | **Needs approval** (new dependency) |
-| Forms | **React Hook Form + Zod**: dynamic line-item arrays, field-level errors, schema reuse for the request types | **Needs approval** |
+| Data fetching | **TanStack Query**: caching, request de-duplication, mutation → cache invalidation, retry policy, consistent loading/error states | ✅ Approved and in use (Phase 4) |
+| Forms | **React Hook Form + Zod**: dynamic line-item arrays, field-level errors, schema reuse for the request types | ✅ Approved and in use (Phase 4) |
 | HTTP | Extend Phase 1 `apiClient`: add POST/PUT/DELETE, attach `X-CSRF-Token` from the in-memory session store, map problem details to typed errors, 401 interception | Existing code |
 | Session state | A small `SessionProvider` (React context) holding `SessionResponse`. The CSRF token lives in memory only, never in localStorage. | — |
 | Money display | `Intl.NumberFormat` with `currency` from the record. Values stay **strings** from the API; no float arithmetic. Live hints use a tiny decimal helper on integer minor units. | — |

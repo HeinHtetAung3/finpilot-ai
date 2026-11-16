@@ -45,10 +45,17 @@ export function WorkspaceHomePage() {
       </section>
 
       <section className="rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-600">
-        <h2 className="font-semibold text-slate-800">Coming next</h2>
+        <h2 className="font-semibold text-slate-800">Available now</h2>
         <p className="mt-1">
-          Suppliers, purchase orders, invoices, matching and approvals are being built in upcoming
-          slices. This page will become the finance dashboard once real workspace data exists.
+          <Link to="/app/suppliers" className="font-medium text-teal-700 hover:underline">
+            Suppliers
+          </Link>{' '}
+          — four fictional vendors are seeded; try creating, editing or deactivating one.
+        </p>
+        <h2 className="mt-4 font-semibold text-slate-800">Coming next</h2>
+        <p className="mt-1">
+          Purchase orders, goods receipts, invoices, matching and approvals are being built in
+          upcoming phases. This page will become the finance dashboard once that data exists.
         </p>
       </section>
     </div>

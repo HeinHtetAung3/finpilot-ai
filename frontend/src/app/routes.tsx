@@ -4,6 +4,9 @@ import { DemoEntryPage } from '../features/session/DemoEntryPage';
 import { RequireSession } from '../features/session/RequireSession';
 import { WorkspaceHomePage } from '../features/session/WorkspaceHomePage';
 import { WorkspaceSettingsPage } from '../features/session/WorkspaceSettingsPage';
+import { SupplierDetailPage } from '../features/suppliers/SupplierDetailPage';
+import { SupplierCreatePage, SupplierEditPage } from '../features/suppliers/SupplierFormPages';
+import { SuppliersListPage } from '../features/suppliers/SuppliersListPage';
 import { SystemStatusPage } from '../features/system/SystemStatusPage';
 import { AppLayout } from './AppLayout';
 import { NotFoundPage } from './NotFoundPage';
@@ -22,6 +25,10 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <WorkspaceHomePage /> },
           { path: 'workspace', element: <WorkspaceSettingsPage /> },
+          { path: 'suppliers', element: <SuppliersListPage /> },
+          { path: 'suppliers/new', element: <SupplierCreatePage /> },
+          { path: 'suppliers/:id', element: <SupplierDetailPage /> },
+          { path: 'suppliers/:id/edit', element: <SupplierEditPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },
