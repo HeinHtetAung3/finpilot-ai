@@ -1,42 +1,69 @@
 package com.finpilot.security;
 
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+
+import com.finpilot.config.DemoProperties;
 
 /**
- * Phase 1 security baseline: <b>deny by default</b>.
+ * Security filter chain (Phase 2, slice 1). See docs/security-design.md.
  *
- * <p>Only the public health and ping endpoints are reachable. Everything else returns 401 until the
- * demo-session authentication (HttpOnly cookie, CSRF, CORS, roles) is designed in Phase 2.
- * CSRF protection stays at Spring Security's default (enabled).
+ * <ul>
+ *   <li><b>Public:</b> health, ping, and {@code POST /api/v1/demo/sessions} (start a demo).</li>
+ *   <li><b>Authenticated:</b> everything else under {@code /api/v1} — via the demo session cookie.</li>
+ *   <li><b>Denied:</b> anything not listed (deny by default).</li>
+ *   <li><b>CSRF:</b> session-bound HMAC token in {@code X-CSRF-Token} on every state-changing request, except
+ *       starting a demo (there is no session yet).</li>
+ *   <li>No HttpSession, form login, HTTP Basic or default user: the database session row is the only state.</li>
+ * </ul>
  */
 @Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties(DemoProperties.class)
 public class SecurityConfig {
 
+    static final String START_DEMO_PATH = "/api/v1/demo/sessions";
+
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, SessionCookieService cookies,
+            SessionTokenService tokens, CsrfTokenService csrfTokens, SessionPrincipalResolver resolver)
+            throws Exception {
+        ProblemDetailsSecurityHandler problemHandler = new ProblemDetailsSecurityHandler();
+
         http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/system/ping").permitAll()
+                        .requestMatchers(HttpMethod.POST, START_DEMO_PATH).permitAll()
                         // Spring Boot's error page must be reachable so error responses render as JSON.
                         .requestMatchers("/error").permitAll()
+                        .requestMatchers("/api/v1/**").authenticated()
                         .anyRequest().denyAll())
-                // No server-side session until the demo-session design exists.
+                .addFilterBefore(new DemoSessionAuthenticationFilter(cookies, resolver),
+                        AnonymousAuthenticationFilter.class)
+                .csrf(csrf -> csrf
+                        .csrfTokenRepository(new SessionCsrfTokenRepository(cookies, tokens, csrfTokens))
+                        // Plain (unmasked) token comparison; the SPA receives the token in JSON, not in HTML.
+                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                        .ignoringRequestMatchers(
+                                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, START_DEMO_PATH)))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                // No browser login pages or Basic auth prompts for an API.
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .requestCache(AbstractHttpConfigurer::disable)
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(problemHandler)
+                        .accessDeniedHandler(problemHandler))
                 .headers(Customizer.withDefaults());
         return http.build();
     }

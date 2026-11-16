@@ -5,3 +5,7 @@ spring:
   flyway:
     # Tests wipe the test database and migrate from empty (guarded by CleanTestDatabaseConfig).
     clean-disabled: false
+finpilot:
+  demo:
+    # Many sessions are created across integration tests from the same loopback address.
+    session-creation-limit-per-hour: 100000

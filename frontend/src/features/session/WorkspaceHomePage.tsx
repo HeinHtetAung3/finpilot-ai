@@ -1,0 +1,48 @@
+import { useSession } from './SessionContext';
+
+/**
+ * `/app` landing inside the demo. Deliberately honest: the finance dashboard does not exist yet, so this page
+ * shows the session facts and says what is coming instead of displaying mock numbers.
+ */
+export function WorkspaceHomePage() {
+  const { state } = useSession();
+  if (state.status !== 'active') return null;
+  const { actor, workspace } = state.session;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          Welcome, {actor.displayName}
+        </h1>
+        <p className="mt-1 text-sm text-slate-600">
+          You are acting as <strong>{actor.title}</strong>. Use the identity switcher in the header
+          to act as another person in this workspace.
+        </p>
+      </div>
+
+      <section
+        aria-labelledby="workspace-heading"
+        className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+      >
+        <h2 id="workspace-heading" className="font-semibold text-slate-900">
+          Your private demo workspace
+        </h2>
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          <dt className="text-slate-500">Expires</dt>
+          <dd>{new Date(workspace.expiresAt).toLocaleString()}</dd>
+          <dt className="text-slate-500">Seed data version</dt>
+          <dd>{workspace.seedVersion}</dd>
+        </dl>
+      </section>
+
+      <section className="rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-600">
+        <h2 className="font-semibold text-slate-800">Coming next</h2>
+        <p className="mt-1">
+          Suppliers, purchase orders, invoices, matching and approvals are being built in upcoming
+          slices. This page will become the finance dashboard once real workspace data exists.
+        </p>
+      </section>
+    </div>
+  );
+}

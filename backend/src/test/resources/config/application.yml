@@ -1,0 +1,5 @@
+# Test-only overrides (on the test classpath only; never used by the running application).
+finpilot:
+  demo:
+    # Fixed, obviously fake key so tests run without a .env file (e.g. in CI). Not a secret.
+    csrf-secret: test-only-csrf-secret-not-used-in-any-real-environment

@@ -30,13 +30,26 @@ class FlywayMigrationIT {
     private JdbcTemplate jdbc;
 
     @Test
-    void v1MigrationIsAppliedSuccessfully() {
+    void allMigrationsApplySuccessfullyFromAnEmptyDatabase() {
         MigrationInfo[] applied = flyway.info().applied();
-        assertThat(applied).hasSize(1);
-        assertThat(applied[0].getVersion().getVersion()).isEqualTo("1");
-        assertThat(applied[0].getDescription()).isEqualTo("demo workspace foundation");
-        assertThat(applied[0].getState()).isEqualTo(MigrationState.SUCCESS);
+        assertThat(applied).extracting(m -> m.getVersion().getVersion()).startsWith("1", "2");
+        assertThat(applied).extracting(MigrationInfo::getDescription)
+                .startsWith("demo workspace foundation", "demo actors and sessions");
+        assertThat(applied).extracting(MigrationInfo::getState).containsOnly(MigrationState.SUCCESS);
         assertThat(flyway.info().pending()).isEmpty();
+    }
+
+    @Test
+    void sessionAndActorTablesEnforceTheirConstraints() {
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO demo_sessions (id, workspace_id, active_actor_id, token_hash, created_at, last_seen_at,"
+                        + " absolute_expires_at) VALUES (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(),"
+                        + " '\\x00'::bytea, now(), now(), now() + interval '1 hour')"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pg_constraint WHERE conname IN"
+                + " ('ck_demo_sessions_token_hash_length', 'fk_demo_sessions_active_actor',"
+                + " 'fk_demo_actor_roles_actor', 'uk_demo_actors_workspace_actor_key')", Integer.class))
+                .isEqualTo(4);
     }
 
     @Test

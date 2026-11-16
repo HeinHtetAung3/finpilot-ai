@@ -16,16 +16,21 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.finpilot.security.SecurityConfig;
+import com.finpilot.security.SessionPrincipalResolver;
+import com.finpilot.support.WebSecurityTestConfig;
 
 /**
  * Web-layer slice test: loads only MVC + our security config (no database), with a fixed clock.
  */
 @WebMvcTest(PingController.class)
-@Import({SecurityConfig.class, PingControllerTest.FixedClockConfig.class})
+@Import({WebSecurityTestConfig.class, PingControllerTest.FixedClockConfig.class})
 class PingControllerTest {
+
+    @MockitoBean
+    private SessionPrincipalResolver resolver;
 
     private static final Instant FIXED_NOW = Instant.parse("2026-01-15T10:00:00Z");
 

@@ -9,17 +9,22 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.finpilot.config.TimeConfig;
+import com.finpilot.support.WebSecurityTestConfig;
 import com.finpilot.system.api.PingController;
 
 /**
- * Verifies the Phase 1 "deny by default" policy at the HTTP layer.
+ * Verifies the security policy at the HTTP layer: authentication required, CSRF, headers, no login page.
  */
 @WebMvcTest(PingController.class)
-@Import({SecurityConfig.class, TimeConfig.class})
+@Import({WebSecurityTestConfig.class, TimeConfig.class})
 class SecurityConfigTest {
+
+    @MockitoBean
+    private SessionPrincipalResolver resolver;
 
     @Autowired
     private MockMvc mockMvc;

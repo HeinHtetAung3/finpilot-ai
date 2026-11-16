@@ -38,6 +38,18 @@ spring:
     problemdetails:
       enabled: true
 
+finpilot:
+  demo:
+    session-idle-timeout: 60m
+    session-absolute-lifetime: 4h
+    # Production: cookie-name __Host-fp_session and cookie-secure true (HTTPS).
+    cookie-name: ${DEMO_COOKIE_NAME:fp_session}
+    cookie-secure: ${DEMO_COOKIE_SECURE:false}
+    # HMAC key for CSRF tokens. Required (>= 32 bytes); startup fails without it. Never commit a real value.
+    csrf-secret: ${CSRF_SECRET:}
+    session-creation-limit-per-hour: 10
+    max-active-workspaces: 300
+
 server:
   port: ${SERVER_PORT:8081}
   error:

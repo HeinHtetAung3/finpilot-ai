@@ -10,8 +10,11 @@ isolated per-visitor demo workspace.
 
 ## Status
 
-**Phase 1 — foundation: complete.** Backend, frontend and database run locally and talk to each other.
-No finance features exist yet. See the [development roadmap](docs/development-roadmap.md).
+**Phase 1 — foundation: complete.**
+**Phase 2 — in progress.** Slice 1 (demo sessions and identities) is done: visitors start a private demo
+without registration and can act as the AP Clerk, the Approver or the Finance Manager. No finance features
+exist yet. See the [development roadmap](docs/development-roadmap.md) and the
+[Phase 2 implementation plan](docs/phase-2-implementation-plan.md).
 
 ## Documentation
 
@@ -27,25 +30,26 @@ No finance features exist yet. See the [development roadmap](docs/development-ro
 | Backend | Java 21, Spring Boot 4.1.2 (Web MVC, Security, Data JPA, Validation, Actuator), Maven Wrapper |
 | Database | PostgreSQL 18, Flyway migrations, Hibernate `ddl-auto: validate` |
 | Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, React Router 8 |
-| Quality | JUnit 5, AssertJ, Spring MockMvc, Mockito (on the classpath; used once services have collaborators to mock), Vitest, Testing Library, ESLint, Prettier |
+| Quality | JUnit 5, AssertJ, Spring MockMvc, Mockito (mocks the session lookup and services in web-layer tests), Vitest, Testing Library, ESLint, Prettier |
 
 ## Repository layout
 
 ```text
 backend/                 Spring Boot API (modular monolith, package com.finpilot)
   src/main/java/com/finpilot/
-    config/              Cross-cutting configuration (UTC Clock)
-    security/            Spring Security filter chain (deny by default)
+    config/              Cross-cutting configuration (UTC Clock, demo settings)
+    security/            Filter chain, session-cookie authentication, HMAC CSRF tokens
     common/web/          Global RFC 9457 exception handling
     system/api/          GET /api/v1/system/ping
-    demo/                demo_workspaces entity + repository (foundation for per-visitor isolation)
+    demo/                Demo workspaces, identities and sessions (api / application / domain / persistence)
   src/main/resources/
     application.yml      Environment-driven configuration (no secrets)
-    db/migration/        Flyway migrations (V1__demo_workspace_foundation.sql)
+    db/migration/        Flyway migrations (V1 workspaces, V2 identities and sessions)
   src/test/              Unit/slice tests (*Test) and PostgreSQL integration tests (*IT)
 frontend/                React SPA
   src/app/               Layout, routes, not-found page
   src/components/        Header, DEMO banner, connectivity indicator, status badge
+  src/features/session/  Landing page, session provider, route guard, workspace home
   src/features/system/   System status page, API calls, status hook
   src/lib/apiClient.ts   Typed fetch wrapper (timeouts, ApiError / NetworkError)
   src/types/             API response types
@@ -72,7 +76,16 @@ Ports: PostgreSQL `5432`, Spring Boot `8081`, Vite `5173`.
 Copy-Item .env.example .env
 ```
 
-Edit `.env` and replace `DB_PASSWORD` with a strong, unique value (at least 12 characters).
+Edit `.env`:
+
+- `DB_PASSWORD`: a strong, unique value (at least 12 characters).
+- `CSRF_SECRET`: at least 32 random bytes. The backend **refuses to start** without it or with the
+  placeholder. Generate one with:
+
+  ```powershell
+  $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+  ```
+
 `.env` is git-ignored; never commit it. Both the backend and the database setup script read it.
 
 ### 2. Create the database role and databases (once)
@@ -121,20 +134,29 @@ cd frontend
 npm run dev
 ```
 
-Open http://localhost:5173. The **System status** page and the header indicator show whether the
+Open http://localhost:5173 and click **Try the demo**. You land in your private workspace as the AP Clerk;
+use **Acting as** in the header to switch identity. **System status** (`/system-status`) shows whether the
 browser can reach the API and whether the backend (including PostgreSQL) is healthy.
 
 In development the browser only talks to Vite; Vite proxies `/api/*` and `/actuator/health` to
 `http://localhost:8081`, so no CORS configuration is needed.
 
-### Endpoints available in Phase 1
+### Endpoints available so far
 
 | Endpoint | Access | Purpose |
 |---|---|---|
 | `GET /actuator/health` | public | `UP`/`DOWN` incl. database check; details hidden |
 | `GET /actuator/health/liveness`, `/readiness` | public | Probes for deployment platforms |
 | `GET /api/v1/system/ping` | public | API connectivity check (no database access) |
-| everything else | denied (401) | Until demo-session authentication exists (Phase 2) |
+| `POST /api/v1/demo/sessions` | public | Start a demo: private workspace, 3 identities, HttpOnly session cookie |
+| `GET /api/v1/demo/session` | session | Current identity, available identities, expiry, CSRF token |
+| `PUT /api/v1/demo/session/actor` | session + CSRF | Switch identity (rotates session cookie and CSRF token) |
+| `DELETE /api/v1/demo/session` | session + CSRF | End the demo (workspace is expired and later deleted) |
+| other `/api/v1/**` | session | 401 without a valid session |
+| anything else | denied | Deny by default |
+
+State-changing requests must send the `X-CSRF-Token` header returned in the session JSON.
+Contracts: [docs/api-design.md](docs/api-design.md). Security model: [docs/security-design.md](docs/security-design.md).
 
 Quick check:
 
@@ -155,8 +177,10 @@ cd backend
 
 Integration tests use the **real** local PostgreSQL (no in-memory substitute). Each run **wipes and
 re-migrates** `finpilot_test` from empty; a guard refuses to clean any database whose name does not end
-in `_test`. They cover: Flyway V1 applied, columns/types, CHECK constraints enforced by the database,
-JPA round trip, and full application startup over HTTP (health, readiness, ping, hidden actuator endpoints).
+in `_test`. They cover: all Flyway migrations applied, columns/types, CHECK and composite-FK constraints
+enforced by the database, JPA round trip, full application startup over HTTP, and the demo session lifecycle
+(cookie attributes, hash-only storage, CSRF, identity switching with token rotation, expiry, ending a demo,
+cross-workspace identity switching denied, rate limit and capacity cap).
 
 ### Frontend
 
@@ -194,9 +218,14 @@ directory via `spring.config.import`; real environment variables take precedence
   Vite's `server.port`.
 - **Header shows "API offline"** — the backend is not running or failed to start; check its terminal.
 
-## Security notes (Phase 1)
+## Security notes
 
-- Deny-by-default Spring Security; only health and ping are public. CSRF protection enabled.
+- Deny-by-default Spring Security; only health, ping and "start demo" are public.
+- Demo sessions: opaque 256-bit random token in an `HttpOnly`, `SameSite=Strict` cookie; PostgreSQL stores
+  only its SHA-256 hash. Idle timeout 60 min, absolute lifetime 4 h.
+- The workspace and identity come only from the server-side session — never from request data.
+- CSRF: session-bound HMAC token in `X-CSRF-Token`, held in memory by the SPA (never in storage).
+- Rate limit on starting demos (per client IP) and a global cap on active workspaces.
 - No default generated user/password; no form login or HTTP Basic.
 - Error responses are RFC 9457 problem JSON without stack traces or exception messages.
 - Database access uses a dedicated least-privilege role; credentials only in `.env` / environment.

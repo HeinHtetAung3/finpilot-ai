@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { mockFetch } from '../test/fetchMock';
-import { ApiError, apiGet, NetworkError } from './apiClient';
+import { ApiError, apiDelete, apiGet, apiPost, NetworkError, setCsrfToken } from './apiClient';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -55,6 +55,35 @@ describe('apiGet', () => {
       status: 502,
       message: 'Request failed with status 502',
     });
+  });
+
+  it('attaches the in-memory CSRF token and JSON body to state-changing requests only', async () => {
+    const fetchMock = mockFetch({
+      'POST /api/v1/thing': { status: 201, body: { ok: true } },
+      'GET /api/v1/thing': { status: 200, body: {} },
+    });
+    setCsrfToken('csrf-123');
+    try {
+      await apiPost('/api/v1/thing', { name: 'x' });
+      await apiGet('/api/v1/thing');
+    } finally {
+      setCsrfToken(undefined);
+    }
+
+    const [, postInit] = fetchMock.mock.calls[0];
+    expect(postInit?.headers).toEqual({
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': 'csrf-123',
+    });
+    expect(postInit?.body).toBe('{"name":"x"}');
+    expect(fetchMock.mock.calls[1][1]?.headers).toEqual({ Accept: 'application/json' });
+  });
+
+  it('returns undefined for 204 No Content', async () => {
+    mockFetch({ 'DELETE /api/v1/thing': { status: 204 } });
+
+    await expect(apiDelete('/api/v1/thing')).resolves.toBeUndefined();
   });
 
   it('wraps transport failures in NetworkError', async () => {

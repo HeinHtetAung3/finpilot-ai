@@ -69,4 +69,15 @@ public class DemoWorkspaceEntity {
     public Instant getExpiresAt() {
         return expiresAt;
     }
+
+    /**
+     * Ends the workspace now. The cleanup job (slice 5) deletes it after the grace period.
+     * {@code ck_demo_workspaces_expiry_after_creation} requires expires_at &gt; created_at, so the expiry is never
+     * set earlier than one microsecond after creation (relevant only for a workspace ended immediately).
+     */
+    public void expire(Instant now) {
+        Instant earliestValid = createdAt.plusNanos(1_000);
+        this.status = DemoWorkspaceStatus.EXPIRED;
+        this.expiresAt = now.isAfter(earliestValid) ? now : earliestValid;
+    }
 }

@@ -1,24 +1,23 @@
-import { render, screen, within } from '@testing-library/react';
-import { createMemoryRouter } from 'react-router';
-import { RouterProvider } from 'react-router/dom';
+import { screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { mockFetch } from '../test/fetchMock';
-import { routes } from './routes';
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  return render(<RouterProvider router={router} />);
-}
+import { renderApp } from '../test/renderApp';
+import { NO_SESSION } from '../test/sessionFixtures';
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const PING_OK = {
+  status: 200,
+  body: { status: 'ok', service: 'finpilot-api', time: '2026-01-15T10:00:00Z' },
+};
+
 describe('application shell', () => {
   it('shows the FinPilot AI header and the DEMO banner on every page', async () => {
-    mockFetch({});
-    renderAt('/');
+    mockFetch({ '/api/v1/demo/session': NO_SESSION });
+    renderApp('/system-status');
 
     expect(screen.getByRole('banner')).toHaveTextContent('FinPilot AI');
     const banner = screen.getByRole('note', { name: 'Demo environment' });
@@ -31,32 +30,29 @@ describe('application shell', () => {
 
   it('shows "API connected" in the header when ping succeeds', async () => {
     mockFetch({
-      '/api/v1/system/ping': {
-        status: 200,
-        body: { status: 'ok', service: 'finpilot-api', time: '2026-01-15T10:00:00Z' },
-      },
+      '/api/v1/demo/session': NO_SESSION,
+      '/api/v1/system/ping': PING_OK,
       '/actuator/health': { status: 200, body: { status: 'UP' } },
     });
-    renderAt('/');
+    renderApp('/system-status');
 
-    const indicator = screen.getByRole('status');
-    expect(await within(indicator).findByText('API connected')).toBeInTheDocument();
+    expect(await screen.findByText('API connected')).toBeInTheDocument();
   });
 
   it('shows "API offline" in the header when the backend is unreachable', async () => {
     mockFetch({
+      '/api/v1/demo/session': new TypeError('Failed to fetch'),
       '/api/v1/system/ping': new TypeError('Failed to fetch'),
       '/actuator/health': new TypeError('Failed to fetch'),
     });
-    renderAt('/');
+    renderApp('/system-status');
 
-    const indicator = screen.getByRole('status');
-    expect(await within(indicator).findByText('API offline')).toBeInTheDocument();
+    expect(await screen.findByText('API offline')).toBeInTheDocument();
   });
 
   it('renders a not-found page for unknown routes', () => {
-    mockFetch({});
-    renderAt('/does-not-exist');
+    mockFetch({ '/api/v1/demo/session': NO_SESSION });
+    renderApp('/does-not-exist');
 
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
     expect(screen.getByRole('note', { name: 'Demo environment' })).toBeInTheDocument();

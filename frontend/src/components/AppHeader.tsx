@@ -1,8 +1,15 @@
 import { NavLink } from 'react-router';
 
+import { useSession } from '../features/session/SessionContext';
+import { ActorSwitcher } from './ActorSwitcher';
 import { ConnectivityIndicator } from './ConnectivityIndicator';
 
+const navClass = ({ isActive }: { isActive: boolean }) =>
+  `text-sm font-medium ${isActive ? 'text-teal-800' : 'text-slate-600 hover:text-slate-900'}`;
+
 export function AppHeader() {
+  const { state } = useSession();
+
   return (
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
@@ -12,16 +19,16 @@ export function AppHeader() {
             FinPilot <span className="text-teal-700">AI</span>
           </span>
         </NavLink>
-        <nav aria-label="Main" className="flex items-center gap-4">
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) =>
-              `text-sm font-medium ${isActive ? 'text-teal-800' : 'text-slate-600 hover:text-slate-900'}`
-            }
-          >
+        <nav aria-label="Main" className="flex flex-wrap items-center gap-4">
+          {state.status === 'active' && (
+            <NavLink to="/app" end className={navClass}>
+              Workspace
+            </NavLink>
+          )}
+          <NavLink to="/system-status" className={navClass}>
             System status
           </NavLink>
+          <ActorSwitcher />
           <ConnectivityIndicator />
         </nav>
       </div>
