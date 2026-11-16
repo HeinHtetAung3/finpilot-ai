@@ -201,7 +201,7 @@ Indexes: `(ws, purchase_order_item_id) INCLUDE (quantity_received)` — cumulati
 
 ---
 
-## Module F — Invoices *(proposed)*
+## Module F — Invoices *(implemented: V8; document endpoints follow in Phase 6 slice 3)*
 
 ### `invoices`
 | Column | Type | Null | Default | Constraints | Purpose |
@@ -221,6 +221,7 @@ Indexes: `(ws, purchase_order_item_id) INCLUDE (quantity_received)` — cumulati
 | match_status | varchar(20) | NN | `'NOT_RUN'` | CK `IN ('NOT_RUN','MATCHED','EXCEPTION','OUTDATED')` | Latest deterministic check (cached result of the latest run; D-G2) |
 | source | varchar(20) | NN | `'MANUAL'` | CK `IN ('MANUAL','AI_EXTRACTION')` | How the draft was created |
 | revision | integer | NN | `1` | CK `≥ 1` | +1 on each revise after rejection |
+| notes | varchar(1000) | NULL | — | — | Clerk's internal note |
 | payment_ready_at / payment_ready_by_actor_id | timestamptz / uuid | NULL | — | CK `(status = 'PAYMENT_READY') = (payment_ready_at IS NOT NULL)` | Status only, no payment |
 | *version* | | | | | |
 | *std-audit* | | | | | |

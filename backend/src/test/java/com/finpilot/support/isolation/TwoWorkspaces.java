@@ -104,6 +104,12 @@ public final class TwoWorkspaces {
                 String.class, workspaceA, receiptNumber);
     }
 
+    /** Id of one of A's seeded draft invoices, e.g. {@code AP-000001}. */
+    public String victimInvoiceId(String reference) {
+        return jdbc.queryForObject("SELECT id::text FROM invoices WHERE workspace_id = ? AND reference = ?",
+                String.class, workspaceA, reference);
+    }
+
     /** Id of one of B's own seeded purchase orders. */
     public String attackerPurchaseOrderId(String poNumber) {
         return jdbc.queryForObject("SELECT id::text FROM purchase_orders WHERE workspace_id = ? AND po_number = ?",

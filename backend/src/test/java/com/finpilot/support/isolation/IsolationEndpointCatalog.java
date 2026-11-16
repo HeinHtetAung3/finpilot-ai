@@ -268,6 +268,62 @@ public final class IsolationEndpointCatalog {
                                 w.attacker().token(), null, null),
                         404))));
 
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/invoices"), Exposure.CALLER_SESSION, List.of(
+                new Attack("B lists invoices (only B's appear)",
+                        w -> w.api().send("GET", "/api/v1/invoices?size=100", w.attacker().token(), null, null),
+                        200),
+                new Attack("B filters invoices by A's supplier (empty page)",
+                        w -> w.api().send("GET", "/api/v1/invoices?supplierId=" + w.victimSupplierId("BLUEPEAK-03"),
+                                w.attacker().token(), null, null),
+                        200))));
+
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/invoices"), Exposure.WORKSPACE_REFERENCE, List.of(
+                new Attack("B creates an invoice with its own supplier",
+                        w -> w.api().send("POST", "/api/v1/invoices", w.attacker().token(), w.attacker().csrfToken(),
+                                invoiceBody(w.attackerSupplierId("HARBOR-01"), null, null)),
+                        201),
+                // I-3: every body reference to another workspace's record behaves exactly like a missing one.
+                new Attack("B creates an invoice referencing A's supplier",
+                        w -> w.api().send("POST", "/api/v1/invoices", w.attacker().token(), w.attacker().csrfToken(),
+                                invoiceBody(w.victimSupplierId("HARBOR-01"), null, null)),
+                        422),
+                new Attack("B creates an invoice referencing A's purchase order",
+                        w -> w.api().send("POST", "/api/v1/invoices", w.attacker().token(), w.attacker().csrfToken(),
+                                invoiceBody(w.attackerSupplierId("HARBOR-01"), w.victimPurchaseOrderId("PO-000001"),
+                                        null)),
+                        422),
+                new Attack("B bills a PO line of A's purchase order",
+                        w -> w.api().send("POST", "/api/v1/invoices", w.attacker().token(), w.attacker().csrfToken(),
+                                invoiceBody(w.attackerSupplierId("HARBOR-01"), null,
+                                        w.victimPurchaseOrderLineId("PO-000001"))),
+                        422))));
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/invoices/{id}"), Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B reads A's invoice",
+                        w -> w.api().send("GET", "/api/v1/invoices/" + w.victimInvoiceId("AP-000001"),
+                                w.attacker().token(), null, null),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("PUT", "/api/v1/invoices/{id}"), Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B rewrites A's draft invoice",
+                        w -> w.api().send("PUT", "/api/v1/invoices/" + w.victimInvoiceId("AP-000001"),
+                                w.attacker().token(), w.attacker().csrfToken(),
+                                invoiceBody(w.attackerSupplierId("HARBOR-01"), null, null).replace(
+                                        "\"lines\"", "\"version\":0,\"lines\"")),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("DELETE", "/api/v1/invoices/{id}"), Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B discards A's draft invoice",
+                        w -> w.api().send("DELETE", "/api/v1/invoices/" + w.victimInvoiceId("AP-000001"),
+                                w.attacker().token(), w.attacker().csrfToken(), null),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/invoices/{id}/history"), Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B reads the history of A's invoice",
+                        w -> w.api().send("GET", "/api/v1/invoices/" + w.victimInvoiceId("AP-000001") + "/history",
+                                w.attacker().token(), null, null),
+                        404))));
+
         entries.add(new Entry(new ApiEndpoint("DELETE", "/api/v1/demo/session"), Exposure.CALLER_SESSION, List.of(
                 new Attack("B ends its own demo",
                         w -> w.api().send("DELETE", "/api/v1/demo/session", w.attacker().token(),
@@ -282,6 +338,18 @@ public final class IsolationEndpointCatalog {
                 {"supplierId":"%s","currency":"USD","orderDate":"2026-01-10",%s
                  "lines":[{"description":"Isolation probe","quantity":"1","unitOfMeasure":"EA","unitPrice":"1.00"}]}"""
                 .formatted(supplierId, version == null ? "" : "\"version\":" + version + ",");
+    }
+
+    private static String invoiceBody(String supplierId, String purchaseOrderId, String purchaseOrderItemId) {
+        return """
+                {"supplierId":"%s","purchaseOrderId":%s,"invoiceNumber":"ISO-1","invoiceDate":"2026-01-10",
+                 "currency":"GBP","subtotalAmount":"1.00","taxAmount":"0.00","totalAmount":"1.00",
+                 "lines":[{"purchaseOrderItemId":%s,"description":"Isolation probe","quantity":"1","unitPrice":"1"}]}"""
+                .formatted(supplierId, quoted(purchaseOrderId), quoted(purchaseOrderItemId));
+    }
+
+    private static String quoted(String value) {
+        return value == null ? "null" : "\"" + value + "\"";
     }
 
     private static String receiptBody(String purchaseOrderItemId) {

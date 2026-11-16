@@ -30,7 +30,7 @@ tested against `finpilot_test` and committed in its own roadmap slice, and only 
 | V5 | `purchase_orders`, `purchase_order_items` | 5 | Applied (`fce1c99`) |
 | V6 | `demo_seed_versions` + FK from `demo_workspaces.seed_version` | 5 | Applied (Phase 5 slice 2) |
 | V7 | `goods_receipts` (with `UNIQUE (workspace_id, id, purchase_order_id)`), `goods_receipt_items`; generic `reject_update()` trigger function; seed version 4 row | 5 | Applied (Phase 5 slice 4) |
-| V8 | `invoices`, `invoice_items`, `invoice_documents` | 7 | Planned |
+| V8 | `invoices`, `invoice_items`, `invoice_documents`; seed version 5 row | 6 | Applied (Phase 6 slice 1) |
 | V9 | `matching_rule_versions` (seeded v1), `matching_runs`, `matching_line_results`, `matching_discrepancies` | 8 | Planned |
 | V10 | `ap_exceptions`, `ap_exception_events` | 8 | Planned |
 | V11 | `approval_requests`, `approval_decisions` | 9 | Planned |

@@ -1,6 +1,6 @@
 # FinPilot AI — Implementation Progress
 
-**Last verified:** 2026-11-16, against the repository after Phase 5 slice 5 (receipt screens). Status here is derived from the code, Git history and **test runs actually executed**; when this file
+**Last verified:** 2026-11-16, against the repository after Phase 6 slice 1 (invoice backend). Status here is derived from the code, Git history and **test runs actually executed**; when this file
 and the repository disagree, the repository wins.
 
 Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritative, Phase 1–11).
@@ -9,9 +9,9 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 5 — purchase orders and goods receipts: all slices implemented and verified; **awaiting your sign-off**. |
-| **Next recommended task** | Phase 6 per development-roadmap.md (invoices), after sign-off. |
-| **Blocked on** | Your Phase 5 sign-off (major-phase gate). |
+| **Current phase** | Phase 6 — invoice management: slice 1 (invoice backend) implemented and verified. |
+| **Next recommended task** | Phase 6 slice 2 — invoice screens (list, form, detail with duplicates and history). |
+| **Blocked on** | Nothing. |
 
 ## Phase status
 
@@ -21,8 +21,9 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 2 — System & business design | ✅ Approved (`101f209`); refresh for the master roadmap approved (`381111c`); relational database redesign approved 2026-11-16 (`45d828f`) | `docs/business-workflows.md`, `database-design.md`, `api-design.md`, `security-design.md`, `ui-design.md` |
 | 3 — Demo auth, isolation & security | ✅ Complete (signed off) | See task table |
 | 4 — Supplier management | ✅ Complete (signed off) | See Phase 4 table |
-| 5 — Purchase orders & goods receipts | ✅ Implemented — awaiting sign-off | See Phase 5 table |
-| 6–11 | ⏳ Not started | — |
+| 5 — Purchase orders & goods receipts | ✅ Complete (signed off) | See Phase 5 table |
+| 6 — Invoice management | 🔄 In progress | See Phase 6 table |
+| 7–11 | ⏳ Not started | — |
 
 ### Phase 3 tasks
 
@@ -55,6 +56,19 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 5.4 Goods receipts backend | ✅ | `V7__goods_receipts.sql` (same-parent composite FKs, immutable rows via `reject_update()` triggers, INCLUDE index for cumulative quantities, seed v4 catalogue row); `goodsreceipt` module: post under the PO row lock (`SELECT … FOR UPDATE`) with whole-receipt `422 OVER_RECEIPT` and per-line errors, `Idempotency-Key` required, received-date rule, PO status `PARTIALLY_RECEIVED`/`RECEIVED`, `GR-000001` numbering, `GOODS_RECEIVED` audit; receiving overview, list (PO and date filters) and detail; PO short close `POST /purchase-orders/{id}/close` (D-D2); `PurchaseOrderReceiving` contract (receipt module never uses PO persistence); seed v4 receipts; `ApiException.withErrors`; isolation catalogue +5 endpoints | this commit |
 | 5.5 Receipt screens | ✅ | PO detail: per-line progress bars (ordered/received/open; "not delivered (closed)" after a short close), receipts of the order, Receive goods and Close order… (reason) actions; `/app/purchase-orders/:id/receive`: open quantity per line, live over-receipt check with exact decimals, "All" shortcut, one `Idempotency-Key` per form (kept for network retries, renewed after `IDEMPOTENCY_KEY_REUSED`), server `OVER_RECEIPT` errors mapped back to lines with a progress refresh; `/app/goods-receipts` list (date range in the URL) and detail; nav link; `apiClient` accepts extra headers | this commit |
 
+### Phase 6 tasks
+
+Scope agreed at the start of Phase 6: "manage its lifecycle" means the **draft** lifecycle (create, edit, discard,
+documents); submit/approve/reject/revise/payment-ready need matching and approvals (Phases 7–8). Saving a draft
+validates shape and workspace references only; inconsistencies are matching exceptions.
+
+| Task | Status | Implementation | Commit |
+|---|---|---|---|
+| 6.1 Invoice backend | ✅ | `V8__invoices.sql` (invoices, invoice_items, invoice_documents metadata; partial unique index on accepted numbers; payment-ready, normalised-number and line-amount CHECKs; billed-quantity INCLUDE index; seed v5 row); `invoice` module: draft create/replace (version)/discard, `AP-000001` numbering, number normalisation (BD-13), stated totals kept as printed + server `linesTotal`, possible-duplicate warnings, list filters (status, match status, supplier, reference/number search), `GET /invoices/{id}/history` via new read-only `AuditTrail`; `PurchaseOrderDirectory` contract; seed v5 scenario drafts AP-000001..3; isolation catalogue +6 endpoints | this commit |
+| 6.2 Invoice screens | ⏳ | List, form, detail (duplicates, totals check, history) | — |
+| 6.3 Documents backend | ⏳ | `DocumentStorage` (local disk), upload/download/preview, cleanup with the workspace | — |
+| 6.4 Documents screens | ⏳ | Upload, preview | — |
+
 Shared pieces added for every later module: `PageResponse` / `PageRequests` (paging envelope, sort allow-list),
 `CurrencyCode`, `@ExampleDomainEmail`.
 
@@ -66,8 +80,8 @@ correlation in logs and audit, per-session mutation rate limit.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend unit + web slice | `mvnw verify` (Surefire) | **88 passed**, 0 failed (after Phase 5 slice 4) |
-| Backend PostgreSQL integration | `mvnw verify` (Failsafe, `finpilot_test`) | **145 passed**, 0 failed (after Phase 5 slice 4; incl. `GoodsReceiptIT` 14 with a 4-thread over-receipt race) |
+| Backend unit + web slice | `mvnw verify` (Surefire) | **97 passed**, 0 failed (after Phase 6 slice 1) |
+| Backend PostgreSQL integration | `mvnw verify` (Failsafe, `finpilot_test`) | **167 passed**, 0 failed (after Phase 6 slice 1; incl. `InvoiceIT` 12, isolation 49) |
 | Supplier acceptance (Phase 4 slice 1) | `SupplierIT`, isolation catalogue | CRUD, per-workspace uniqueness, optimistic locking, audit diffs, validation field errors, filter/search/sort/paging, approver read-only, manager allowed, no hard delete; B cannot read/update/(de)activate A's suppliers |
 | Reset & cleanup acceptance (3.6) | `WorkspaceResetIT`, `WorkspaceResetFailureIT`, `WorkspaceCleanupIT`, isolation catalogue | fresh workspace + same identity + rotated tokens; old ids 404; no extension of expiry; failure leaves everything unchanged; only due workspaces expired/deleted; overlapping run skips |
 | Seed acceptance (3.5) | `WorkspaceSeedIT`, `WorkspaceSeedFailureIT` | deterministic content across workspaces; failure rolls back everything; median seed **5 ms** (budget 300 ms); no non-example e-mail domains |
@@ -153,12 +167,13 @@ correlation in logs and audit, per-session mutation rate limit.
 | `09b1cfa` | Seed-version catalogue V6 (Phase 5 slice 2) |
 | `3505b10` | Purchase-order screens (Phase 5 slice 3) |
 | `c6c6500`, `08301d4` | Goods-receipt backend, PO short close (Phase 5 slice 4) |
-| *(next)* | Receipt screens (Phase 5 slice 5) |
+| `5010e56` | Receipt screens (Phase 5 slice 5) |
+| *(next)* | Invoice backend (Phase 6 slice 1) |
 
 ## Next recommended step
 
-**Close Phase 5 (your sign-off), then Phase 6** as defined in development-roadmap.md (invoices: `V8` invoices,
-invoice_items, invoice_documents; draft entry and submission rules, accepted-duplicate protection). Matching
-(`V9`) consumes the received quantities built here.
+**Phase 6 slice 2:** invoice screens: list (status/match status/supplier filters, search), draft form (supplier, PO
+with its open lines, PO-line picker per line, stated subtotal/tax/total with a live "does it add up" hint, exact
+preview), detail (lines with PO line, `linesTotal` vs stated subtotal, possible duplicates, history), edit/discard.
 
 Open item: the production JS bundle is 547 KB (Vite warns above 500 KB); route-level code splitting is a candidate for Phase 10.

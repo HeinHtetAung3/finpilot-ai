@@ -40,6 +40,13 @@ public interface PurchaseOrderRepository extends Repository<PurchaseOrderEntity,
     /** Discards a draft; its lines go with it (cascade). Returns the number of orders deleted. */
     long deleteByWorkspaceIdAndId(UUID workspaceId, UUID id);
 
+    List<PurchaseOrderEntity> findByWorkspaceIdAndIdIn(UUID workspaceId, Collection<UUID> ids);
+
+    /** PO lines by id, scoped to the workspace (lines of other workspaces are silently absent). */
+    @Query("SELECT i FROM PurchaseOrderItemEntity i WHERE i.workspaceId = :workspaceId AND i.id IN :ids")
+    List<PurchaseOrderItemEntity> findItemsByWorkspaceIdAndIdIn(@Param("workspaceId") UUID workspaceId,
+            @Param("ids") Collection<UUID> ids);
+
     /** {@code pattern}: lower-case LIKE on the PO number with {@code !} as escape character ({@code "%"} = any). */
     @Query("""
             SELECT p FROM PurchaseOrderEntity p

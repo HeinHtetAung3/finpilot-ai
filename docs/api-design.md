@@ -245,6 +245,7 @@ visitors ahead of UTC → otherwise `422 INVALID_RECEIVED_DATE`), `notes?` (≤ 
 | GET | `/invoices/{id}` | Any | Detail: lines, latest matching result, open exceptions, approval history, documents |
 | PUT | `/invoices/{id}` | C | Replace header + lines (`DRAFT` only, `version`) |
 | DELETE | `/invoices/{id}` | C | Discard draft. **204** |
+| GET | `/invoices/{id}/history` | Any | Audit history of the invoice, oldest first (actor snapshot, action, allow-listed changes) |
 | POST | `/invoices/{id}/documents` | C | Upload (multipart `file`). **201** |
 | GET | `/invoices/{id}/documents/{documentId}/content` | Any | Download (attachment, nosniff) |
 | GET | `/invoices/{id}/documents/{documentId}/preview` | Any | Inline preview, PDF/PNG/JPEG only, `CSP: sandbox` (BD-17) |
@@ -262,6 +263,14 @@ visitors ahead of UTC → otherwise `422 INVALID_RECEIVED_DATE`), `notes?` (≤ 
 | `currency` | Allowed set |
 | `subtotalAmount`, `taxAmount`, `totalAmount` | Required, ≥ 0, ≤ 2 dp, as printed on the invoice |
 | `lines[1..50]` | `purchaseOrderItemId?` (scoped), `description` 1–300, `quantity > 0`, `unitPrice ≥ 0` |
+| `notes?` | ≤ 1000 |
+
+Saving a draft checks **shape** (above) and that every referenced id exists in the caller's workspace (`422
+REFERENCE_NOT_FOUND` with `errors[].field`) and the supplier is active (`422 SUPPLIER_INACTIVE`). It does **not**
+require supplier, PO, currency, PO lines and stated totals to agree: drafts hold what the supplier sent, and
+matching reports each inconsistency (Phase 7, rules M1–M10). Responses add the server's `linesTotal` (Σ line
+amounts) next to the stated `subtotalAmount`, and `possibleDuplicates` (other non-rejected invoices of the same
+supplier with the same normalised number, BD-13).
 
 ### 3.7 Matching (BR-07)
 

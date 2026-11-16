@@ -87,6 +87,11 @@ public class PurchaseOrderItemEntity {
         return id;
     }
 
+    /** The owning order's id (reading the id does not load the lazy order). */
+    public UUID getPurchaseOrderId() {
+        return purchaseOrder.getId();
+    }
+
     public int getLineNumber() {
         return lineNumber;
     }
