@@ -37,6 +37,9 @@ export function AppHeader() {
               <NavLink to="/app/invoices" className={navClass}>
                 Invoices
               </NavLink>
+              <NavLink to="/app/exceptions" className={navClass}>
+                Exceptions
+              </NavLink>
               <NavLink to="/app/workspace" className={navClass}>
                 Settings
               </NavLink>

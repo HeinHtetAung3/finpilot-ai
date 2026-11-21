@@ -4,6 +4,8 @@ import { DemoEntryPage } from '../features/session/DemoEntryPage';
 import { RequireSession } from '../features/session/RequireSession';
 import { WorkspaceHomePage } from '../features/session/WorkspaceHomePage';
 import { WorkspaceSettingsPage } from '../features/session/WorkspaceSettingsPage';
+import { ExceptionDetailPage } from '../features/exceptions/ExceptionDetailPage';
+import { ExceptionsListPage } from '../features/exceptions/ExceptionsListPage';
 import { GoodsReceiptDetailPage } from '../features/goodsReceipts/GoodsReceiptDetailPage';
 import { GoodsReceiptsListPage } from '../features/goodsReceipts/GoodsReceiptsListPage';
 import { ReceiveGoodsPage } from '../features/goodsReceipts/ReceiveGoodsPage';
@@ -52,6 +54,8 @@ export const routes: RouteObject[] = [
           { path: 'invoices/new', element: <InvoiceCreatePage /> },
           { path: 'invoices/:id', element: <InvoiceDetailPage /> },
           { path: 'invoices/:id/edit', element: <InvoiceEditPage /> },
+          { path: 'exceptions', element: <ExceptionsListPage /> },
+          { path: 'exceptions/:id', element: <ExceptionDetailPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

@@ -203,6 +203,10 @@ describe('matching on the invoice', () => {
 
     expect(screen.getByText('Exceptions of this invoice: 1 open, 0 resolved')).toBeInTheDocument();
     expect(screen.getByText('· 2 notes')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Billed more than received' })).toHaveAttribute(
+      'href',
+      '/app/exceptions/exc-1',
+    );
   });
 
   it('runs matching for a clerk and reports the exceptions it resolved', async () => {

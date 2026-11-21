@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 
 import { ErrorBlock, LoadingBlock } from '../../components/Feedback';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -388,7 +389,9 @@ function InvoiceExceptions({ invoiceId }: { invoiceId: string }) {
               tone={e.status === 'OPEN' ? 'down' : 'neutral'}
               label={e.status === 'OPEN' ? 'Open' : 'Resolved'}
             />
-            <span className="text-slate-800">{DISCREPANCY_INFO[e.code].title}</span>
+            <Link to={`/app/exceptions/${e.id}`} className="text-teal-800 hover:underline">
+              {DISCREPANCY_INFO[e.code].title}
+            </Link>
             {e.invoiceLine !== null && (
               <span className="text-xs text-slate-500">line {e.invoiceLine}</span>
             )}

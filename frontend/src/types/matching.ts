@@ -89,3 +89,31 @@ export interface ApExceptionSummary {
   resolvedAt: string | null;
   noteCount: number;
 }
+
+export type ExceptionEventType = 'OPENED' | 'NOTE_ADDED' | 'ASSIGNED' | 'RESOLVED';
+
+export interface ApExceptionEvent {
+  type: ExceptionEventType;
+  occurredAt: string;
+  /** "Matching" for events written by a matching run. */
+  actor: string;
+  actorTitle: string | null;
+  note: string | null;
+  runNumber: number | null;
+}
+
+/** Mirrors backend `ExceptionResponse`. */
+export interface ApException extends ApExceptionSummary {
+  openedByRun: number | null;
+  lastSeenRun: number | null;
+  resolvedByRun: number | null;
+  resolutionType: 'DATA_CORRECTED' | null;
+  previousExceptionId: string | null;
+  events: ApExceptionEvent[];
+}
+
+export interface ExceptionListParams {
+  status?: 'OPEN' | 'RESOLVED' | 'ALL';
+  code?: DiscrepancyCode;
+  page?: number;
+}

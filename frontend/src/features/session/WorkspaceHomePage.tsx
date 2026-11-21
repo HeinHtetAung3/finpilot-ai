@@ -66,10 +66,17 @@ export function WorkspaceHomePage() {
           — three drafts are seeded for the matching scenarios (clean, quantity above receipts,
           price mismatch); try entering one as printed.
         </p>
+        <p className="mt-1">
+          <Link to="/app/exceptions" className="font-medium text-teal-700 hover:underline">
+            Exceptions
+          </Link>{' '}
+          — matching already found two issues (quantity above receipts, price mismatch); fix the
+          data and run matching again to clear them.
+        </p>
         <h2 className="mt-4 font-semibold text-slate-800">Coming next</h2>
         <p className="mt-1">
-          Matching, exceptions and approvals are being built in upcoming phases. This page will
-          become the finance dashboard once that data exists.
+          Approvals and the audit view are being built in the next phase. This page will become the
+          finance dashboard once that data exists.
         </p>
       </section>
     </div>
