@@ -8,12 +8,15 @@ import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 import com.finpilot.invoice.domain.InvoiceStatus;
 import com.finpilot.invoice.domain.MatchStatus;
+
+import jakarta.persistence.LockModeType;
 
 /** Workspace-owned repository (scoped access only; checked by {@code WorkspaceIsolationArchitectureTest}). */
 public interface InvoiceRepository extends Repository<InvoiceEntity, UUID> {
@@ -23,6 +26,12 @@ public interface InvoiceRepository extends Repository<InvoiceEntity, UUID> {
     InvoiceEntity save(InvoiceEntity invoice);
 
     Optional<InvoiceEntity> findByWorkspaceIdAndId(UUID workspaceId, UUID id);
+
+    /** Same lookup with {@code SELECT … FOR UPDATE} (serialises uploads that count an invoice's documents). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM InvoiceEntity i WHERE i.workspaceId = :workspaceId AND i.id = :id")
+    Optional<InvoiceEntity> findForUpdateByWorkspaceIdAndId(@Param("workspaceId") UUID workspaceId,
+            @Param("id") UUID id);
 
     /** Discards a draft; its lines go with it (cascade). */
     long deleteByWorkspaceIdAndId(UUID workspaceId, UUID id);

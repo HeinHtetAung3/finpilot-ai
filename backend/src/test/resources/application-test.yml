@@ -14,3 +14,6 @@ finpilot:
     # Tests call WorkspaceCleanupService directly with controlled data; no background job.
     cleanup:
       enabled: false
+  documents:
+    # Uploaded test documents go to a throw-away directory, never into the project.
+    local-root: ${java.io.tmpdir}/finpilot-test-documents

@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,8 +25,9 @@ import com.finpilot.config.DemoProperties;
  *       workspace-owned row (identities, sessions, audit, sequences, idempotency keys, and later all finance data);</li>
  *   <li>delete idempotency keys older than 24 hours.</li>
  * </ol>
- * Only counts are logged — never ids or tokens. Uploaded files (Phase 6) will be removed from storage here before
- * their rows are deleted.
+ * Only counts are logged — never ids or tokens. Deleted workspaces are announced with a
+ * {@link WorkspacesDeletedEvent}; listeners remove data outside the database (uploaded documents) <em>after</em> the
+ * commit, so a rolled-back run never loses files whose rows survive.
  */
 @Service
 public class WorkspaceCleanupService {
@@ -40,11 +42,14 @@ public class WorkspaceCleanupService {
     private final JdbcClient jdbc;
     private final DemoProperties properties;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
-    public WorkspaceCleanupService(JdbcClient jdbc, DemoProperties properties, Clock clock) {
+    public WorkspaceCleanupService(JdbcClient jdbc, DemoProperties properties, Clock clock,
+            ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.properties = properties;
         this.clock = clock;
+        this.events = events;
     }
 
     @Transactional
@@ -75,15 +80,21 @@ public class WorkspaceCleanupService {
                 .param("ids", expired)
                 .update();
 
-        int deleted = jdbc.sql("""
+        List<UUID> deletedIds = jdbc.sql("""
                 DELETE FROM demo_workspaces
                  WHERE id IN (SELECT id FROM demo_workspaces
                                WHERE status = 'EXPIRED' AND expires_at <= :cutoff
                                ORDER BY expires_at
-                               LIMIT :batch)""")
+                               LIMIT :batch)
+                RETURNING id""")
                 .param("cutoff", Timestamp.from(now.minus(properties.cleanupGracePeriod())))
                 .param("batch", DELETE_BATCH_SIZE)
-                .update();
+                .query(UUID.class)
+                .list();
+        int deleted = deletedIds.size();
+        if (!deletedIds.isEmpty()) {
+            events.publishEvent(new WorkspacesDeletedEvent(deletedIds));
+        }
 
         int idempotencyKeys = jdbc.sql("DELETE FROM idempotency_keys WHERE created_at <= :cutoff")
                 .param("cutoff", Timestamp.from(now.minus(IDEMPOTENCY_RETENTION)))

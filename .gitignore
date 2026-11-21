@@ -12,6 +12,8 @@ Thumbs.db
 
 # Backend (Maven)
 target/
+# Local document storage (uploaded synthetic files, security-design §10)
+backend/var/
 !.mvn/wrapper/maven-wrapper.jar
 
 # Frontend (Node / Vite)

@@ -67,16 +67,19 @@ public class InvoiceService {
     private final WorkspaceSequenceService sequences;
     private final AuditService audit;
     private final AuditTrail auditTrail;
+    private final InvoiceDocumentService documents;
     private final Clock clock;
 
     public InvoiceService(InvoiceRepository invoices, SupplierDirectory suppliers, PurchaseOrderDirectory orders,
-            WorkspaceSequenceService sequences, AuditService audit, AuditTrail auditTrail, Clock clock) {
+            WorkspaceSequenceService sequences, AuditService audit, AuditTrail auditTrail,
+            InvoiceDocumentService documents, Clock clock) {
         this.invoices = invoices;
         this.suppliers = suppliers;
         this.orders = orders;
         this.sequences = sequences;
         this.audit = audit;
         this.auditTrail = auditTrail;
+        this.documents = documents;
         this.clock = clock;
     }
 
@@ -171,6 +174,7 @@ public class InvoiceService {
         AuditEvent discarded = event("INVOICE_DRAFT_DISCARDED", invoice)
                 .summary("Draft invoice " + invoice.getReference() + " discarded")
                 .build();
+        documents.removeAllOfDraft(principal.workspaceId(), id);
         invoices.deleteByWorkspaceIdAndId(principal.workspaceId(), id);
         audit.record(AuditActor.of(principal), discarded);
     }
@@ -252,7 +256,7 @@ public class InvoiceService {
         return new Detail(i.getId(), i.getReference(), supplier, order, i.getSupplierInvoiceNumber(),
                 i.getInvoiceDate(), i.getDueDate(), i.getCurrency(), i.getSubtotalAmount(), i.getTaxAmount(),
                 i.getTotalAmount(), linesTotal, i.getStatus(), i.getMatchStatus(), i.getSource(), i.getRevision(),
-                i.getNotes(), lines, duplicates, i.getVersion(), i.getPaymentReadyAt(), i.getCreatedAt(),
+                i.getNotes(), lines, duplicates, documents.list(workspace, i.getId()), i.getVersion(), i.getPaymentReadyAt(), i.getCreatedAt(),
                 i.getUpdatedAt());
     }
 

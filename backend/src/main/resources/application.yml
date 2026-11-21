@@ -37,6 +37,11 @@ spring:
     deserialization:
       # Reject unknown JSON properties instead of silently ignoring them, e.g. a smuggled "workspaceId".
       fail-on-unknown-properties: true
+  servlet:
+    multipart:
+      # BD-11: documents ≤ 5 MB; the request may carry a little multipart overhead on top.
+      max-file-size: 5MB
+      max-request-size: 6MB
   mvc:
     # RFC 9457 "problem detail" JSON for framework errors (validation, unsupported method, ...).
     problemdetails:
@@ -62,6 +67,13 @@ finpilot:
       # How often the cleanup job runs (ISO-8601 duration).
       interval: PT10M
 
+  documents:
+    # Local-disk DocumentStorage (security-design §10): outside the web root, git-ignored. Relative to the
+    # backend's working directory. Deployment uses a private object-storage bucket instead (Phase 11).
+    local-root: ${DOCUMENTS_ROOT:var/documents}
+    max-bytes: 5242880
+    max-per-invoice: 3
+
 logging:
   pattern:
     # Adds the per-request correlation id (RequestIdFilter) to every log line.
@@ -69,6 +81,10 @@ logging:
 
 server:
   port: ${SERVER_PORT:8081}
+  tomcat:
+    # Read (and discard) oversized uploads up to this size, so the client gets a clean 413 FILE_TOO_LARGE
+    # instead of a reset connection.
+    max-swallow-size: 8MB
   error:
     # Never leak internals to public visitors.
     include-stacktrace: never

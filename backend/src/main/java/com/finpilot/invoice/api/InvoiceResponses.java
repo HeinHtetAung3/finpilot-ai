@@ -9,6 +9,7 @@ import java.util.UUID;
 import com.finpilot.audit.application.AuditEvent;
 import com.finpilot.audit.application.AuditTrail;
 import com.finpilot.common.money.Money;
+import com.finpilot.invoice.application.InvoiceDocumentService;
 import com.finpilot.invoice.application.InvoiceViews;
 import com.finpilot.supplier.application.SupplierDirectory.SupplierSummary;
 
@@ -69,11 +70,20 @@ public final class InvoiceResponses {
     public record DuplicateRef(UUID id, String reference, String status) {
     }
 
+    /** Document metadata; the bytes are fetched from the scoped content/preview endpoints, never a public URL. */
+    public record DocumentResponse(UUID id, String filename, String mediaType, long sizeBytes, Instant uploadedAt) {
+
+        static DocumentResponse from(InvoiceDocumentService.DocumentView d) {
+            return new DocumentResponse(d.id(), d.filename(), d.mediaType(), d.sizeBytes(), d.uploadedAt());
+        }
+    }
+
     public record InvoiceResponse(UUID id, String reference, SupplierRef supplier, OrderRef purchaseOrder,
             String invoiceNumber, LocalDate invoiceDate, LocalDate dueDate, String currency, String subtotalAmount,
             String taxAmount, String totalAmount, String linesTotal, String status, String matchStatus,
             String source, int revision, String notes, List<LineResponse> lines,
-            List<DuplicateRef> possibleDuplicates, long version, Instant paymentReadyAt, Instant createdAt,
+            List<DuplicateRef> possibleDuplicates, List<DocumentResponse> documents, long version,
+            Instant paymentReadyAt, Instant createdAt,
             Instant updatedAt) {
 
         static InvoiceResponse from(InvoiceViews.Detail d) {
@@ -85,7 +95,7 @@ public final class InvoiceResponses {
                     d.lines().stream().map(LineResponse::from).toList(),
                     d.possibleDuplicates().stream()
                             .map(x -> new DuplicateRef(x.id(), x.reference(), x.status().name())).toList(),
-                    d.version(), d.paymentReadyAt(), d.createdAt(), d.updatedAt());
+                    d.documents().stream().map(DocumentResponse::from).toList(), d.version(), d.paymentReadyAt(), d.createdAt(), d.updatedAt());
         }
     }
 

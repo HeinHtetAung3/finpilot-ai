@@ -249,6 +249,7 @@ visitors ahead of UTC → otherwise `422 INVALID_RECEIVED_DATE`), `notes?` (≤ 
 | POST | `/invoices/{id}/documents` | C | Upload (multipart `file`). **201** |
 | GET | `/invoices/{id}/documents/{documentId}/content` | Any | Download (attachment, nosniff) |
 | GET | `/invoices/{id}/documents/{documentId}/preview` | Any | Inline preview, PDF/PNG/JPEG only, `CSP: sandbox` (BD-17) |
+| DELETE | `/invoices/{id}/documents/{documentId}` | C | Remove a document from a draft. **204** |
 | POST | `/invoices/{id}/revise` | C | `REJECTED → DRAFT` (revision + 1) |
 | POST | `/invoices/{id}/payment-ready` | C | `APPROVED → PAYMENT_READY` |
 
@@ -264,6 +265,12 @@ visitors ahead of UTC → otherwise `422 INVALID_RECEIVED_DATE`), `notes?` (≤ 
 | `subtotalAmount`, `taxAmount`, `totalAmount` | Required, ≥ 0, ≤ 2 dp, as printed on the invoice |
 | `lines[1..50]` | `purchaseOrderItemId?` (scoped), `description` 1–300, `quantity > 0`, `unitPrice ≥ 0` |
 | `notes?` | ≤ 1000 |
+
+**Documents** (multipart part `file`, drafts only): type decided by magic bytes (`415 UNSUPPORTED_FILE_TYPE`
+otherwise, whatever the name or claimed type), empty → `400 EMPTY_FILE`, > 5 MB → `413 FILE_TOO_LARGE`, a fourth
+document → `409 DOCUMENT_LIMIT_REACHED`, the same bytes twice → `409 DUPLICATE_DOCUMENT`, non-draft → `409
+INVALID_STATE`. The filename is sanitised display text; the file is stored under a random key. The invoice detail
+lists `documents[]` (id, filename, mediaType, sizeBytes, uploadedAt).
 
 Saving a draft checks **shape** (above) and that every referenced id exists in the caller's workspace (`422
 REFERENCE_NOT_FOUND` with `errors[].field`) and the supplier is active (`422 SUPPLIER_INACTIVE`). It does **not**

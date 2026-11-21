@@ -42,7 +42,8 @@ public final class InvoiceViews {
             String invoiceNumber, LocalDate invoiceDate, LocalDate dueDate, CurrencyCode currency,
             BigDecimal subtotalAmount, BigDecimal taxAmount, BigDecimal totalAmount, BigDecimal linesTotal,
             InvoiceStatus status, MatchStatus matchStatus, InvoiceSource source, int revision, String notes,
-            List<Line> lines, List<DuplicateRef> possibleDuplicates, long version, Instant paymentReadyAt,
+            List<Line> lines, List<DuplicateRef> possibleDuplicates,
+            List<InvoiceDocumentService.DocumentView> documents, long version, Instant paymentReadyAt,
             Instant createdAt, Instant updatedAt) {
     }
 }

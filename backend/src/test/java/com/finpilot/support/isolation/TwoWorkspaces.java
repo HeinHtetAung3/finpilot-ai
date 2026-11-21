@@ -31,7 +31,18 @@ public final class TwoWorkspaces {
         this.b = api.startDemo();
         this.workspaceA = TestSessions.workspaceOf(jdbc, a.token());
         this.workspaceB = TestSessions.workspaceOf(jdbc, b.token());
+        // A owns one uploaded document, so document endpoints can be attacked (and are part of A's digest).
+        String invoice = victimInvoiceId("AP-000001");
+        int status = api.upload("/api/v1/invoices/" + invoice + "/documents", a.token(), a.csrfToken(),
+                "victim-invoice.pdf", "application/pdf", VICTIM_PDF).status();
+        if (status != 201) {
+            throw new IllegalStateException("Victim document upload failed: " + status);
+        }
     }
+
+    /** A minimal synthetic PDF (magic bytes are all the server checks). */
+    public static final byte[] VICTIM_PDF = "%PDF-1.4\n% FinPilot synthetic isolation document\n%%EOF\n"
+            .getBytes(java.nio.charset.StandardCharsets.US_ASCII);
 
     public static TwoWorkspaces create(DemoApiClient api, JdbcTemplate jdbc) {
         return new TwoWorkspaces(api, jdbc);
@@ -108,6 +119,18 @@ public final class TwoWorkspaces {
     public String victimInvoiceId(String reference) {
         return jdbc.queryForObject("SELECT id::text FROM invoices WHERE workspace_id = ? AND reference = ?",
                 String.class, workspaceA, reference);
+    }
+
+    /** Id of A's uploaded document (on AP-000001). */
+    public String victimDocumentId() {
+        return jdbc.queryForObject("SELECT id::text FROM invoice_documents WHERE workspace_id = ? LIMIT 1",
+                String.class, workspaceA);
+    }
+
+    /** Id of one of B's own seeded draft invoices. */
+    public String attackerInvoiceId(String reference) {
+        return jdbc.queryForObject("SELECT id::text FROM invoices WHERE workspace_id = ? AND reference = ?",
+                String.class, workspaceB, reference);
     }
 
     /** Id of one of B's own seeded purchase orders. */

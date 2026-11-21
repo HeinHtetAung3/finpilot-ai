@@ -297,7 +297,13 @@ deployment (Phase 11), so no business code depends on where files live.
 - Downloads go through an authenticated, workspace-scoped endpoint with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`. There are no public URLs.
 - Previews (BD-17) use the same scoped endpoint with `Content-Disposition: inline`, `Content-Security-Policy: sandbox`
   (no scripts, no same-origin access) and `nosniff`, for the three allowed types only.
-- Document contents are never logged and never written to audit.
+- Document contents are never logged and never written to audit (the audit records the sanitised name, type and size).
+- **Implemented (Phase 6):** `LocalDiskDocumentStorage` under `finpilot.documents.local-root` (default
+  `backend/var/documents`, git-ignored; a temp directory in tests). Keys are `<workspaceId>/<uuid>` and validated
+  against that shape, so traversal is impossible. A file written in a transaction that rolls back is removed again;
+  files of deleted rows are removed after the commit; workspace cleanup publishes `WorkspacesDeletedEvent` and the
+  workspace's folder is removed after its commit. Every API response keeps `X-Frame-Options: DENY` except
+  `/preview` (`SAMEORIGIN`, plus `frame-ancestors 'self'`), so the app can show previews in an iframe.
 
 ---
 

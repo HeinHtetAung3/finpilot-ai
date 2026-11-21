@@ -7,16 +7,21 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
+import org.springframework.security.web.header.writers.frameoptions.XFrameOptionsHeaderWriter;
+import org.springframework.security.web.header.writers.frameoptions.XFrameOptionsHeaderWriter.XFrameOptionsMode;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import com.finpilot.common.ratelimit.FixedWindowRateLimiter;
 import com.finpilot.config.DemoProperties;
@@ -42,6 +47,8 @@ import com.finpilot.config.DemoProperties;
 public class SecurityConfig {
 
     static final String START_DEMO_PATH = "/api/v1/demo/sessions";
+    static final RequestMatcher DOCUMENT_PREVIEW = PathPatternRequestMatcher.withDefaults()
+            .matcher(HttpMethod.GET, "/api/v1/invoices/*/documents/*/preview");
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, SessionCookieService cookies,
@@ -79,7 +86,14 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(problemHandler)
                         .accessDeniedHandler(problemHandler))
-                .headers(Customizer.withDefaults());
+                // Nothing may be framed, except document previews by this site itself (security-design §10).
+                .headers(headers -> headers
+                        .frameOptions(HeadersConfigurer.FrameOptionsConfig::disable)
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(DOCUMENT_PREVIEW,
+                                new XFrameOptionsHeaderWriter(XFrameOptionsMode.SAMEORIGIN)))
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+                                new NegatedRequestMatcher(DOCUMENT_PREVIEW),
+                                new XFrameOptionsHeaderWriter(XFrameOptionsMode.DENY))));
         return http.build();
     }
 }

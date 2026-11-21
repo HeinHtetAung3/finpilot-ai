@@ -19,6 +19,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -58,6 +59,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
                 "The request body is malformed or contains unsupported fields.");
         return ResponseEntity.badRequest().body(enrich(problem, "MALFORMED_REQUEST"));
+    }
+
+    /** A multipart upload above {@code spring.servlet.multipart.max-file-size} (5 MB, BD-11). */
+    @Override
+    protected @Nullable ResponseEntity<Object> handleMaxUploadSizeExceededException(
+            MaxUploadSizeExceededException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE,
+                "Documents can be at most 5 MB.");
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(enrich(problem, "FILE_TOO_LARGE"));
     }
 
     /** Adds {@code code} and {@code requestId} to every problem produced by the base class. */

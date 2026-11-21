@@ -324,6 +324,47 @@ public final class IsolationEndpointCatalog {
                                 w.attacker().token(), null, null),
                         404))));
 
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/invoices/{invoiceId}/documents"),
+                Exposure.WORKSPACE_REFERENCE, List.of(
+                        new Attack("B uploads a document to A's invoice",
+                                w -> w.api().upload("/api/v1/invoices/" + w.victimInvoiceId("AP-000001")
+                                        + "/documents", w.attacker().token(), w.attacker().csrfToken(), "x.pdf",
+                                        "application/pdf", TwoWorkspaces.VICTIM_PDF),
+                                404),
+                        new Attack("B uploads a document to its own invoice",
+                                w -> w.api().upload("/api/v1/invoices/" + w.attackerInvoiceId("AP-000001")
+                                        + "/documents", w.attacker().token(), w.attacker().csrfToken(), "x.pdf",
+                                        "application/pdf", TwoWorkspaces.VICTIM_PDF),
+                                201))));
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/invoices/{invoiceId}/documents/{documentId}/content"),
+                Exposure.WORKSPACE_REFERENCE, List.of(
+                        new Attack("B downloads A's document",
+                                w -> w.api().send("GET", "/api/v1/invoices/" + w.victimInvoiceId("AP-000001")
+                                        + "/documents/" + w.victimDocumentId() + "/content", w.attacker().token(),
+                                        null, null),
+                                404),
+                        // A's document id under B's own invoice: the document lookup is scoped too.
+                        new Attack("B downloads A's document through its own invoice",
+                                w -> w.api().send("GET", "/api/v1/invoices/" + w.attackerInvoiceId("AP-000001")
+                                        + "/documents/" + w.victimDocumentId() + "/content", w.attacker().token(),
+                                        null, null),
+                                404))));
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/invoices/{invoiceId}/documents/{documentId}/preview"),
+                Exposure.WORKSPACE_REFERENCE, List.of(new Attack("B previews A's document",
+                        w -> w.api().send("GET", "/api/v1/invoices/" + w.victimInvoiceId("AP-000001")
+                                + "/documents/" + w.victimDocumentId() + "/preview", w.attacker().token(),
+                                null, null),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("DELETE", "/api/v1/invoices/{invoiceId}/documents/{documentId}"),
+                Exposure.WORKSPACE_REFERENCE, List.of(new Attack("B removes A's document",
+                        w -> w.api().send("DELETE", "/api/v1/invoices/" + w.victimInvoiceId("AP-000001")
+                                + "/documents/" + w.victimDocumentId(), w.attacker().token(),
+                                w.attacker().csrfToken(), null),
+                        404))));
+
         entries.add(new Entry(new ApiEndpoint("DELETE", "/api/v1/demo/session"), Exposure.CALLER_SESSION, List.of(
                 new Attack("B ends its own demo",
                         w -> w.api().send("DELETE", "/api/v1/demo/session", w.attacker().token(),
