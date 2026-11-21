@@ -58,6 +58,15 @@ export interface InvoiceLine {
   lineAmount: string;
 }
 
+/** Mirrors backend `DocumentResponse`: metadata only; bytes come from the scoped content/preview URLs. */
+export interface InvoiceDocument {
+  id: string;
+  filename: string;
+  mediaType: 'application/pdf' | 'image/png' | 'image/jpeg';
+  sizeBytes: number;
+  uploadedAt: string;
+}
+
 /** Mirrors backend `InvoiceResponse`. Header amounts are as printed; `linesTotal` is Σ server line amounts. */
 export interface Invoice {
   id: string;
@@ -79,6 +88,7 @@ export interface Invoice {
   notes: string | null;
   lines: InvoiceLine[];
   possibleDuplicates: { id: string; reference: string; status: InvoiceStatus }[];
+  documents: InvoiceDocument[];
   version: number;
   paymentReadyAt: string | null;
   createdAt: string;

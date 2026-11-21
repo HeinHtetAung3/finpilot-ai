@@ -64,6 +64,18 @@ export function apiPost<T>(path: string, body?: unknown, options: RequestOptions
   return request<T>('POST', path, body, options);
 }
 
+/**
+ * Multipart POST (file uploads). The browser sets the multipart boundary itself, so no Content-Type is sent here;
+ * the CSRF header is attached like on every other state-changing request.
+ */
+export function apiPostForm<T>(
+  path: string,
+  form: FormData,
+  options: RequestOptions = {},
+): Promise<T> {
+  return request<T>('POST', path, form, options);
+}
+
 export function apiPut<T>(path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
   return request<T>('PUT', path, body, options);
 }
@@ -82,7 +94,8 @@ async function request<T>(
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
 
   const headers: Record<string, string> = { Accept: 'application/json', ...options.headers };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   if (method !== 'GET' && csrfToken) headers[CSRF_HEADER] = csrfToken;
 
   let response: Response;
@@ -90,7 +103,7 @@ async function request<T>(
     response = await fetch(path, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       credentials: 'same-origin',
       signal,
     });

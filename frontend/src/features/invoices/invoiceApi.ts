@@ -1,7 +1,8 @@
-import { apiDelete, apiGet, apiPost, apiPut } from '../../lib/apiClient';
+import { apiDelete, apiGet, apiPost, apiPostForm, apiPut } from '../../lib/apiClient';
 import type { PageResponse } from '../../types/api';
 import type {
   Invoice,
+  InvoiceDocument,
   InvoiceHistoryEntry,
   InvoiceListParams,
   InvoiceRequest,
@@ -34,3 +35,22 @@ export const updateInvoice = (id: string, request: InvoiceRequest) =>
   apiPut<Invoice>(one(id), request);
 
 export const discardInvoice = (id: string) => apiDelete(one(id));
+
+const documents = (invoiceId: string) => `${one(invoiceId)}/documents`;
+
+/** Same-origin URLs: the HttpOnly session cookie authenticates them; there are no public document links. */
+export const documentContentUrl = (invoiceId: string, documentId: string) =>
+  `${documents(invoiceId)}/${encodeURIComponent(documentId)}/content`;
+
+export const documentPreviewUrl = (invoiceId: string, documentId: string) =>
+  `${documents(invoiceId)}/${encodeURIComponent(documentId)}/preview`;
+
+export function uploadInvoiceDocument(invoiceId: string, file: File) {
+  const form = new FormData();
+  form.append('file', file);
+  // Up to 5 MB: allow longer than the default 5 s request timeout.
+  return apiPostForm<InvoiceDocument>(documents(invoiceId), form, { timeoutMs: 60_000 });
+}
+
+export const removeInvoiceDocument = (invoiceId: string, documentId: string) =>
+  apiDelete(`${documents(invoiceId)}/${encodeURIComponent(documentId)}`);

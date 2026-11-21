@@ -60,6 +60,7 @@ const INVOICE: Invoice = {
     },
   ],
   possibleDuplicates: [{ id: 'dup-1', reference: 'AP-000001', status: 'DRAFT' }],
+  documents: [],
   version: 2,
   paymentReadyAt: null,
   createdAt: '2026-01-12T09:00:00Z',

@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { mockFetch } from '../test/fetchMock';
-import { ApiError, apiDelete, apiGet, apiPost, NetworkError, setCsrfToken } from './apiClient';
+import {
+  ApiError,
+  apiDelete,
+  apiGet,
+  apiPost,
+  apiPostForm,
+  NetworkError,
+  setCsrfToken,
+} from './apiClient';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -78,6 +86,23 @@ describe('apiGet', () => {
     });
     expect(postInit?.body).toBe('{"name":"x"}');
     expect(fetchMock.mock.calls[1][1]?.headers).toEqual({ Accept: 'application/json' });
+  });
+
+  it('sends multipart uploads as FormData with the CSRF token and without a JSON content type', async () => {
+    const fetchMock = mockFetch({ 'POST /api/v1/upload': { status: 201, body: { id: 'd1' } } });
+    const form = new FormData();
+    form.append('file', new File(['%PDF-1.4'], 'a.pdf', { type: 'application/pdf' }));
+    setCsrfToken('csrf-123');
+    try {
+      await apiPostForm('/api/v1/upload', form);
+    } finally {
+      setCsrfToken(undefined);
+    }
+
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init?.body).toBe(form);
+    // The browser adds "multipart/form-data; boundary=…" itself.
+    expect(init?.headers).toEqual({ Accept: 'application/json', 'X-CSRF-Token': 'csrf-123' });
   });
 
   it('returns undefined for 204 No Content', async () => {

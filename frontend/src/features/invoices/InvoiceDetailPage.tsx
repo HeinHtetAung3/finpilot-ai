@@ -8,6 +8,7 @@ import { describeApiError, problemCode } from '../../lib/problems';
 import type { Invoice } from '../../types/invoice';
 import { useHasRole } from '../session/roles';
 import { InvoiceStatusBadge, MatchStatusBadge } from './InvoiceBadges';
+import { InvoiceDocuments } from './InvoiceDocuments';
 import { useDiscardInvoice, useInvoice, useInvoiceHistory } from './invoiceQueries';
 import { INVOICE_STATUS_DISPLAY } from './invoiceStatus';
 
@@ -131,6 +132,7 @@ export function InvoiceDetailPage() {
       </section>
 
       <LinesAndTotals invoice={inv} />
+      <InvoiceDocuments invoice={inv} canManage={canManage} />
       <History invoiceId={inv.id} />
     </div>
   );
@@ -292,6 +294,8 @@ function DraftActions({ invoice }: { invoice: Invoice }) {
 const ACTION_LABELS: Record<string, string> = {
   INVOICE_CREATED: 'Created',
   INVOICE_UPDATED: 'Updated',
+  INVOICE_DOCUMENT_ATTACHED: 'Document attached',
+  INVOICE_DOCUMENT_REMOVED: 'Document removed',
 };
 
 function History({ invoiceId }: { invoiceId: string }) {

@@ -7,7 +7,9 @@ import {
   getInvoice,
   getInvoiceHistory,
   listInvoices,
+  removeInvoiceDocument,
   updateInvoice,
+  uploadInvoiceDocument,
 } from './invoiceApi';
 
 export const invoiceKeys = {
@@ -78,5 +80,31 @@ export function useDiscardInvoice(id: string) {
       queryClient.removeQueries({ queryKey: invoiceKeys.detail(id) });
       return queryClient.invalidateQueries({ queryKey: invoiceKeys.all });
     },
+  });
+}
+
+/** After a document change the invoice's document list and its history are stale. */
+function useOnDocumentsChanged(invoiceId: string) {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: invoiceKeys.detail(invoiceId) }),
+      queryClient.invalidateQueries({ queryKey: invoiceKeys.history(invoiceId) }),
+    ]);
+}
+
+export function useUploadInvoiceDocument(invoiceId: string) {
+  const onChanged = useOnDocumentsChanged(invoiceId);
+  return useMutation({
+    mutationFn: (file: File) => uploadInvoiceDocument(invoiceId, file),
+    onSuccess: onChanged,
+  });
+}
+
+export function useRemoveInvoiceDocument(invoiceId: string) {
+  const onChanged = useOnDocumentsChanged(invoiceId);
+  return useMutation({
+    mutationFn: (documentId: string) => removeInvoiceDocument(invoiceId, documentId),
+    onSuccess: onChanged,
   });
 }
