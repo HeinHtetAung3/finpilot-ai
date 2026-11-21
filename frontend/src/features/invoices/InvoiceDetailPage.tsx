@@ -1,0 +1,343 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+
+import { ErrorBlock, LoadingBlock, ReadOnlyNotice } from '../../components/Feedback';
+import { ApiError } from '../../lib/apiClient';
+import { compareAmounts, formatMoney, formatQuantity, sumAmounts } from '../../lib/decimal';
+import { describeApiError, problemCode } from '../../lib/problems';
+import type { Invoice } from '../../types/invoice';
+import { useHasRole } from '../session/roles';
+import { InvoiceStatusBadge, MatchStatusBadge } from './InvoiceBadges';
+import { useDiscardInvoice, useInvoice, useInvoiceHistory } from './invoiceQueries';
+import { INVOICE_STATUS_DISPLAY } from './invoiceStatus';
+
+/**
+ * `/app/invoices/:id`: the invoice as printed, its lines with the PO lines they bill, a comparison of the server's
+ * line total with the stated amounts, possible duplicates and the audit history. Drafts can be edited or discarded;
+ * submitting for approval arrives with matching (Phase 7).
+ */
+export function InvoiceDetailPage() {
+  const { id = '' } = useParams();
+  const invoice = useInvoice(id);
+  const canManage = useHasRole('AP_CLERK');
+
+  if (invoice.isPending) return <LoadingBlock label="Loading invoice…" />;
+  if (invoice.isError) {
+    return (
+      <div className="space-y-4">
+        {invoice.error instanceof ApiError && invoice.error.status === 404 ? (
+          <div className="py-8 text-center">
+            <h1 className="text-xl font-bold text-slate-900">Invoice not found</h1>
+            <p className="mt-2 text-slate-600">It does not exist in your demo workspace.</p>
+          </div>
+        ) : (
+          <ErrorBlock error={invoice.error} onRetry={() => void invoice.refetch()} />
+        )}
+        <Link to="/app/invoices" className="font-medium text-teal-700 hover:underline">
+          Back to invoices
+        </Link>
+      </div>
+    );
+  }
+
+  const inv = invoice.data;
+  return (
+    <div className="max-w-5xl space-y-6">
+      <Link to="/app/invoices" className="text-sm font-medium text-teal-700 hover:underline">
+        ← Invoices
+      </Link>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="flex flex-wrap items-center gap-3 text-2xl font-bold tracking-tight text-slate-900">
+            <span className="font-mono">{inv.reference}</span>
+            <InvoiceStatusBadge status={inv.status} />
+            <MatchStatusBadge status={inv.matchStatus} />
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            <Link
+              to={`/app/suppliers/${inv.supplier.id}`}
+              className="text-teal-800 hover:underline"
+            >
+              {inv.supplier.name}
+            </Link>{' '}
+            · invoice no. <span className="font-mono">{inv.invoiceNumber}</span>
+          </p>
+        </div>
+        {canManage && inv.status === 'DRAFT' && <DraftActions invoice={inv} />}
+      </div>
+
+      {!canManage && (
+        <ReadOnlyNotice>
+          Switch to the AP Clerk or Finance Manager identity to change invoices.
+        </ReadOnlyNotice>
+      )}
+
+      {inv.possibleDuplicates.length > 0 && (
+        <div
+          role="alert"
+          className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+        >
+          <p className="font-medium">Possible duplicate</p>
+          <p className="mt-1">
+            {inv.supplier.name} has{' '}
+            {inv.possibleDuplicates.length === 1 ? 'another invoice' : 'other invoices'} with the
+            same number:{' '}
+            {inv.possibleDuplicates.map((d, i) => (
+              <span key={d.id}>
+                {i > 0 && ', '}
+                <Link to={`/app/invoices/${d.id}`} className="font-mono font-medium underline">
+                  {d.reference}
+                </Link>{' '}
+                ({INVOICE_STATUS_DISPLAY[d.status].label.toLowerCase()})
+              </span>
+            ))}
+            . Only one of them can ever be submitted; matching will report the duplicate.
+          </p>
+        </div>
+      )}
+
+      <section
+        aria-labelledby="invoice-details"
+        className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+      >
+        <h2 id="invoice-details" className="font-semibold text-slate-900">
+          Details
+        </h2>
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+          <dt className="text-slate-500">Purchase order</dt>
+          <dd>
+            {inv.purchaseOrder ? (
+              <Link
+                to={`/app/purchase-orders/${inv.purchaseOrder.id}`}
+                className="font-mono text-teal-800 hover:underline"
+              >
+                {inv.purchaseOrder.poNumber}
+              </Link>
+            ) : (
+              'None (matching will report it)'
+            )}
+          </dd>
+          <dt className="text-slate-500">Invoice date</dt>
+          <dd>{inv.invoiceDate}</dd>
+          <dt className="text-slate-500">Due date</dt>
+          <dd>{inv.dueDate ?? '—'}</dd>
+          <dt className="text-slate-500">Currency</dt>
+          <dd>{inv.currency}</dd>
+          <dt className="text-slate-500">Revision</dt>
+          <dd>{inv.revision}</dd>
+          <dt className="text-slate-500">Notes</dt>
+          <dd className="whitespace-pre-line">{inv.notes ?? '—'}</dd>
+        </dl>
+      </section>
+
+      <LinesAndTotals invoice={inv} />
+      <History invoiceId={inv.id} />
+    </div>
+  );
+}
+
+function LinesAndTotals({ invoice: inv }: { invoice: Invoice }) {
+  const subtotalOk = compareAmounts(inv.linesTotal, inv.subtotalAmount) === 0;
+  const totalOk =
+    compareAmounts(sumAmounts([inv.subtotalAmount, inv.taxAmount]), inv.totalAmount) === 0;
+  const money = (amount: string) => formatMoney(amount, inv.currency);
+
+  return (
+    <section aria-labelledby="invoice-lines" className="space-y-2">
+      <h2 id="invoice-lines" className="font-semibold text-slate-900">
+        Lines
+      </h2>
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <table className="w-full text-left text-sm">
+          <caption className="sr-only">Invoice lines</caption>
+          <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+            <tr>
+              <th scope="col" className="px-4 py-2 font-medium">
+                #
+              </th>
+              <th scope="col" className="px-4 py-2 font-medium">
+                Item
+              </th>
+              <th scope="col" className="px-4 py-2 font-medium">
+                PO line
+              </th>
+              <th scope="col" className="px-4 py-2 text-right font-medium">
+                Quantity
+              </th>
+              <th scope="col" className="px-4 py-2 text-right font-medium">
+                Unit price
+              </th>
+              <th scope="col" className="px-4 py-2 text-right font-medium">
+                Amount
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {inv.lines.map((line) => {
+              const otherOrder =
+                line.purchaseOrderLine !== null &&
+                line.purchaseOrderLine.purchaseOrderId !== inv.purchaseOrder?.id;
+              return (
+                <tr key={line.id}>
+                  <td className="px-4 py-2 tabular-nums">{line.lineNumber}</td>
+                  <td className="px-4 py-2">{line.description}</td>
+                  <td className="px-4 py-2">
+                    {line.purchaseOrderLine ? (
+                      <>
+                        Line {line.purchaseOrderLine.lineNumber}
+                        {otherOrder && (
+                          <span className="block text-xs text-amber-800">of another order</span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-slate-500">Not linked</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">
+                    {formatQuantity(line.quantity)}
+                  </td>
+                  <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">
+                    {money(line.unitPrice)}
+                  </td>
+                  <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">
+                    {money(line.lineAmount)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="ml-auto max-w-sm rounded-xl border border-slate-200 bg-white p-4 text-sm">
+        <h3 className="sr-only">Totals</h3>
+        <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 tabular-nums">
+          <dt className="text-slate-500">Lines total (computed)</dt>
+          <dd className="text-right">{money(inv.linesTotal)}</dd>
+          <dt className="text-slate-500">Subtotal (stated)</dt>
+          <dd className={`text-right ${subtotalOk ? '' : 'font-medium text-amber-800'}`}>
+            {money(inv.subtotalAmount)}
+          </dd>
+          <dt className="text-slate-500">Tax (stated)</dt>
+          <dd className="text-right">{money(inv.taxAmount)}</dd>
+          <dt className="font-semibold text-slate-900">Total (stated)</dt>
+          <dd className={`text-right font-semibold ${totalOk ? '' : 'text-amber-800'}`}>
+            {money(inv.totalAmount)}
+          </dd>
+        </dl>
+        <p role="status" className="mt-2 text-xs text-slate-600">
+          {subtotalOk && totalOk
+            ? '✓ The stated amounts add up.'
+            : `⚠ ${!subtotalOk ? 'The lines do not add up to the stated subtotal. ' : ''}${
+                !totalOk ? 'Subtotal + tax does not equal the stated total. ' : ''
+              }Matching will report a total mismatch.`}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function DraftActions({ invoice }: { invoice: Invoice }) {
+  const navigate = useNavigate();
+  const discard = useDiscardInvoice(invoice.id);
+  const [error, setError] = useState<string>();
+
+  const onDiscard = async () => {
+    if (
+      !window.confirm(`Discard draft ${invoice.reference}? This deletes the draft and its lines.`)
+    ) {
+      return;
+    }
+    setError(undefined);
+    try {
+      await discard.mutateAsync();
+      navigate('/app/invoices');
+    } catch (e) {
+      setError(
+        problemCode(e) === 'INVALID_STATE'
+          ? 'This invoice is no longer a draft.'
+          : describeApiError(e),
+      );
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <Link
+          to={`/app/invoices/${invoice.id}/edit`}
+          className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800"
+        >
+          Edit
+        </Link>
+        <button
+          type="button"
+          onClick={() => void onDiscard()}
+          disabled={discard.isPending}
+          className="rounded-lg border border-rose-300 px-4 py-2 text-sm font-medium text-rose-800 hover:bg-rose-50 disabled:opacity-60"
+        >
+          Discard draft
+        </button>
+      </div>
+      <p className="text-xs text-slate-500">Submitting for approval arrives with matching.</p>
+      {error && (
+        <p role="alert" className="text-sm text-rose-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const ACTION_LABELS: Record<string, string> = {
+  INVOICE_CREATED: 'Created',
+  INVOICE_UPDATED: 'Updated',
+};
+
+function History({ invoiceId }: { invoiceId: string }) {
+  const history = useInvoiceHistory(invoiceId);
+
+  return (
+    <section aria-labelledby="invoice-history" className="space-y-2">
+      <h2 id="invoice-history" className="font-semibold text-slate-900">
+        History
+      </h2>
+      {history.isPending ? (
+        <LoadingBlock label="Loading history…" />
+      ) : history.isError ? (
+        <ErrorBlock error={history.error} onRetry={() => void history.refetch()} />
+      ) : history.data.length === 0 ? (
+        <p className="text-sm text-slate-600">
+          Created with the demo data (no actions by a demo identity yet).
+        </p>
+      ) : (
+        <ol className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-sm">
+          {history.data.map((entry, index) => (
+            <li key={`${entry.occurredAt}-${index}`}>
+              <p>
+                <span className="font-medium text-slate-900">
+                  {ACTION_LABELS[entry.action] ?? entry.action}
+                </span>{' '}
+                by {entry.actorDisplayName} ·{' '}
+                <time dateTime={entry.occurredAt} className="text-slate-500">
+                  {new Date(entry.occurredAt).toLocaleString()}
+                </time>
+              </p>
+              <p className="text-slate-600">{entry.summary}</p>
+              {Object.keys(entry.changes).length > 0 && (
+                <ul className="mt-1 list-inside list-disc text-xs text-slate-600">
+                  {Object.entries(entry.changes).map(([field, change]) => (
+                    <li key={field}>
+                      <span className="font-mono">{field}</span>: {change.from ?? '—'} →{' '}
+                      {change.to ?? '—'}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}

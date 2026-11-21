@@ -7,6 +7,9 @@ import { WorkspaceSettingsPage } from '../features/session/WorkspaceSettingsPage
 import { GoodsReceiptDetailPage } from '../features/goodsReceipts/GoodsReceiptDetailPage';
 import { GoodsReceiptsListPage } from '../features/goodsReceipts/GoodsReceiptsListPage';
 import { ReceiveGoodsPage } from '../features/goodsReceipts/ReceiveGoodsPage';
+import { InvoiceDetailPage } from '../features/invoices/InvoiceDetailPage';
+import { InvoiceCreatePage, InvoiceEditPage } from '../features/invoices/InvoiceFormPages';
+import { InvoicesListPage } from '../features/invoices/InvoicesListPage';
 import { PurchaseOrderDetailPage } from '../features/purchaseOrders/PurchaseOrderDetailPage';
 import {
   PurchaseOrderCreatePage,
@@ -45,6 +48,10 @@ export const routes: RouteObject[] = [
           { path: 'purchase-orders/:id/receive', element: <ReceiveGoodsPage /> },
           { path: 'goods-receipts', element: <GoodsReceiptsListPage /> },
           { path: 'goods-receipts/:id', element: <GoodsReceiptDetailPage /> },
+          { path: 'invoices', element: <InvoicesListPage /> },
+          { path: 'invoices/new', element: <InvoiceCreatePage /> },
+          { path: 'invoices/:id', element: <InvoiceDetailPage /> },
+          { path: 'invoices/:id/edit', element: <InvoiceEditPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

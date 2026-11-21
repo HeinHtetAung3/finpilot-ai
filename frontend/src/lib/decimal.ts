@@ -49,6 +49,14 @@ export function compareQuantities(a: string, b: string): number | undefined {
   return x === y ? 0 : x < y ? -1 : 1;
 }
 
+/** Compares two money amounts (up to 2 decimals) exactly; undefined while either is not a valid amount. */
+export function compareAmounts(a: string, b: string): number | undefined {
+  const x = toScaled(a, 2);
+  const y = toScaled(b, 2);
+  if (x === undefined || y === undefined) return undefined;
+  return x === y ? 0 : x < y ? -1 : 1;
+}
+
 /** Share of `part` in `whole` as a percentage 0–100 for progress bars (display only, so a float is fine here). */
 export function percentOf(part: string, whole: string): number {
   const w = Number(whole);

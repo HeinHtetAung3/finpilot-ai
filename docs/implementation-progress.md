@@ -1,6 +1,6 @@
 # FinPilot AI — Implementation Progress
 
-**Last verified:** 2026-11-16, against the repository after Phase 6 slice 1 (invoice backend). Status here is derived from the code, Git history and **test runs actually executed**; when this file
+**Last verified:** 2026-11-16, against the repository after Phase 6 slice 2 (invoice screens). Status here is derived from the code, Git history and **test runs actually executed**; when this file
 and the repository disagree, the repository wins.
 
 Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritative, Phase 1–11).
@@ -9,8 +9,8 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 6 — invoice management: slice 1 (invoice backend) implemented and verified. |
-| **Next recommended task** | Phase 6 slice 2 — invoice screens (list, form, detail with duplicates and history). |
+| **Current phase** | Phase 6 — invoice management: slices 1–2 implemented and verified. |
+| **Next recommended task** | Phase 6 slice 3 — documents backend (`DocumentStorage` on local disk, upload/download/preview, cleanup with the workspace). |
 | **Blocked on** | Nothing. |
 
 ## Phase status
@@ -65,7 +65,7 @@ validates shape and workspace references only; inconsistencies are matching exce
 | Task | Status | Implementation | Commit |
 |---|---|---|---|
 | 6.1 Invoice backend | ✅ | `V8__invoices.sql` (invoices, invoice_items, invoice_documents metadata; partial unique index on accepted numbers; payment-ready, normalised-number and line-amount CHECKs; billed-quantity INCLUDE index; seed v5 row); `invoice` module: draft create/replace (version)/discard, `AP-000001` numbering, number normalisation (BD-13), stated totals kept as printed + server `linesTotal`, possible-duplicate warnings, list filters (status, match status, supplier, reference/number search), `GET /invoices/{id}/history` via new read-only `AuditTrail`; `PurchaseOrderDirectory` contract; seed v5 scenario drafts AP-000001..3; isolation catalogue +6 endpoints | this commit |
-| 6.2 Invoice screens | ⏳ | List, form, detail (duplicates, totals check, history) | — |
+| 6.2 Invoice screens | ✅ | `/app/invoices` list (reference/number search, status, matching and supplier filters in the URL; workflow + matching badges); draft form (active suppliers, the supplier's billable POs only, PO-line picker that prefills description and price, currency defaults from supplier then PO, currency-mismatch hint, live "Totals check" preview of rule M9 that never blocks saving, server field errors on the right field, version conflict with reload); detail (lines with their PO line and "of another order" flag, computed lines total vs stated amounts, possible-duplicate warning with links, audit history with field changes, edit/discard for drafts); nav and home links | this commit |
 | 6.3 Documents backend | ⏳ | `DocumentStorage` (local disk), upload/download/preview, cleanup with the workspace | — |
 | 6.4 Documents screens | ⏳ | Upload, preview | — |
 
@@ -85,11 +85,12 @@ correlation in logs and audit, per-session mutation rate limit.
 | Supplier acceptance (Phase 4 slice 1) | `SupplierIT`, isolation catalogue | CRUD, per-workspace uniqueness, optimistic locking, audit diffs, validation field errors, filter/search/sort/paging, approver read-only, manager allowed, no hard delete; B cannot read/update/(de)activate A's suppliers |
 | Reset & cleanup acceptance (3.6) | `WorkspaceResetIT`, `WorkspaceResetFailureIT`, `WorkspaceCleanupIT`, isolation catalogue | fresh workspace + same identity + rotated tokens; old ids 404; no extension of expiry; failure leaves everything unchanged; only due workspaces expired/deleted; overlapping run skips |
 | Seed acceptance (3.5) | `WorkspaceSeedIT`, `WorkspaceSeedFailureIT` | deterministic content across workspaces; failure rolls back everything; median seed **5 ms** (budget 300 ms); no non-example e-mail domains |
-| Frontend unit/component | `npm test` | **81 passed** (10 files; after Phase 5 slice 5) |
+| Frontend unit/component | `npm test` | **90 passed** (11 files; after Phase 6 slice 2) |
 | Frontend static checks | `npm run typecheck`, `lint`, `format:check`, `build` | all OK |
 | Dependency audit (frontend runtime) | `npm audit --omit=dev` | 0 vulnerabilities (after adding TanStack Query 5.107, React Hook Form 7.92, Zod 4.6, @hookform/resolvers 7.0) |
 | Runtime (5, slice 3) | Browser against `finpilot_dev` via Vite | List shows 5 seeded POs with server totals; form lists only active suppliers; preview 3 × 0.1 = €0.30; saved as PO-000006 with server amount €0.30; 375 px: no page overflow on list and form; clean console after fresh load. Issue/cancel not clicked in the browser (native confirm dialog) — covered by component and backend tests |
 | Runtime (5, slice 5) | Browser against `finpilot_dev` via Vite | Issued PO-000002 (seed-v3 workspace): 12 flagged live ("Only 10 EA are still open"); 6 posted → GR-000001 detail; PO → Partially received, "6 of 10 EA received · 4 open", actions Receive/Close; short close with reason → Closed, receive action gone, "4 not delivered (closed)"; 375 px: no page overflow on PO detail and receipts list |
+| Runtime (6, slice 2) | Browser against `finpilot_dev` via Vite | Seeded AP-000001..3 listed; AP-000003 detail "✓ The stated amounts add up"; new invoice: Bluepeak → POs 4/3 offered, PO-000004 → USD, PO line pick prefilled "On-site IT support" at 95.00, qty 8 → "Lines add up to $760.00"; total 821.80 → "Subtotal + tax is $820.80, but the stated total differs"; saved as AP-000004 with possible duplicate AP-000001 and history "Created by Jordan Lee"; 375 px: no page overflow on list, detail, edit |
 | Dev database | `flyway_schema_history` in `finpilot_dev` | V1–V8 applied, success (V5–V8 on 2026-11-16 at backend restarts); demo start via Vite proxy returns 201 with seed version 5 |
 | Runtime (6, slice 1) | Invoice API via Vite proxy against `finpilot_dev` | Seeded AP-000001..3 drafts (PO-000004/2/3, stated totals 820.80 / 2142.00 / 567.00); created AP-000004 with "bp 2026 0411" → `linesTotal` 10.01 next to stated 10.00, possible duplicate AP-000001 (DRAFT); history shows INVOICE_CREATED by Jordan Lee |
 | Runtime (5, slice 4) | Receipt API via Vite proxy against `finpilot_dev` | Seeded statuses RECEIVED/PARTIALLY_RECEIVED; PO-000002 progress 6 of 10; receiving 5 → `422 OVER_RECEIPT` ("at most 4.000 more"); receiving 4 → `201 GR-000005`, PO → RECEIVED; retry with the same key → `201`, `Idempotent-Replayed: true`, same receipt |
@@ -169,12 +170,14 @@ correlation in logs and audit, per-session mutation rate limit.
 | `3505b10` | Purchase-order screens (Phase 5 slice 3) |
 | `c6c6500`, `08301d4` | Goods-receipt backend, PO short close (Phase 5 slice 4) |
 | `5010e56` | Receipt screens (Phase 5 slice 5) |
-| *(next)* | Invoice backend (Phase 6 slice 1) |
+| `73c41ea`, `be62aa8` | Invoice backend (Phase 6 slice 1) |
+| *(next)* | Invoice screens (Phase 6 slice 2) |
 
 ## Next recommended step
 
-**Phase 6 slice 2:** invoice screens: list (status/match status/supplier filters, search), draft form (supplier, PO
-with its open lines, PO-line picker per line, stated subtotal/tax/total with a live "does it add up" hint, exact
-preview), detail (lines with PO line, `linesTotal` vs stated subtotal, possible duplicates, history), edit/discard.
+**Phase 6 slice 3:** documents backend: `DocumentStorage` interface with a local-disk implementation (directory
+outside the web root, gitignored, temp directory in tests), upload (multipart, ≤ 5 MB, magic-byte check for PDF/PNG/JPEG,
+≤ 3 per invoice, drafts only, random storage key, SHA-256), download (attachment, nosniff) and preview (inline, CSP
+sandbox), file deletion with draft discard and workspace cleanup, isolation entries, tests.
 
 Open item: the production JS bundle is 547 KB (Vite warns above 500 KB); route-level code splitting is a candidate for Phase 10.

@@ -59,10 +59,17 @@ export function WorkspaceHomePage() {
           — four issued orders and one draft (PO-000005) are seeded; try editing and issuing the
           draft.
         </p>
+        <p className="mt-1">
+          <Link to="/app/invoices" className="font-medium text-teal-700 hover:underline">
+            Invoices
+          </Link>{' '}
+          — three drafts are seeded for the matching scenarios (clean, quantity above receipts,
+          price mismatch); try entering one as printed.
+        </p>
         <h2 className="mt-4 font-semibold text-slate-800">Coming next</h2>
         <p className="mt-1">
-          Goods receipts, invoices, matching and approvals are being built in upcoming phases. This
-          page will become the finance dashboard once that data exists.
+          Matching, exceptions and approvals are being built in upcoming phases. This page will
+          become the finance dashboard once that data exists.
         </p>
       </section>
     </div>

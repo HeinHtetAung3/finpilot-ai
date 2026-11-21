@@ -30,10 +30,11 @@ export function usePurchaseOrders(params: PurchaseOrderListParams) {
   });
 }
 
-export function usePurchaseOrder(id: string) {
+export function usePurchaseOrder(id: string, enabled = true) {
   return useQuery({
     queryKey: purchaseOrderKeys.detail(id),
     queryFn: ({ signal }) => getPurchaseOrder(id, signal),
+    enabled,
   });
 }
 
