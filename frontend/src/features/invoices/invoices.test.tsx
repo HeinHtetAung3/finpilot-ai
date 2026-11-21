@@ -85,6 +85,11 @@ const SUMMARY: InvoiceSummary = {
 
 const DETAIL_ROUTES = {
   [`GET /api/v1/invoices/${INVOICE.id}`]: { status: 200, body: INVOICE },
+  [`GET /api/v1/invoices/${INVOICE.id}/matching-results?size=50`]: { status: 200, body: page([]) },
+  [`GET /api/v1/exceptions?status=ALL&invoiceId=${INVOICE.id}&size=50`]: {
+    status: 200,
+    body: page([]),
+  },
   [`GET /api/v1/invoices/${INVOICE.id}/history`]: {
     status: 200,
     body: [

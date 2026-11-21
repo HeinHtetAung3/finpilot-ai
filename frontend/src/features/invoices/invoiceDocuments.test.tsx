@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockFetch, requestHeaders } from '../../test/fetchMock';
 import { renderApp } from '../../test/renderApp';
 import { APPROVER, demoSession } from '../../test/sessionFixtures';
-import { supplier } from '../../test/supplierFixtures';
+import { page, supplier } from '../../test/supplierFixtures';
 import type { Invoice, InvoiceDocument } from '../../types/invoice';
 
 const HARBOR = supplier();
@@ -73,6 +73,11 @@ function invoice(overrides: Partial<Invoice> = {}): Invoice {
 
 const routes = (inv: Invoice) => ({
   [`GET /api/v1/invoices/${inv.id}`]: { status: 200, body: inv },
+  [`GET /api/v1/invoices/${inv.id}/matching-results?size=50`]: { status: 200, body: page([]) },
+  [`GET /api/v1/exceptions?status=ALL&invoiceId=${inv.id}&size=50`]: {
+    status: 200,
+    body: page([]),
+  },
   [`GET /api/v1/invoices/${inv.id}/history`]: { status: 200, body: [] },
 });
 

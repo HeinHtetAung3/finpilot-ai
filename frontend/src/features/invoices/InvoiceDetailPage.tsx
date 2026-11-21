@@ -6,6 +6,7 @@ import { ApiError } from '../../lib/apiClient';
 import { compareAmounts, formatMoney, formatQuantity, sumAmounts } from '../../lib/decimal';
 import { describeApiError, problemCode } from '../../lib/problems';
 import type { Invoice } from '../../types/invoice';
+import { MatchingSection } from '../matching/MatchingSection';
 import { useHasRole } from '../session/roles';
 import { InvoiceStatusBadge, MatchStatusBadge } from './InvoiceBadges';
 import { InvoiceDocuments } from './InvoiceDocuments';
@@ -132,6 +133,7 @@ export function InvoiceDetailPage() {
       </section>
 
       <LinesAndTotals invoice={inv} />
+      <MatchingSection invoice={inv} canManage={canManage} />
       <InvoiceDocuments invoice={inv} canManage={canManage} />
       <History invoiceId={inv.id} />
     </div>
@@ -281,7 +283,9 @@ function DraftActions({ invoice }: { invoice: Invoice }) {
           Discard draft
         </button>
       </div>
-      <p className="text-xs text-slate-500">Submitting for approval arrives with matching.</p>
+      <p className="text-xs text-slate-500">
+        Submitting for approval arrives with the approval workflow.
+      </p>
       {error && (
         <p role="alert" className="text-sm text-rose-700">
           {error}
@@ -294,6 +298,7 @@ function DraftActions({ invoice }: { invoice: Invoice }) {
 const ACTION_LABELS: Record<string, string> = {
   INVOICE_CREATED: 'Created',
   INVOICE_UPDATED: 'Updated',
+  INVOICE_MATCHED: 'Matching run',
   INVOICE_DOCUMENT_ATTACHED: 'Document attached',
   INVOICE_DOCUMENT_REMOVED: 'Document removed',
 };

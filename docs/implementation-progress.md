@@ -1,6 +1,6 @@
 # FinPilot AI — Implementation Progress
 
-**Last verified:** 2026-11-16, against the repository after Phase 7 slice 2 (exceptions backend). Status here is derived from the code, Git history and **test runs actually executed**; when this file
+**Last verified:** 2026-11-16, against the repository after Phase 7 slice 3 (matching screens). Status here is derived from the code, Git history and **test runs actually executed**; when this file
 and the repository disagree, the repository wins.
 
 Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritative, Phase 1–11).
@@ -9,8 +9,8 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 7 — three-way matching and exceptions: slices 1–2 implemented and verified. |
-| **Next recommended task** | Phase 7 slice 3 — matching screens (run matching, three-way comparison, run history) on the invoice. |
+| **Current phase** | Phase 7 — three-way matching and exceptions: slices 1–3 implemented and verified. |
+| **Next recommended task** | Phase 7 slice 4 — exception screens (work queue, detail with timeline and notes, links from the invoice). |
 | **Blocked on** | Nothing. |
 
 ## Phase status
@@ -81,7 +81,7 @@ endpoint yet.
 |---|---|---|---|
 | 7.1 Matching engine | ✅ | `V9__matching.sql` (rule versions with v1 current at 0 % tolerance, immutable runs / line snapshots / ordered discrepancies, history kept when a draft line is removed); pure `MatchingEngine` (M1–M10, `compareTo` only, no DB/clock/AI); `MatchingService` locks PO → invoice, reads receipts and quantity billed on other submitted invoices, stores the run, sets `match_status`, audits `INVOICE_MATCHED`; `POST /invoices/{id}/match`, run history, run detail; WF-24 receipts mark matched drafts `OUTDATED` (event); contracts `PurchaseOrderMatching`, `GoodsReceiptDirectory`, `InvoiceMatching`, `ActorDirectory`; isolation +3 endpoints | this commit |
 | 7.2 Exceptions backend | ✅ | `V10__exceptions.sql` (one OPEN per invoice/code/line via partial unique index `NULLS NOT DISTINCT`, resolution consistency CHECK, append-only events, latest explanation on the exception); `ExceptionReconciler` called by every run: open new issues (with recurrence link), refresh still-found ones, resolve the rest as `DATA_CORRECTED`; `GET /exceptions` queue (status/code/invoice filters), detail with timeline and run numbers, `POST /exceptions/{id}/notes` (audited without the text); no resolve endpoint; seed v6 runs matching on AP-000001..3 (two open exceptions in every new demo); isolation +3 endpoints | this commit |
-| 7.3 Matching screens | ⏳ | Run matching, three-way comparison, history | — |
+| 7.3 Matching screens | ✅ | "Three-way matching" section on the invoice detail: Run matching (clerks, drafts; 409 explained), result banner (run, rules version, tolerance, checked by; exceptions opened/resolved by this run), findings with plain-language title, rule, line references, expected vs found and next step, per-line comparison invoiced / ordered / received / billed elsewhere / available / prices with the cells of each finding highlighted, outdated hint, the invoice's open and resolved exceptions, run history with earlier runs viewable; history label for matching runs | this commit |
 | 7.4 Exception screens | ⏳ | Work queue, detail with notes, correct-and-rematch | — |
 
 Shared pieces added for every later module: `PageResponse` / `PageRequests` (paging envelope, sort allow-list),
@@ -100,7 +100,7 @@ correlation in logs and audit, per-session mutation rate limit.
 | Supplier acceptance (Phase 4 slice 1) | `SupplierIT`, isolation catalogue | CRUD, per-workspace uniqueness, optimistic locking, audit diffs, validation field errors, filter/search/sort/paging, approver read-only, manager allowed, no hard delete; B cannot read/update/(de)activate A's suppliers |
 | Reset & cleanup acceptance (3.6) | `WorkspaceResetIT`, `WorkspaceResetFailureIT`, `WorkspaceCleanupIT`, isolation catalogue | fresh workspace + same identity + rotated tokens; old ids 404; no extension of expiry; failure leaves everything unchanged; only due workspaces expired/deleted; overlapping run skips |
 | Seed acceptance (3.5) | `WorkspaceSeedIT`, `WorkspaceSeedFailureIT` | deterministic content across workspaces; failure rolls back everything; median seed **5 ms** (budget 300 ms); no non-example e-mail domains |
-| Frontend unit/component | `npm test` | **98 passed** (12 files; after Phase 6 slice 4) |
+| Frontend unit/component | `npm test` | **103 passed** (13 files; after Phase 7 slice 3) |
 | Frontend static checks | `npm run typecheck`, `lint`, `format:check`, `build` | all OK |
 | Dependency audit (frontend runtime) | `npm audit --omit=dev` | 0 vulnerabilities (after adding TanStack Query 5.107, React Hook Form 7.92, Zod 4.6, @hookform/resolvers 7.0) |
 | Runtime (5, slice 3) | Browser against `finpilot_dev` via Vite | List shows 5 seeded POs with server totals; form lists only active suppliers; preview 3 × 0.1 = €0.30; saved as PO-000006 with server amount €0.30; 375 px: no page overflow on list and form; clean console after fresh load. Issue/cancel not clicked in the browser (native confirm dialog) — covered by component and backend tests |
@@ -108,6 +108,7 @@ correlation in logs and audit, per-session mutation rate limit.
 | Runtime (6, slice 2) | Browser against `finpilot_dev` via Vite | Seeded AP-000001..3 listed; AP-000003 detail "✓ The stated amounts add up"; new invoice: Bluepeak → POs 4/3 offered, PO-000004 → USD, PO line pick prefilled "On-site IT support" at 95.00, qty 8 → "Lines add up to $760.00"; total 821.80 → "Subtotal + tax is $820.80, but the stated total differs"; saved as AP-000004 with possible duplicate AP-000001 and history "Created by Jordan Lee"; 375 px: no page overflow on list, detail, edit |
 | Runtime (6, slice 3) | curl via Vite proxy against `finpilot_dev` | PDF upload 201; HTML named `.pdf` → 415 `UNSUPPORTED_FILE_TYPE`; download bytes identical with `attachment`, `nosniff`, `no-store`, CSP `sandbox`, `X-Frame-Options: DENY`; preview `inline` + `SAMEORIGIN`; file under git-ignored `backend/var/documents` (the Windows curl sent the filename in the console code page, so "März" arrived as U+FFFD; browsers send UTF-8, covered by `InvoiceDocumentIT`) |
 | Runtime (6, slice 4) | Browser against `finpilot_dev` via Vite | Synthetic PDF chosen on AP-000004 (file selection simulated with a DataTransfer, since the built-in browser cannot open a file picker) → Upload → "attached", history "Document attached"; Preview renders the PDF in Chrome's viewer inside the frame (sandboxed response, `SAMEORIGIN`); 375 px: no page overflow |
+| Runtime (7, slice 3) | Browser against `finpilot_dev` via Vite | AP-000002 (seed-v5 workspace): "Matching has not run yet" → Run matching → "1 discrepancy", "1 exception opened", card "Billed more than received · M7" with expected 6.000 / found 10.000 and the next step; comparison row 10 / 10 / 6 / 0 / 6 / €180.00 / €180.00 with both quantity cells highlighted; "Exceptions of this invoice: 1 open, 0 resolved"; history "Matching run by Jordan Lee"; 375 px: no page overflow |
 | Dev database | `flyway_schema_history` in `finpilot_dev` | V1–V10 applied, success (V5–V8 on 2026-11-16, V9–V10 on 2026-11-21 at backend restarts); demo start via Vite proxy returns 201 with seed version 6 |
 | Runtime (7, slice 2) | Exception API via Vite proxy against `finpilot_dev` | New demo: open queue = `UNIT_PRICE_MISMATCH` on AP-000003 and `QUANTITY_EXCEEDS_RECEIPTS` on AP-000002 with their explanations; note added → timeline "OPENED by Matching (run 1) → NOTE_ADDED by Jordan Lee"; receiving the remaining 4 on PO-000002 and re-matching → run 2 MATCHED, 1 exception resolved (`DATA_CORRECTED`, run 2); open queue left with the price mismatch |
 | Runtime (7, slice 1) | Matching API via Vite proxy against `finpilot_dev` | AP-000001 (PO-000004) → MATCHED; AP-000002 (PO-000002) → EXCEPTION `QUANTITY_EXCEEDS_RECEIPTS` expected 6.000 actual 10.000; AP-000003 (PO-000003) → EXCEPTION `UNIT_PRICE_MISMATCH` expected 100.0000 actual 105.0000; list shows the new match statuses |
@@ -194,13 +195,14 @@ correlation in logs and audit, per-session mutation rate limit.
 | `ae9d3a4` | Documents backend (Phase 6 slice 3) |
 | `2590b5a` | Document screens (Phase 6 slice 4) |
 | `343abe8`, `dcc275d` | Matching engine (Phase 7 slice 1) |
-| *(next)* | Exceptions backend (Phase 7 slice 2) |
+| `7c1878b`, `2eb3470` | Exceptions backend (Phase 7 slice 2) |
+| *(next)* | Matching screens (Phase 7 slice 3) |
 
 ## Next recommended step
 
-**Phase 7 slice 3:** matching screens on the invoice detail: "Run matching" for clerks on drafts, the latest result as a
-three-way comparison per line (invoice / PO / received / billed elsewhere / available) with the discrepancy reasons,
-match status, open exceptions of the invoice, and the run history.
+**Phase 7 slice 4:** exception screens: `/app/exceptions` work queue (open by default, code filter, invoice link),
+exception detail with the latest explanation, the runs that opened / last saw / resolved it, the timeline and an
+"Add note" form for clerks; links from the invoice's exception list. That completes Phase 7 (sign-off gate).
 
 Open item: orphan files are possible only if an after-commit delete fails (logged as a count); a periodic sweep of
 storage folders without a workspace row is a candidate for Phase 10.
