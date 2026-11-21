@@ -1,6 +1,6 @@
 # FinPilot AI — Implementation Progress
 
-**Last verified:** 2026-11-16, against the repository after Phase 6 slice 4 (document screens). Status here is derived from the code, Git history and **test runs actually executed**; when this file
+**Last verified:** 2026-11-16, against the repository after Phase 7 slice 1 (matching engine). Status here is derived from the code, Git history and **test runs actually executed**; when this file
 and the repository disagree, the repository wins.
 
 Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritative, Phase 1–11).
@@ -9,9 +9,9 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 6 — invoice management: all slices implemented and verified; **awaiting your sign-off**. |
-| **Next recommended task** | Phase 7 per development-roadmap.md (three-way matching and exceptions), after sign-off. |
-| **Blocked on** | Your Phase 6 sign-off (major-phase gate). |
+| **Current phase** | Phase 7 — three-way matching and exceptions: slice 1 (matching engine) implemented and verified. |
+| **Next recommended task** | Phase 7 slice 2 — exceptions (`V10`), opened/resolved by runs, queue API with notes, seed v6. |
+| **Blocked on** | Nothing. |
 
 ## Phase status
 
@@ -22,8 +22,9 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 3 — Demo auth, isolation & security | ✅ Complete (signed off) | See task table |
 | 4 — Supplier management | ✅ Complete (signed off) | See Phase 4 table |
 | 5 — Purchase orders & goods receipts | ✅ Complete (signed off) | See Phase 5 table |
-| 6 — Invoice management | ✅ Implemented — awaiting sign-off | See Phase 6 table |
-| 7–11 | ⏳ Not started | — |
+| 6 — Invoice management | ✅ Complete (signed off) | See Phase 6 table |
+| 7 — Matching & exceptions | 🔄 In progress | See Phase 7 table |
+| 8–11 | ⏳ Not started | — |
 
 ### Phase 3 tasks
 
@@ -69,6 +70,20 @@ validates shape and workspace references only; inconsistencies are matching exce
 | 6.3 Documents backend | ✅ | `DocumentStorage` interface + `LocalDiskDocumentStorage` (validated `<workspace>/<uuid>` keys, atomic writes, git-ignored `backend/var/documents`); `StorageTransactions` (delete on rollback, delete after commit); upload (multipart, drafts only, magic-byte type, ≤ 5 MB with clean 413, ≤ 3 per invoice under the invoice row lock, SHA-256 duplicate check, sanitised filename), download (attachment) and preview (inline, CSP sandbox, the only self-framable response), remove; documents on the invoice detail and in its history; removal with draft discard; `WorkspacesDeletedEvent` from cleanup → folder removed after commit; isolation catalogue +4 endpoints (victim owns a document) | this commit |
 | 6.4 Documents screens | ✅ | Documents section on the invoice detail: list with type, size and upload time; preview (PDF in an iframe of the sandboxed `/preview` response, images inline, "open in a new tab"); download link to `/content`; upload for clerks on drafts (file picker with accepted types, client size hint, server verdicts mapped to clear messages, "synthetic files only" note, hidden at 3 documents); remove with confirmation; history labels; `apiPostForm` multipart support in the API client | this commit |
 
+### Phase 7 tasks
+
+Decisions taken at the start of Phase 7: line rules M5–M8 run only when a billable PO exists (otherwise only the
+header cause is reported); short-closed (`CLOSED`) orders are billable; M6 takes precedence over M7; several invoice
+lines billing one PO line are summed for M7; M9 is one finding; exceptions get the `assigned_to` column but no assign
+endpoint yet.
+
+| Task | Status | Implementation | Commit |
+|---|---|---|---|
+| 7.1 Matching engine | ✅ | `V9__matching.sql` (rule versions with v1 current at 0 % tolerance, immutable runs / line snapshots / ordered discrepancies, history kept when a draft line is removed); pure `MatchingEngine` (M1–M10, `compareTo` only, no DB/clock/AI); `MatchingService` locks PO → invoice, reads receipts and quantity billed on other submitted invoices, stores the run, sets `match_status`, audits `INVOICE_MATCHED`; `POST /invoices/{id}/match`, run history, run detail; WF-24 receipts mark matched drafts `OUTDATED` (event); contracts `PurchaseOrderMatching`, `GoodsReceiptDirectory`, `InvoiceMatching`, `ActorDirectory`; isolation +3 endpoints | this commit |
+| 7.2 Exceptions backend | ⏳ | `V10` exceptions + events, maintained by every run, queue API, notes, seed v6 | — |
+| 7.3 Matching screens | ⏳ | Run matching, three-way comparison, history | — |
+| 7.4 Exception screens | ⏳ | Work queue, detail with notes, correct-and-rematch | — |
+
 Shared pieces added for every later module: `PageResponse` / `PageRequests` (paging envelope, sort allow-list),
 `CurrencyCode`, `@ExampleDomainEmail`.
 
@@ -80,8 +95,8 @@ correlation in logs and audit, per-session mutation rate limit.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend unit + web slice | `mvnw verify` (Surefire) | **118 passed**, 0 failed (after Phase 6 slice 3) |
-| Backend PostgreSQL integration | `mvnw verify` (Failsafe, `finpilot_test`) | **184 passed**, 0 failed (after Phase 6 slice 3; incl. `InvoiceDocumentIT` 11, isolation 55) |
+| Backend unit + web slice | `mvnw verify` (Surefire) | **133 passed**, 0 failed (after Phase 7 slice 1; incl. `MatchingEngineTest` 15) |
+| Backend PostgreSQL integration | `mvnw verify` (Failsafe, `finpilot_test`) | **198 passed**, 0 failed (after Phase 7 slice 1; incl. `MatchingIT` 10 with a 4-thread run race, isolation 59) |
 | Supplier acceptance (Phase 4 slice 1) | `SupplierIT`, isolation catalogue | CRUD, per-workspace uniqueness, optimistic locking, audit diffs, validation field errors, filter/search/sort/paging, approver read-only, manager allowed, no hard delete; B cannot read/update/(de)activate A's suppliers |
 | Reset & cleanup acceptance (3.6) | `WorkspaceResetIT`, `WorkspaceResetFailureIT`, `WorkspaceCleanupIT`, isolation catalogue | fresh workspace + same identity + rotated tokens; old ids 404; no extension of expiry; failure leaves everything unchanged; only due workspaces expired/deleted; overlapping run skips |
 | Seed acceptance (3.5) | `WorkspaceSeedIT`, `WorkspaceSeedFailureIT` | deterministic content across workspaces; failure rolls back everything; median seed **5 ms** (budget 300 ms); no non-example e-mail domains |
@@ -175,13 +190,14 @@ correlation in logs and audit, per-session mutation rate limit.
 | `73c41ea`, `be62aa8` | Invoice backend (Phase 6 slice 1) |
 | `caeed5a` | Invoice screens (Phase 6 slice 2) |
 | `ae9d3a4` | Documents backend (Phase 6 slice 3) |
-| *(next)* | Document screens (Phase 6 slice 4) |
+| `2590b5a` | Document screens (Phase 6 slice 4) |
+| *(next)* | Matching engine (Phase 7 slice 1) |
 
 ## Next recommended step
 
-**Close Phase 6 (your sign-off), then Phase 7** — three-way matching and exceptions: `V9` matching rule versions,
-runs, line results and discrepancies; `V10` exceptions and their events; a deterministic, versioned engine (rules
-M1–M10 from business-workflows §4) run on drafts under the PO row lock; exception list and correction workflow.
+**Phase 7 slice 2:** exceptions backend: `V10` `ap_exceptions` + `ap_exception_events`; each run opens new exceptions,
+refreshes `last_seen_run_id` on open ones and resolves those no longer found (DATA_CORRECTED, no manual resolve);
+`GET /exceptions` queue, detail, `POST /exceptions/{id}/notes`; seed v6 runs matching on the scenario drafts.
 
 Open item: orphan files are possible only if an after-commit delete fails (logged as a count); a periodic sweep of
 storage folders without a workspace row is a candidate for Phase 10.

@@ -302,6 +302,16 @@ supplier with the same normalised number, BD-13).
 }
 ```
 
+Implemented (Phase 7 slice 1): `POST /invoices/{id}/match` returns `200` with the run (drafts only, otherwise `409
+INVALID_STATE`; AP_CLERK). Response fields: `id, invoiceId, invoiceReference, runNumber, rulesVersion,
+priceTolerancePercent, invoiceRevision, invoiceVersion, trigger, outcome, checkedAt, checkedBy, lines[]
+(invoiceLine, poLine, invoicedQuantity, invoiceUnitPrice, orderedQuantity, poUnitPrice, receivedQuantity,
+previouslyBilledQuantity, availableQuantity, outcome), discrepancies[] (code, severity, invoiceLine, poLine, expected,
+actual, tolerancePercent, message)` in rule order. `exceptionsOpened/exceptionsResolved` arrive with exceptions
+(slice 2). Line rules M5–M8 run only when a billable PO exists (`ISSUED`, `PARTIALLY_RECEIVED`, `RECEIVED` or
+short-`CLOSED`); M6 takes precedence over M7; lines billing the same PO line are summed for M7; M9 is one finding.
+A run locks PO → invoice; a PO change between reading and locking gives `409 CONCURRENT_CHANGE` (retry).
+
 ### 3.8 Exceptions (BR-08)
 
 | Method | Path | Role | Purpose |

@@ -365,6 +365,29 @@ public final class IsolationEndpointCatalog {
                                 w.attacker().csrfToken(), null),
                         404))));
 
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/invoices/{id}/match"), Exposure.WORKSPACE_REFERENCE,
+                List.of(
+                        new Attack("B runs matching on A's invoice",
+                                w -> w.api().send("POST", "/api/v1/invoices/" + w.victimInvoiceId("AP-000002")
+                                        + "/match", w.attacker().token(), w.attacker().csrfToken(), null),
+                                404),
+                        new Attack("B runs matching on its own invoice",
+                                w -> w.api().send("POST", "/api/v1/invoices/" + w.attackerInvoiceId("AP-000002")
+                                        + "/match", w.attacker().token(), w.attacker().csrfToken(), null),
+                                200))));
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/invoices/{id}/matching-results"),
+                Exposure.WORKSPACE_REFERENCE, List.of(new Attack("B reads the matching history of A's invoice",
+                        w -> w.api().send("GET", "/api/v1/invoices/" + w.victimInvoiceId("AP-000001")
+                                + "/matching-results", w.attacker().token(), null, null),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/matching-results/{id}"), Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B reads A's matching result",
+                        w -> w.api().send("GET", "/api/v1/matching-results/" + w.victimMatchingRunId(),
+                                w.attacker().token(), null, null),
+                        404))));
+
         entries.add(new Entry(new ApiEndpoint("DELETE", "/api/v1/demo/session"), Exposure.CALLER_SESSION, List.of(
                 new Attack("B ends its own demo",
                         w -> w.api().send("DELETE", "/api/v1/demo/session", w.attacker().token(),

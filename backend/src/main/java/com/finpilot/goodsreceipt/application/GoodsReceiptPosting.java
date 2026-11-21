@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,12 +48,14 @@ public class GoodsReceiptPosting {
     private final GoodsReceiptRepository receipts;
     private final PurchaseOrderReceiving orders;
     private final WorkspaceSequenceService sequences;
+    private final ApplicationEventPublisher events;
 
     public GoodsReceiptPosting(GoodsReceiptRepository receipts, PurchaseOrderReceiving orders,
-            WorkspaceSequenceService sequences) {
+            WorkspaceSequenceService sequences, ApplicationEventPublisher events) {
         this.receipts = receipts;
         this.orders = orders;
         this.sequences = sequences;
+        this.events = events;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -117,6 +120,7 @@ public class GoodsReceiptPosting {
                 alreadyReceived.getOrDefault(l.id(), BigDecimal.ZERO).compareTo(l.quantityOrdered()) >= 0);
         Optional<StatusChange> statusChange = orders.recordReceipt(workspaceId, purchaseOrderId,
                 everyLineFullyReceived, actorId, now);
+        events.publishEvent(new GoodsReceivedEvent(workspaceId, purchaseOrderId));
         return new Posted(saved, order, statusChange);
     }
 

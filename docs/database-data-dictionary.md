@@ -262,7 +262,12 @@ Indexes: `(ws, invoice_id)`. Max 3 per invoice is an application rule (aggregate
 
 ---
 
-## Module G — Three-way matching *(proposed)*
+## Module G — Three-way matching *(implemented: V9)*
+
+Implementation notes (V9): `matching_runs` cascade with their **draft** invoice (a discarded draft's runs mean nothing);
+line results also snapshot `purchase_order_line_number`; discrepancies carry `finding_number` (rule order within the run,
+UK per run) and `purchase_order_line_number`; runs, discrepancies and the snapshot columns of line results reject updates
+(`reject_update()`), while the two live-link columns may still be cleared by `ON DELETE SET NULL`.
 
 ### `matching_rule_versions` (global reference, not workspace-owned)
 | Column | Type | Null | Default | Constraints | Purpose |

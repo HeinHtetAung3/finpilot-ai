@@ -38,6 +38,12 @@ public final class TwoWorkspaces {
         if (status != 201) {
             throw new IllegalStateException("Victim document upload failed: " + status);
         }
+        // ... and one matching run, so matching results can be attacked too.
+        int matched = api.send("POST", "/api/v1/invoices/" + invoice + "/match", a.token(), a.csrfToken(), null)
+                .status();
+        if (matched != 200) {
+            throw new IllegalStateException("Victim matching run failed: " + matched);
+        }
     }
 
     /** A minimal synthetic PDF (magic bytes are all the server checks). */
@@ -119,6 +125,12 @@ public final class TwoWorkspaces {
     public String victimInvoiceId(String reference) {
         return jdbc.queryForObject("SELECT id::text FROM invoices WHERE workspace_id = ? AND reference = ?",
                 String.class, workspaceA, reference);
+    }
+
+    /** Id of A's matching run (on AP-000001). */
+    public String victimMatchingRunId() {
+        return jdbc.queryForObject("SELECT id::text FROM matching_runs WHERE workspace_id = ? LIMIT 1",
+                String.class, workspaceA);
     }
 
     /** Id of A's uploaded document (on AP-000001). */

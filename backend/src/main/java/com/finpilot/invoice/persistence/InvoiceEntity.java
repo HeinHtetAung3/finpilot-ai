@@ -189,6 +189,16 @@ public class InvoiceEntity {
         return Money.sum(items.stream().map(InvoiceItemEntity::getLineAmount).toList());
     }
 
+    /** The result of a matching run on this draft (WF-62: only drafts change their match status). */
+    public void recordMatchStatus(MatchStatus result, Instant now) {
+        requireDraft("Only a draft invoice can be matched");
+        if (result != MatchStatus.MATCHED && result != MatchStatus.EXCEPTION) {
+            throw new IllegalArgumentException("A run ends MATCHED or EXCEPTION");
+        }
+        matchStatus = result;
+        updatedAt = now;
+    }
+
     public void requireDraft(String message) {
         if (status != InvoiceStatus.DRAFT) {
             throw new IllegalStateException(message);

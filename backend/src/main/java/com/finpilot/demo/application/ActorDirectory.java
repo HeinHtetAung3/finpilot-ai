@@ -1,0 +1,42 @@
+package com.finpilot.demo.application;
+
+import java.util.Collection;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Display names of demo identities for other modules ("checked by Jordan Lee, AP Clerk"); workspace-scoped. */
+@Service
+@Transactional(readOnly = true)
+public class ActorDirectory {
+
+    private final JdbcClient jdbc;
+
+    public ActorDirectory(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** Names by actor id; ids of other workspaces are silently absent. */
+    public Map<UUID, ActorName> names(UUID workspaceId, Collection<UUID> actorIds) {
+        if (actorIds.isEmpty()) {
+            return Map.of();
+        }
+        return jdbc.sql("""
+                SELECT id, display_name, title FROM demo_actors
+                 WHERE workspace_id = :workspaceId AND id IN (:ids)
+                """)
+                .param("workspaceId", workspaceId)
+                .param("ids", actorIds)
+                .query((rs, n) -> new ActorName(rs.getObject("id", UUID.class), rs.getString("display_name"),
+                        rs.getString("title")))
+                .list().stream()
+                .collect(Collectors.toMap(ActorName::id, a -> a));
+    }
+
+    public record ActorName(UUID id, String displayName, String title) {
+    }
+}
