@@ -28,6 +28,8 @@ public interface InvoiceRepository extends Repository<InvoiceEntity, UUID> {
 
     Optional<InvoiceEntity> findByWorkspaceIdAndId(UUID workspaceId, UUID id);
 
+    List<InvoiceEntity> findByWorkspaceIdAndIdIn(UUID workspaceId, Collection<UUID> ids);
+
     /**
      * Only the invoice's id and PO id, as values (no entity is loaded into the persistence context). Matching reads
      * this before locking the order, so the invoice entity is first loaded <em>under</em> its row lock and is never

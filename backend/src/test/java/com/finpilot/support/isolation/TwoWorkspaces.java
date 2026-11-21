@@ -127,6 +127,12 @@ public final class TwoWorkspaces {
                 String.class, workspaceA, reference);
     }
 
+    /** Id of one of A's open exceptions (seed v6 opens them on AP-000002 and AP-000003). */
+    public String victimExceptionId() {
+        return jdbc.queryForObject("SELECT id::text FROM ap_exceptions WHERE workspace_id = ? AND status = 'OPEN'"
+                + " ORDER BY code LIMIT 1", String.class, workspaceA);
+    }
+
     /** Id of A's matching run (on AP-000001). */
     public String victimMatchingRunId() {
         return jdbc.queryForObject("SELECT id::text FROM matching_runs WHERE workspace_id = ? LIMIT 1",

@@ -322,6 +322,15 @@ A run locks PO → invoice; a PO change between reading and locking gives `409 C
 
 There is no "resolve" endpoint: exceptions clear by fixing data and re-running matching (WF-41).
 
+Implemented (Phase 7 slice 2): `status` = `OPEN` (default), `RESOLVED` or `ALL`; `code` from the ten discrepancy codes;
+`sort` by `openedAt` (default, newest first) or `code`; unknown values → `400 INVALID_FILTER`. Items carry `invoice
+{id, reference, status}`, `invoiceLine`, `poLine`, `expected`, `actual`, `message` (latest finding), `openedAt`,
+`resolvedAt`, `noteCount`. Detail adds `openedByRun`, `lastSeenRun`, `resolvedByRun`, `resolutionType`
+(`DATA_CORRECTED`), `previousExceptionId` (the same issue resolved earlier) and the `events[]` timeline (`OPENED` /
+`RESOLVED` by "Matching" with the run number, `NOTE_ADDED` with actor and note). Notes are AP_CLERK, 3–1000 characters,
+on open or resolved exceptions; the audit records the action and length, not the free text. A run's response reports
+`exceptionsOpened` / `exceptionsResolved`.
+
 ### 3.9 Submission and approvals (BR-09)
 
 | Method | Path | Role | Purpose |

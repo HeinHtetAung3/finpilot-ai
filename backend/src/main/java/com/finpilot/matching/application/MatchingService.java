@@ -17,6 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.finpilot.apexception.application.ExceptionReconciler;
+import com.finpilot.apexception.persistence.ApExceptionEntity;
 import com.finpilot.audit.application.AuditActor;
 import com.finpilot.audit.application.AuditEvent;
 import com.finpilot.audit.application.AuditService;
@@ -66,17 +68,20 @@ public class MatchingService {
     private final GoodsReceiptDirectory receipts;
     private final ActorDirectory actors;
     private final AuditService audit;
+    private final ExceptionReconciler exceptions;
     private final JdbcClient jdbc;
     private final Clock clock;
 
     public MatchingService(MatchingRunRepository runs, InvoiceMatching invoices, PurchaseOrderMatching orders,
-            GoodsReceiptDirectory receipts, ActorDirectory actors, AuditService audit, JdbcClient jdbc, Clock clock) {
+            GoodsReceiptDirectory receipts, ActorDirectory actors, AuditService audit, ExceptionReconciler exceptions,
+            JdbcClient jdbc, Clock clock) {
         this.runs = runs;
         this.invoices = invoices;
         this.orders = orders;
         this.receipts = receipts;
         this.actors = actors;
         this.audit = audit;
+        this.exceptions = exceptions;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -98,8 +103,13 @@ public class MatchingService {
         if (executed.previousStatus() != MatchStatus.valueOf(run.getOutcome())) {
             event.change("matchStatus", executed.previousStatus(), run.getOutcome());
         }
+        ExceptionReconciler.Reconciled effect = executed.exceptions();
+        if (effect.opened() > 0 || effect.resolved() > 0) {
+            event.change("exceptions", null, effect.opened() + " opened, " + effect.resolved() + " resolved");
+        }
         audit.record(AuditActor.of(principal), event.build());
-        return detail(principal.workspaceId(), run, executed.invoiceReference());
+        return detail(principal.workspaceId(), run, executed.invoiceReference())
+                .withExceptions(effect.opened(), effect.resolved());
     }
 
     /**
@@ -140,7 +150,15 @@ public class MatchingService {
                 rules.version(), rules.tolerance(), invoice.revision(), invoice.version(), trigger, result, actorId,
                 clock.instant()));
         MatchStatus previous = invoices.recordMatchStatus(workspaceId, invoiceId, result.matched());
-        return new Executed(run, result, invoice.reference(), previous);
+        ExceptionReconciler.Reconciled effect = exceptions.reconcile(workspaceId, invoiceId, run.getId(),
+                result.discrepancies().stream()
+                        .filter(d -> d.severity() == MatchingResult.Severity.BLOCKING)
+                        .map(d -> new ApExceptionEntity.Finding(d.code().name(), d.severity().name(),
+                                d.invoiceLineNumber(), d.purchaseOrderLineNumber(), d.expectedValue(),
+                                d.actualValue(), d.message()))
+                        .toList(),
+                run.getCheckedAt());
+        return new Executed(run, result, invoice.reference(), previous, effect);
     }
 
     @Transactional(readOnly = true)
@@ -176,7 +194,7 @@ public class MatchingService {
                         l.getOutcome())).toList(),
                 r.getDiscrepancies().stream().map(d -> new Discrepancy(d.getCode(), d.getSeverity(),
                         d.getInvoiceLineNumber(), d.getPurchaseOrderLineNumber(), d.getExpectedValue(),
-                        d.getActualValue(), d.getTolerancePercent(), d.getMessage())).toList());
+                        d.getActualValue(), d.getTolerancePercent(), d.getMessage())).toList(), null, null);
     }
 
     private static Actor actor(Map<UUID, ActorDirectory.ActorName> names, UUID actorId) {
@@ -199,6 +217,6 @@ public class MatchingService {
 
     /** A stored run, the engine result it came from, and the invoice's match status before it. */
     public record Executed(MatchingRunEntity run, MatchingResult result, String invoiceReference,
-            MatchStatus previousStatus) {
+            MatchStatus previousStatus, ExceptionReconciler.Reconciled exceptions) {
     }
 }

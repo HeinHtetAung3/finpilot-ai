@@ -62,6 +62,20 @@ public class InvoiceMatching {
         return load(workspaceId, invoiceId, false).getReference();
     }
 
+    /** Reference and status by invoice id for display (ids of other workspaces are silently absent). */
+    @Transactional(readOnly = true)
+    public Map<UUID, InvoiceRef> references(UUID workspaceId, Collection<UUID> invoiceIds) {
+        if (invoiceIds.isEmpty()) {
+            return Map.of();
+        }
+        return invoices.findByWorkspaceIdAndIdIn(workspaceId, invoiceIds).stream()
+                .collect(Collectors.toMap(InvoiceEntity::getId,
+                        i -> new InvoiceRef(i.getId(), i.getReference(), i.getStatus().name())));
+    }
+
+    public record InvoiceRef(UUID id, String reference, String status) {
+    }
+
     /** Locks the invoice ({@code FOR UPDATE}); it must be a draft (WF-62). Call after locking its order. */
     @Transactional(propagation = Propagation.MANDATORY)
     public MatchableInvoice lockDraft(UUID workspaceId, UUID invoiceId) {

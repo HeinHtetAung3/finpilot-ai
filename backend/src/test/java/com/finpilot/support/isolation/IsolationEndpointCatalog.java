@@ -388,6 +388,29 @@ public final class IsolationEndpointCatalog {
                                 w.attacker().token(), null, null),
                         404))));
 
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/exceptions"), Exposure.CALLER_SESSION, List.of(
+                new Attack("B lists exceptions (only B's appear)",
+                        w -> w.api().send("GET", "/api/v1/exceptions?status=ALL&size=100", w.attacker().token(),
+                                null, null),
+                        200),
+                new Attack("B filters exceptions by A's invoice (empty page)",
+                        w -> w.api().send("GET", "/api/v1/exceptions?invoiceId=" + w.victimInvoiceId("AP-000002"),
+                                w.attacker().token(), null, null),
+                        200))));
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/exceptions/{id}"), Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B reads A's exception",
+                        w -> w.api().send("GET", "/api/v1/exceptions/" + w.victimExceptionId(), w.attacker().token(),
+                                null, null),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/exceptions/{id}/notes"), Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B adds a note to A's exception",
+                        w -> w.api().send("POST", "/api/v1/exceptions/" + w.victimExceptionId() + "/notes",
+                                w.attacker().token(), w.attacker().csrfToken(),
+                                "{\"note\":\"Looked into it from another workspace\"}"),
+                        404))));
+
         entries.add(new Entry(new ApiEndpoint("DELETE", "/api/v1/demo/session"), Exposure.CALLER_SESSION, List.of(
                 new Attack("B ends its own demo",
                         w -> w.api().send("DELETE", "/api/v1/demo/session", w.attacker().token(),

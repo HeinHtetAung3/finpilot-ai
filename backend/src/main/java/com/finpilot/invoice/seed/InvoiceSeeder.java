@@ -1,7 +1,10 @@
 package com.finpilot.invoice.seed;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
@@ -66,6 +69,7 @@ public class InvoiceSeeder implements WorkspaceSeeder {
     public void seed(SeedContext context) {
         SeededSuppliers suppliers = context.require(SeededSuppliers.class);
         SeededPurchaseOrders orders = context.require(SeededPurchaseOrders.class);
+        Map<String, UUID> ids = new LinkedHashMap<>();
         for (SeedInvoice s : INVOICES) {
             InvoiceDraft draft = new InvoiceDraft(suppliers.get(s.supplierCode()).getId(), orders.id(s.poNumber()),
                     s.supplierNumber(), context.daysAgo(s.invoicedDaysAgo()),
@@ -74,8 +78,9 @@ public class InvoiceSeeder implements WorkspaceSeeder {
                     List.of(new InvoiceDraft.Line(orders.lineIds(s.poNumber()).get(0), s.description(),
                             new BigDecimal(s.quantity()), new BigDecimal(s.unitPrice()))));
             String reference = sequences.nextNumber(context.workspaceId(), DocumentSequence.INVOICE);
-            invoices.save(InvoiceEntity.createDraft(context.workspaceId(), reference, draft, InvoiceSource.MANUAL,
-                    null, context.createdAt()));
+            ids.put(reference, invoices.save(InvoiceEntity.createDraft(context.workspaceId(), reference, draft,
+                    InvoiceSource.MANUAL, null, context.createdAt())).getId());
         }
+        context.publish(SeededInvoices.class, new SeededInvoices(ids));
     }
 }

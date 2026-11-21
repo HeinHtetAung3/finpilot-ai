@@ -96,14 +96,15 @@ public class MatchingController {
     public record MatchingResultResponse(UUID id, UUID invoiceId, String invoiceReference, int runNumber,
             int rulesVersion, String priceTolerancePercent, int invoiceRevision, long invoiceVersion, String trigger,
             String outcome, Instant checkedAt, ActorResponse checkedBy, List<LineResponse> lines,
-            List<DiscrepancyResponse> discrepancies) {
+            List<DiscrepancyResponse> discrepancies, Integer exceptionsOpened, Integer exceptionsResolved) {
 
         static MatchingResultResponse from(MatchingViews.Detail d) {
             return new MatchingResultResponse(d.id(), d.invoiceId(), d.invoiceReference(), d.runNumber(),
                     d.ruleVersion(), d.priceTolerancePercent().toPlainString(), d.invoiceRevision(),
                     d.invoiceVersion(), d.trigger(), d.outcome(), d.checkedAt(), ActorResponse.of(d.checkedBy()),
                     d.lines().stream().map(LineResponse::from).toList(),
-                    d.discrepancies().stream().map(DiscrepancyResponse::from).toList());
+                    d.discrepancies().stream().map(DiscrepancyResponse::from).toList(), d.exceptionsOpened(),
+                    d.exceptionsResolved());
         }
     }
 

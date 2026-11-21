@@ -70,7 +70,7 @@ class MatchingIT {
         assertThat(response.status()).isEqualTo(200);
         JsonNode run = response.jsonBody();
         assertThat(run.get("outcome").asString()).isEqualTo("MATCHED");
-        assertThat(run.get("runNumber").asInt()).isEqualTo(1);
+        assertThat(run.get("runNumber").asInt()).isEqualTo(2); // run 1 came with the seed (v6)
         assertThat(run.get("rulesVersion").asInt()).isEqualTo(1);
         assertThat(run.get("priceTolerancePercent").asString()).isEqualTo("0.00");
         assertThat(run.get("trigger").asString()).isEqualTo("MANUAL");
@@ -128,11 +128,11 @@ class MatchingIT {
         assertThat(matchStatus(ap2)).isEqualTo("OUTDATED"); // WF-35
 
         JsonNode rerun = match(ap2).jsonBody();
-        assertThat(rerun.get("runNumber").asInt()).isEqualTo(2);
+        assertThat(rerun.get("runNumber").asInt()).isEqualTo(3);
         assertThat(rerun.get("outcome").asString()).isEqualTo("MATCHED");
         JsonNode runs = api.send("GET", "/api/v1/invoices/" + ap2 + "/matching-results", clerk.token(), null, null)
                 .jsonBody().get("items");
-        assertThat(runs.findValuesAsString("outcome")).containsExactly("MATCHED", "EXCEPTION");
+        assertThat(runs.findValuesAsString("outcome")).containsExactly("MATCHED", "EXCEPTION", "EXCEPTION");
         assertThat(runs.get(1).get("discrepancyCount").asInt()).isEqualTo(1);
         // The first run is still exactly as it was.
         JsonNode first = api.send("GET", "/api/v1/matching-results/" + runs.get(1).get("id").asString(),
@@ -250,7 +250,7 @@ class MatchingIT {
             pool.shutdownNow();
         }
         assertThat(jdbc.queryForList("SELECT run_number FROM matching_runs WHERE invoice_id = ?::uuid"
-                + " ORDER BY run_number", Integer.class, ap1)).containsExactly(1, 2, 3, 4);
+                + " ORDER BY run_number", Integer.class, ap1)).containsExactly(1, 2, 3, 4, 5);
     }
 
     // --- helpers ---

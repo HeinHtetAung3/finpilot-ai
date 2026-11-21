@@ -64,7 +64,7 @@ class InvoiceIT {
                 .containsExactly("AP-000003", "AP-000002", "AP-000001");
         JsonNode ap2 = page.get("items").get(1);
         assertThat(ap2.get("status").asString()).isEqualTo("DRAFT");
-        assertThat(ap2.get("matchStatus").asString()).isEqualTo("NOT_RUN");
+        assertThat(ap2.get("matchStatus").asString()).isEqualTo("EXCEPTION"); // seed v6 matched it once
         assertThat(ap2.get("totalAmount").asString()).isEqualTo("2142.00");
         assertThat(ap2.get("purchaseOrder").get("poNumber").asString()).isEqualTo("PO-000002");
         assertThat(ap2.get("supplier").get("supplierCode").asString()).isEqualTo("COPPER-02");
@@ -213,19 +213,20 @@ class InvoiceIT {
         String supplier = supplierId("COPPER-02");
         String po = poId("PO-000002");
         String updatedBody = body(supplier, po, "CF-88231", "EUR", "1080.00", "205.20", "1285.20",
-                line(lineId("PO-000002"), "Pallet transport", "6", "180"), 0L);
+                line(lineId("PO-000002"), "Pallet transport", "6", "180"), 1L); // seed v6 matched it: version 1
 
         Response updated = send("PUT", INVOICES + "/" + id, updatedBody);
         assertThat(updated.status()).isEqualTo(200);
-        assertThat(updated.jsonBody().get("version").asLong()).isEqualTo(1);
+        assertThat(updated.jsonBody().get("version").asLong()).isEqualTo(2);
+        assertThat(updated.jsonBody().get("matchStatus").asString()).isEqualTo("OUTDATED"); // WF-35
         assertThat(updated.jsonBody().get("linesTotal").asString()).isEqualTo("1080.00");
 
         Response stale = send("PUT", INVOICES + "/" + id, updatedBody);
         assertThat(stale.status()).isEqualTo(409);
         assertThat(code(stale)).isEqualTo("VERSION_CONFLICT");
         // Same content again with the current version: nothing changes, nothing is audited.
-        assertThat(send("PUT", INVOICES + "/" + id, updatedBody.replace("\"version\":0", "\"version\":1"))
-                .jsonBody().get("version").asLong()).isEqualTo(1);
+        assertThat(send("PUT", INVOICES + "/" + id, updatedBody.replace("\"version\":1", "\"version\":2"))
+                .jsonBody().get("version").asLong()).isEqualTo(2);
 
         JsonNode history = get(INVOICES + "/" + id + "/history").jsonBody();
         assertThat(history.findValuesAsString("action")).containsExactly("INVOICE_UPDATED");
@@ -258,8 +259,10 @@ class InvoiceIT {
     void listFilters() {
         assertThat(references("?status=DRAFT")).containsExactly("AP-000003", "AP-000002", "AP-000001");
         assertThat(references("?status=APPROVED")).isEmpty();
-        assertThat(references("?matchStatus=NOT_RUN&supplierId=" + supplierId("BLUEPEAK-03")))
-                .containsExactly("AP-000003", "AP-000001");
+        assertThat(references("?matchStatus=EXCEPTION&supplierId=" + supplierId("BLUEPEAK-03")))
+                .containsExactly("AP-000003");
+        assertThat(references("?matchStatus=MATCHED")).containsExactly("AP-000001");
+        assertThat(references("?matchStatus=NOT_RUN")).isEmpty();
         assertThat(references("?q=cf-882")).as("supplier number").containsExactly("AP-000002");
         assertThat(references("?q=000003")).as("reference").containsExactly("AP-000003");
         assertThat(references("?sort=reference,asc&size=2")).containsExactly("AP-000001", "AP-000002");

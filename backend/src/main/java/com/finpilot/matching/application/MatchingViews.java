@@ -32,6 +32,14 @@ public final class MatchingViews {
 
     public record Detail(UUID id, UUID invoiceId, String invoiceReference, int runNumber, int ruleVersion,
             BigDecimal priceTolerancePercent, int invoiceRevision, long invoiceVersion, String trigger,
-            String outcome, Instant checkedAt, Actor checkedBy, List<Line> lines, List<Discrepancy> discrepancies) {
+            String outcome, Instant checkedAt, Actor checkedBy, List<Line> lines, List<Discrepancy> discrepancies,
+            Integer exceptionsOpened, Integer exceptionsResolved) {
+
+        /** Only the response to a run reports its effect on exceptions; a stored run is read without it. */
+        Detail withExceptions(int opened, int resolved) {
+            return new Detail(id, invoiceId, invoiceReference, runNumber, ruleVersion, priceTolerancePercent,
+                    invoiceRevision, invoiceVersion, trigger, outcome, checkedAt, checkedBy, lines, discrepancies,
+                    opened, resolved);
+        }
     }
 }

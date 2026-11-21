@@ -331,7 +331,12 @@ Indexes: `(ws, matching_run_id)`.
 
 ---
 
-## Module H — Exceptions *(proposed)*
+## Module H — Exceptions *(implemented: V10)*
+
+Implementation notes (V10): exceptions also hold the latest explanation (`purchase_order_line_number`, `expected_value`,
+`actual_value`, `message`), refreshed by every run that still finds the issue, so the queue needs no read of the matching
+module; exceptions, their run references, the recurrence link and the events cascade with their draft or workspace (the
+one delete stays valid whichever cascade path PostgreSQL follows first). No assign endpoint yet (column and event type exist).
 
 ### `ap_exceptions`
 | Column | Type | Null | Default | Constraints | Purpose |
