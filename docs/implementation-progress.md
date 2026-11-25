@@ -1,6 +1,6 @@
 # FinPilot AI — Implementation Progress
 
-**Last verified:** 2026-11-25, against the repository after Phase 8 slice 1 (approvals backend). Status here is derived from the code, Git history and **test runs actually executed**; when this file
+**Last verified:** 2026-11-25, against the repository after Phase 8 slice 2 (approval screens). Status here is derived from the code, Git history and **test runs actually executed**; when this file
 and the repository disagree, the repository wins.
 
 Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritative, Phase 1–11).
@@ -9,8 +9,8 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 8 — approval workflow and audit history: slice 1 (approvals backend) implemented and tested. |
-| **Next recommended task** | Phase 8 slice 2: approval screens. |
+| **Current phase** | Phase 8 — approval workflow and audit history: slices 1 (backend) and 2 (approval screens) implemented and tested. |
+| **Next recommended task** | Phase 8 slice 3: audit history API and screen. |
 | **Blocked on** | — |
 
 ## Phase status
@@ -24,7 +24,7 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 5 — Purchase orders & goods receipts | ✅ Complete (signed off) | See Phase 5 table |
 | 6 — Invoice management | ✅ Complete (signed off) | See Phase 6 table |
 | 7 — Matching & exceptions | ✅ Complete (signed off) | See Phase 7 table |
-| 8 — Approvals & audit history | 🔄 In progress (slice 1 of 3) | See Phase 8 table |
+| 8 — Approvals & audit history | 🔄 In progress (slice 2 of 3) | See Phase 8 table |
 | 9–11 | ⏳ Not started | — |
 
 ### Phase 3 tasks
@@ -95,7 +95,7 @@ not depend on approvals; decision text stays on the decision, the audit records 
 | Task | Status | Implementation | Commit |
 |---|---|---|---|
 | 8.1 Approvals backend | ✅ | `V11__approvals.sql` (one pending request per invoice, one request per revision, one immutable decision per request, maker-checker by composite FK + CHECK); `approval` module on the contracts `InvoiceWorkflow` and `MatchingService.execute`; submit (SUBMIT run under PO → invoice locks, evidence), queue, detail, approve, reject; revise and payment-ready on the invoice; seed v7; isolation +7 endpoints | `c8238d4`, `a1e082b` |
-| 8.2 Approval screens | ⏳ | — | — |
+| 8.2 Approval screens | ✅ | `/app/approvals` queue (pending by default, status filter in the URL, who may decide per identity) with a pending badge in the navigation for approvers; `/app/approvals/:id` (invoice summary, note when the invoice was revised since, decision form, evidence run); "Approval" section on the invoice (submit with optional approver, blocked submission explained and its run shown, approval history, revise, payment-ready after confirmation); discard hidden for resubmittable drafts; own submissions keep the form so the server's maker-checker refusal can be seen (ui-design §5). The audit of a blocked submission no longer lists an unchanged match status | this commit |
 | 8.3 Audit history API and screen | ⏳ | — | — |
 
 Shared pieces added for every later module: `PageResponse` / `PageRequests` (paging envelope, sort allow-list),
@@ -115,7 +115,7 @@ correlation in logs and audit, per-session mutation rate limit.
 | Supplier acceptance (Phase 4 slice 1) | `SupplierIT`, isolation catalogue | CRUD, per-workspace uniqueness, optimistic locking, audit diffs, validation field errors, filter/search/sort/paging, approver read-only, manager allowed, no hard delete; B cannot read/update/(de)activate A's suppliers |
 | Reset & cleanup acceptance (3.6) | `WorkspaceResetIT`, `WorkspaceResetFailureIT`, `WorkspaceCleanupIT`, isolation catalogue | fresh workspace + same identity + rotated tokens; old ids 404; no extension of expiry; failure leaves everything unchanged; only due workspaces expired/deleted; overlapping run skips |
 | Seed acceptance (3.5) | `WorkspaceSeedIT`, `WorkspaceSeedFailureIT` | deterministic content across workspaces; failure rolls back everything; median seed **5 ms** (budget 300 ms); no non-example e-mail domains |
-| Frontend unit/component | `npm test` | **109 passed** (14 files; after Phase 7 slice 4) |
+| Frontend unit/component | `npm test` | **126 passed** (15 files; after Phase 8 slice 2; incl. `approvals.test.tsx` 17). One matching test timed out once under load before `asyncUtilTimeout` was raised to 3 s; later full runs passed |
 | Frontend static checks | `npm run typecheck`, `lint`, `format:check`, `build` | all OK |
 | Dependency audit (frontend runtime) | `npm audit --omit=dev` | 0 vulnerabilities (after adding TanStack Query 5.107, React Hook Form 7.92, Zod 4.6, @hookform/resolvers 7.0) |
 | Runtime (5, slice 3) | Browser against `finpilot_dev` via Vite | List shows 5 seeded POs with server totals; form lists only active suppliers; preview 3 × 0.1 = €0.30; saved as PO-000006 with server amount €0.30; 375 px: no page overflow on list and form; clean console after fresh load. Issue/cancel not clicked in the browser (native confirm dialog) — covered by component and backend tests |
@@ -126,6 +126,7 @@ correlation in logs and audit, per-session mutation rate limit.
 | Runtime (7, slice 3) | Browser against `finpilot_dev` via Vite | AP-000002 (seed-v5 workspace): "Matching has not run yet" → Run matching → "1 discrepancy", "1 exception opened", card "Billed more than received · M7" with expected 6.000 / found 10.000 and the next step; comparison row 10 / 10 / 6 / 0 / 6 / €180.00 / €180.00 with both quantity cells highlighted; "Exceptions of this invoice: 1 open, 0 resolved"; history "Matching run by Jordan Lee"; 375 px: no page overflow |
 | Runtime (7, slice 4) | Browser against `finpilot_dev` via Vite, full correction loop | Queue: "Billed more than received · Open" on AP-000002; detail → note added (timeline "Note by Jordan Lee (AP Clerk)"); Receive goods on PO-000002 → "All" (4) → GR-000005; invoice shows "Match outdated" (WF-24); Run matching → "Matched · 1 exception resolved by this run", "0 open, 1 resolved"; exception "Resolved because the data was corrected: matching run 2", timeline Opened → Note → Resolved; queue "No open exceptions"; 375 px: no page overflow on queue and detail |
 | Dev database | `flyway_schema_history` in `finpilot_dev` | V1–V11 applied, success (V5–V8 on 2026-11-16, V9–V10 on 2026-11-21, V11 on 2026-11-25 at backend restarts); demo start via Vite proxy returns 201 with seed version 7 |
+| Runtime (8, slice 2) | Browser against `finpilot_dev` via Vite, full manual flow | AP-000002 submit → "Not submitted: matching run 2 found a blocking issue", run 2 shown; AP-000001 submitted → pending; Morgan: badge 3, own AP-000005 → maker-checker message; switch to Sam → form without the message, rejected with reason, badge 2; AP-000001 approved, clerk marked it payment-ready (native confirm stubbed); AP-000005 revised → revision 2, outdated, no discard, old request notes the revision; 375 px: no page overflow on queue, request and invoice; console only the expected 401/422/409 |
 | Runtime (8, slice 1) | Approval API via Vite proxy against `finpilot_dev` | Queue AP-000004 (Jordan) and AP-000005 (Morgan); submit AP-000002 → `422 MATCHING_FAILED` with its SUBMIT run; submit AP-000001 → 201, evidence run 2 MATCHED; clerk approves → 403; Morgan on own AP-000005 → `409 SELF_APPROVAL_NOT_ALLOWED`, approves AP-000001 → 200, again → `409 INVALID_STATE`; Sam rejects AP-000005 (short reason 400, valid 200); AP-000001 → PAYMENT_READY; AP-000005 revise → revision 2 OUTDATED, discard → 409, resubmit → 201; history SUBMITTED → APPROVED → PAYMENT_READY with the comment's length only |
 | Runtime (7, slice 2) | Exception API via Vite proxy against `finpilot_dev` | New demo: open queue = `UNIT_PRICE_MISMATCH` on AP-000003 and `QUANTITY_EXCEEDS_RECEIPTS` on AP-000002 with their explanations; note added → timeline "OPENED by Matching (run 1) → NOTE_ADDED by Jordan Lee"; receiving the remaining 4 on PO-000002 and re-matching → run 2 MATCHED, 1 exception resolved (`DATA_CORRECTED`, run 2); open queue left with the price mismatch |
 | Runtime (7, slice 1) | Matching API via Vite proxy against `finpilot_dev` | AP-000001 (PO-000004) → MATCHED; AP-000002 (PO-000002) → EXCEPTION `QUANTITY_EXCEEDS_RECEIPTS` expected 6.000 actual 10.000; AP-000003 (PO-000003) → EXCEPTION `UNIT_PRICE_MISMATCH` expected 100.0000 actual 105.0000; list shows the new match statuses |
@@ -215,11 +216,12 @@ correlation in logs and audit, per-session mutation rate limit.
 | `7c1878b`, `2eb3470` | Exceptions backend (Phase 7 slice 2) |
 | `47d1132` | Matching screens (Phase 7 slice 3) |
 | `c46f36a` | Exception screens (Phase 7 slice 4) |
-| `c8238d4`, `a1e082b` | Approvals backend (Phase 8 slice 1) |
+| `c8238d4`, `a1e082b`, `d4a91d2` | Approvals backend (Phase 8 slice 1) |
+| *(next)* | Approval screens (Phase 8 slice 2) |
 
 ## Next recommended step
 
-**Phase 8 slice 2 — approval screens**, then slice 3 (audit history API and screen), then the Phase 8 sign-off.
+**Phase 8 slice 3 — audit history API and screen**, then the Phase 8 sign-off.
 
 Open item: the target seed also lists a `PAYMENT_READY` and a `REJECTED` invoice (business-workflows §5.1); seed v7
 does not create them.
@@ -227,4 +229,4 @@ does not create them.
 Open item: orphan files are possible only if an after-commit delete fails (logged as a count); a periodic sweep of
 storage folders without a workspace row is a candidate for Phase 10.
 
-Open item: the production JS bundle is 547 KB (Vite warns above 500 KB); route-level code splitting is a candidate for Phase 10.
+Open item: the production JS bundle is 650 KB (Vite warns above 500 KB); route-level code splitting is a candidate for Phase 10.

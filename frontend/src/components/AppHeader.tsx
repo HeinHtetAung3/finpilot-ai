@@ -1,5 +1,7 @@
 import { NavLink } from 'react-router';
 
+import { usePendingApprovalCount } from '../features/approvals/approvalQueries';
+import { useHasRole } from '../features/session/roles';
 import { useSession } from '../features/session/SessionContext';
 import { ActorSwitcher } from './ActorSwitcher';
 import { ConnectivityIndicator } from './ConnectivityIndicator';
@@ -9,6 +11,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 
 export function AppHeader() {
   const { state } = useSession();
+  const pendingApprovals = usePendingApprovalCount(useHasRole('APPROVER'));
 
   return (
     <header className="border-b border-slate-200 bg-white">
@@ -39,6 +42,18 @@ export function AppHeader() {
               </NavLink>
               <NavLink to="/app/exceptions" className={navClass}>
                 Exceptions
+              </NavLink>
+              <NavLink
+                to="/app/approvals"
+                className={navClass}
+                aria-label={pendingApprovals ? `Approvals, ${pendingApprovals} pending` : undefined}
+              >
+                Approvals
+                {pendingApprovals !== undefined && pendingApprovals > 0 && (
+                  <span className="ml-1.5 rounded-full bg-sky-100 px-1.5 py-0.5 text-xs text-sky-900">
+                    {pendingApprovals}
+                  </span>
+                )}
               </NavLink>
               <NavLink to="/app/workspace" className={navClass}>
                 Settings

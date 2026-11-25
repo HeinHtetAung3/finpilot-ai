@@ -167,6 +167,8 @@ class ApprovalIT {
         assertThat(invoiceStatus(ap2)).isEqualTo("DRAFT");
         assertThat(requestCount(ap2)).isZero();
         assertThat(auditActions(ap2)).containsExactly("INVOICE_SUBMISSION_BLOCKED");
+        assertThat(one("SELECT coalesce(changes::text, '') FROM audit_logs WHERE entity_id = ?::uuid", ap2))
+                .as("EXCEPTION before and after is not a change").doesNotContain("matchStatus");
     }
 
     @Test

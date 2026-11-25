@@ -64,7 +64,7 @@ export function WorkspaceHomePage() {
             Invoices
           </Link>{' '}
           — three drafts are seeded for the matching scenarios (clean, quantity above receipts,
-          price mismatch); try entering one as printed.
+          price mismatch); submit the clean one (AP-000001) or enter one as printed.
         </p>
         <p className="mt-1">
           <Link to="/app/exceptions" className="font-medium text-teal-700 hover:underline">
@@ -73,10 +73,17 @@ export function WorkspaceHomePage() {
           — matching already found two issues (quantity above receipts, price mismatch); fix the
           data and run matching again to clear them.
         </p>
+        <p className="mt-1">
+          <Link to="/app/approvals" className="font-medium text-teal-700 hover:underline">
+            Approvals
+          </Link>{' '}
+          — two invoices wait for a decision. Morgan (Finance Manager) submitted one of them, so
+          only Sam (Approver) can decide it.
+        </p>
         <h2 className="mt-4 font-semibold text-slate-800">Coming next</h2>
         <p className="mt-1">
-          Approvals and the audit view are being built in the next phase. This page will become the
-          finance dashboard once that data exists.
+          The workspace audit view comes next. This page will become the finance dashboard once that
+          data exists.
         </p>
       </section>
     </div>

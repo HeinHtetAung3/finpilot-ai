@@ -110,13 +110,15 @@ public class ApprovalService {
         int openExceptions = executed.exceptions().openAfter();
         if (!matched || openExceptions > 0) {
             String code = matched ? "OPEN_EXCEPTIONS" : "MATCHING_FAILED";
-            audit.record(AuditActor.of(principal), AuditEvent.of("INVOICE_SUBMISSION_BLOCKED", ENTITY_TYPE)
+            AuditEvent.Builder blocked = AuditEvent.of("INVOICE_SUBMISSION_BLOCKED", ENTITY_TYPE)
                     .entity(invoiceId, executed.invoiceReference())
                     .summary("Submission of " + executed.invoiceReference() + " blocked: matching run "
                             + executed.run().getRunNumber() + " found " + evidence.discrepancies().size()
-                            + " discrepanc" + (evidence.discrepancies().size() == 1 ? "y" : "ies"))
-                    .change("matchStatus", executed.previousStatus(), executed.run().getOutcome())
-                    .build());
+                            + " discrepanc" + (evidence.discrepancies().size() == 1 ? "y" : "ies"));
+            if (executed.previousStatus() != MatchStatus.valueOf(executed.run().getOutcome())) {
+                blocked.change("matchStatus", executed.previousStatus(), executed.run().getOutcome());
+            }
+            audit.record(AuditActor.of(principal), blocked.build());
             return SubmitOutcome.blocked(code, evidence);
         }
         Submitted submitted = createRequest(workspace, invoiceId, executed, principal.actorId(),

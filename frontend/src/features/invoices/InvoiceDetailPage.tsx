@@ -6,6 +6,7 @@ import { ApiError } from '../../lib/apiClient';
 import { compareAmounts, formatMoney, formatQuantity, sumAmounts } from '../../lib/decimal';
 import { describeApiError, problemCode } from '../../lib/problems';
 import type { Invoice } from '../../types/invoice';
+import { InvoiceApproval } from '../approvals/InvoiceApproval';
 import { MatchingSection } from '../matching/MatchingSection';
 import { useHasRole } from '../session/roles';
 import { InvoiceStatusBadge, MatchStatusBadge } from './InvoiceBadges';
@@ -15,13 +16,14 @@ import { INVOICE_STATUS_DISPLAY } from './invoiceStatus';
 
 /**
  * `/app/invoices/:id`: the invoice as printed, its lines with the PO lines they bill, a comparison of the server's
- * line total with the stated amounts, possible duplicates and the audit history. Drafts can be edited or discarded;
- * submitting for approval arrives with matching (Phase 7).
+ * line total with the stated amounts, possible duplicates, matching, the approval workflow and the audit history.
+ * Drafts can be edited; a draft that was never submitted can be discarded.
  */
 export function InvoiceDetailPage() {
   const { id = '' } = useParams();
   const invoice = useInvoice(id);
   const canManage = useHasRole('AP_CLERK');
+  const [blockedRunId, setBlockedRunId] = useState<string>();
 
   if (invoice.isPending) return <LoadingBlock label="Loading invoice…" />;
   if (invoice.isError) {
@@ -133,7 +135,13 @@ export function InvoiceDetailPage() {
       </section>
 
       <LinesAndTotals invoice={inv} />
-      <MatchingSection invoice={inv} canManage={canManage} />
+      {/* Remounted after a blocked submission, so it shows the run that blocked it. */}
+      <MatchingSection key={blockedRunId} invoice={inv} canManage={canManage} />
+      <InvoiceApproval
+        invoice={inv}
+        canManage={canManage}
+        onBlocked={(run) => setBlockedRunId(run.id)}
+      />
       <InvoiceDocuments invoice={inv} canManage={canManage} />
       <History invoiceId={inv.id} />
     </div>
@@ -274,18 +282,22 @@ function DraftActions({ invoice }: { invoice: Invoice }) {
         >
           Edit
         </Link>
-        <button
-          type="button"
-          onClick={() => void onDiscard()}
-          disabled={discard.isPending}
-          className="rounded-lg border border-rose-300 px-4 py-2 text-sm font-medium text-rose-800 hover:bg-rose-50 disabled:opacity-60"
-        >
-          Discard draft
-        </button>
+        {invoice.revision === 1 && (
+          <button
+            type="button"
+            onClick={() => void onDiscard()}
+            disabled={discard.isPending}
+            className="rounded-lg border border-rose-300 px-4 py-2 text-sm font-medium text-rose-800 hover:bg-rose-50 disabled:opacity-60"
+          >
+            Discard draft
+          </button>
+        )}
       </div>
-      <p className="text-xs text-slate-500">
-        Submitting for approval arrives with the approval workflow.
-      </p>
+      {invoice.revision > 1 && (
+        <p className="text-xs text-slate-500">
+          Submitted before, so it keeps its approval history and cannot be discarded.
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-sm text-rose-700">
           {error}
@@ -301,6 +313,12 @@ const ACTION_LABELS: Record<string, string> = {
   INVOICE_MATCHED: 'Matching run',
   INVOICE_DOCUMENT_ATTACHED: 'Document attached',
   INVOICE_DOCUMENT_REMOVED: 'Document removed',
+  INVOICE_SUBMITTED: 'Submitted',
+  INVOICE_SUBMISSION_BLOCKED: 'Submission blocked',
+  INVOICE_APPROVED: 'Approved',
+  INVOICE_REJECTED: 'Rejected',
+  INVOICE_REVISED: 'Revised',
+  INVOICE_PAYMENT_READY: 'Payment-ready',
 };
 
 function History({ invoiceId }: { invoiceId: string }) {

@@ -177,7 +177,7 @@ interface RunResultProps {
   effect?: { opened: number; resolved: number };
 }
 
-function RunResult({ result, currency, isLatest, effect }: RunResultProps) {
+export function RunResult({ result, currency, isLatest, effect }: RunResultProps) {
   const matched = result.outcome === 'MATCHED';
   const headerFindings = result.discrepancies.filter((d) => d.invoiceLine === null);
   const lineFindings = (line: number) => result.discrepancies.filter((d) => d.invoiceLine === line);

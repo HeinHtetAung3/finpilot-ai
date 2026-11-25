@@ -1,5 +1,7 @@
 import type { RouteObject } from 'react-router';
 
+import { ApprovalDetailPage } from '../features/approvals/ApprovalDetailPage';
+import { ApprovalsListPage } from '../features/approvals/ApprovalsListPage';
 import { DemoEntryPage } from '../features/session/DemoEntryPage';
 import { RequireSession } from '../features/session/RequireSession';
 import { WorkspaceHomePage } from '../features/session/WorkspaceHomePage';
@@ -56,6 +58,8 @@ export const routes: RouteObject[] = [
           { path: 'invoices/:id/edit', element: <InvoiceEditPage /> },
           { path: 'exceptions', element: <ExceptionsListPage /> },
           { path: 'exceptions/:id', element: <ExceptionDetailPage /> },
+          { path: 'approvals', element: <ApprovalsListPage /> },
+          { path: 'approvals/:id', element: <ApprovalDetailPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },
