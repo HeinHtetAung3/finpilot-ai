@@ -10,7 +10,7 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | | |
 |---|---|
 | **Current phase** | Phase 9 — AI extraction and finance assistant: slices 1 (extraction backend with the demo reader) and 2 (extraction screens) implemented and tested. |
-| **Next recommended task** | Phase 9 slice 3: provider cost/quality comparison, then the chosen provider. |
+| **Next recommended task** | Phase 9 slice 3: your provider choice from [ai-provider-comparison.md](ai-provider-comparison.md), then the provider behind `ExtractionProvider`. |
 | **Blocked on** | The AI provider choice (BD-19) and approval of its dependency and key. |
 
 ## Phase status
@@ -110,7 +110,7 @@ its reservation because it may still be billed; no database transaction is open 
 |---|---|---|---|
 | 9.1 Extraction backend | ✅ | `V12__ai_extraction.sql`; `ai` module: `ExtractionProvider` (BD-19) with `DemoExtractionProvider`, strict `ExtractionSchema` v1, `AiUsage` quotas and daily budget, `ExtractionService` (reserve → call → record; confirm → draft through `InvoiceService`, discard), per-field review by comparison, sandboxed preview; samples from `scripts/generate_ai_samples.py`; isolation +8 endpoints | `2f67ffb` |
 | 9.2 Extraction screens | ✅ | `/app/extractions` (samples, upload, quota, unavailable and refused states, readings); `/app/extractions/:id` (document beside the invoice form filled with what was read, notes per field, Confirm disabled until every low/unknown value is ticked, discard, results after review, read-only for approvers); exact-match linking of supplier, order and lines; demo reader labelled as not AI; source on the invoice, audit labels and links; shared `DocumentPreview` (PDF without sidebar, fitted to width) and upload rules; Prettier `endOfLine: auto` (Windows checkouts are CRLF) | this commit |
-| 9.3 Real provider (after the cost/quality comparison) | ⏳ | — | — |
+| 9.3 Real provider | ⏳ comparison written; choice open (BD-19) | `docs/ai-provider-comparison.md` | — |
 | 9.4 Discrepancy explanations | ⏳ | — | — |
 | 9.5 Finance assistant | ⏳ | — | — |
 
@@ -240,7 +240,7 @@ correlation in logs and audit, per-session mutation rate limit.
 | `b7f1427` | Approval screens (Phase 8 slice 2) |
 | `0c30a13`, `7fadf14` | Audit history (Phase 8 slice 3), sign-off |
 | `2f67ffb`, `5596cb2` | Extraction backend (Phase 9 slice 1) |
-| *(next)* | Extraction screens (Phase 9 slice 2) |
+| `8880ae4` | Extraction screens (Phase 9 slice 2) |
 
 ## Next recommended step
 

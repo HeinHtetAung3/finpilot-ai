@@ -365,7 +365,7 @@ All names are invented, all e-mails use `example.com`, and all amounts are synth
 | BD-16 | Demo lifetimes | Session idle 60 min, absolute 4 h; workspace deleted 1 h after expiry; cap 300 active workspaces |
 | BD-17 | Document preview | Serve PDF/PNG/JPEG previews inline with `Content-Security-Policy: sandbox` and `nosniff` (download stays `attachment`) |
 | BD-18 | Price tolerance storage | Each matching result stores the tolerance it used (0.00% in MVP), so future policy changes stay explainable |
-| BD-19 | AI provider | Chosen in Phase 9 after a cost/quality comparison; the code only depends on a provider interface |
+| BD-19 | AI provider | Chosen in Phase 9 after a cost/quality comparison ([ai-provider-comparison.md](ai-provider-comparison.md), choice open); the code only depends on a provider interface |
 
 ## 7. Differences from the baseline documents
 
