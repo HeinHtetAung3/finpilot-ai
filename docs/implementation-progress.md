@@ -9,9 +9,9 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 8 — approval workflow and audit history: all slices implemented and verified; **awaiting your sign-off**. |
-| **Next recommended task** | Phase 9 per development-roadmap.md (AI invoice extraction and finance assistant), after sign-off. |
-| **Blocked on** | Your Phase 8 sign-off (major-phase gate). |
+| **Current phase** | Phase 8 — approval workflow and audit history: complete, signed off 2026-11-25. |
+| **Next recommended task** | Phase 9 per development-roadmap.md (AI invoice extraction and finance assistant). |
+| **Blocked on** | Your go-ahead for Phase 9, and the AI provider choice (BD-19). |
 
 ## Phase status
 
@@ -24,7 +24,7 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 5 — Purchase orders & goods receipts | ✅ Complete (signed off) | See Phase 5 table |
 | 6 — Invoice management | ✅ Complete (signed off) | See Phase 6 table |
 | 7 — Matching & exceptions | ✅ Complete (signed off) | See Phase 7 table |
-| 8 — Approvals & audit history | ✅ Implemented — awaiting sign-off | See Phase 8 table |
+| 8 — Approvals & audit history | ✅ Complete (signed off) | See Phase 8 table |
 | 9–11 | ⏳ Not started | — |
 
 ### Phase 3 tasks
@@ -219,11 +219,11 @@ correlation in logs and audit, per-session mutation rate limit.
 | `c46f36a` | Exception screens (Phase 7 slice 4) |
 | `c8238d4`, `a1e082b`, `d4a91d2` | Approvals backend (Phase 8 slice 1) |
 | `b7f1427` | Approval screens (Phase 8 slice 2) |
-| *(next)* | Audit history (Phase 8 slice 3) |
+| `0c30a13` | Audit history (Phase 8 slice 3) |
 
 ## Next recommended step
 
-**Close Phase 8 (your sign-off), then Phase 9** — AI invoice extraction and finance assistant (provider choice BD-19 is
+**Phase 9** — AI invoice extraction and finance assistant (provider choice BD-19 is
 due at its start).
 
 Open item: the target seed also lists a `PAYMENT_READY` and a `REJECTED` invoice (business-workflows §5.1); seed v7
