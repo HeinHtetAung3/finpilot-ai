@@ -82,7 +82,7 @@ public class InvoiceMatching {
         InvoiceEntity i = load(workspaceId, invoiceId, true);
         if (i.getStatus() != InvoiceStatus.DRAFT) {
             throw ApiException.conflict("INVALID_STATE",
-                    "Only a draft invoice can be matched; the last result of a submitted invoice is frozen.");
+                    "Only a draft invoice can be matched or submitted; the last result of a submitted invoice is frozen.");
         }
         return new MatchableInvoice(i.getId(), i.getReference(), i.getSupplierId(), i.getPurchaseOrderId(),
                 i.getCurrency().name(), i.getSupplierInvoiceNumberNormalized(), i.getSubtotalAmount(),

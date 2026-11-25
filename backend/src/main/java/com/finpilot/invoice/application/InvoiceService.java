@@ -169,7 +169,7 @@ public class InvoiceService {
     @Transactional
     @PreAuthorize(Roles.AP_CLERK)
     public void discardDraft(DemoPrincipal principal, UUID id) {
-        InvoiceEntity invoice = load(principal, id);
+        InvoiceEntity invoice = lock(principal, id); // serialised with a concurrent submission
         requireDraft(invoice, "Only a draft invoice can be discarded.");
         if (invoice.getRevision() > 1) {
             // WF-31: a revised draft has approval history (requests, decisions) that must stay.

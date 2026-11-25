@@ -33,7 +33,7 @@ tested against `finpilot_test` and committed in its own roadmap slice, and only 
 | V8 | `invoices`, `invoice_items`, `invoice_documents`; seed version 5 row | 6 | Applied (Phase 6 slice 1) |
 | V9 | `matching_rule_versions` (seeded v1), `matching_runs`, `matching_line_results`, `matching_discrepancies` | 7 | Applied (Phase 7 slice 1) |
 | V10 | `ap_exceptions`, `ap_exception_events`; seed version 6 row | 7 | Applied (Phase 7 slice 2) |
-| V11 | `approval_requests`, `approval_decisions` | 9 | Planned |
+| V11 | `approval_requests`, `approval_decisions`; seed version 7 row | 8 | Committed (Phase 8 slice 1); applied to `finpilot_test` only |
 | V12 | `ai_extraction_runs`, `ai_extracted_fields`, `ai_usage_records` | 10 | Planned |
 | V13 | `ai_conversations`, `ai_messages` | 10+ | **Optional**: only if D-L1 is reversed |
 

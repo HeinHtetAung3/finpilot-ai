@@ -1,6 +1,6 @@
 # FinPilot AI — Implementation Progress
 
-**Last verified:** 2026-11-16, against the repository after Phase 7 slice 4 (exception screens). Status here is derived from the code, Git history and **test runs actually executed**; when this file
+**Last verified:** 2026-11-25, against the repository after Phase 8 slice 1 (approvals backend). Status here is derived from the code, Git history and **test runs actually executed**; when this file
 and the repository disagree, the repository wins.
 
 Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritative, Phase 1–11).
@@ -9,9 +9,9 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 7 — three-way matching and exceptions: all slices implemented and verified; **awaiting your sign-off**. |
-| **Next recommended task** | Phase 8 per development-roadmap.md (approval workflow and audit history), after sign-off. |
-| **Blocked on** | Your Phase 7 sign-off (major-phase gate). |
+| **Current phase** | Phase 8 — approval workflow and audit history: slice 1 (approvals backend) implemented and tested. |
+| **Next recommended task** | Phase 8 slice 2: approval screens. |
+| **Blocked on** | — |
 
 ## Phase status
 
@@ -23,8 +23,9 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 4 — Supplier management | ✅ Complete (signed off) | See Phase 4 table |
 | 5 — Purchase orders & goods receipts | ✅ Complete (signed off) | See Phase 5 table |
 | 6 — Invoice management | ✅ Complete (signed off) | See Phase 6 table |
-| 7 — Matching & exceptions | ✅ Implemented — awaiting sign-off | See Phase 7 table |
-| 8–11 | ⏳ Not started | — |
+| 7 — Matching & exceptions | ✅ Complete (signed off) | See Phase 7 table |
+| 8 — Approvals & audit history | 🔄 In progress (slice 1 of 3) | See Phase 8 table |
+| 9–11 | ⏳ Not started | — |
 
 ### Phase 3 tasks
 
@@ -84,6 +85,19 @@ endpoint yet.
 | 7.3 Matching screens | ✅ | "Three-way matching" section on the invoice detail: Run matching (clerks, drafts; 409 explained), result banner (run, rules version, tolerance, checked by; exceptions opened/resolved by this run), findings with plain-language title, rule, line references, expected vs found and next step, per-line comparison invoiced / ordered / received / billed elsewhere / available / prices with the cells of each finding highlighted, outdated hint, the invoice's open and resolved exceptions, run history with earlier runs viewable; history label for matching runs | this commit |
 | 7.4 Exception screens | ✅ | `/app/exceptions` work queue (open by default, status and reason filters in the URL, explanation, invoice link, note count, empty state); `/app/exceptions/:id` (what matching found, expected vs found, next step, opened / last found / resolved runs, recurrence link, timeline, "Add an investigation note" for clerks, no resolve button); links from the invoice's exception list; nav and home links | this commit |
 
+### Phase 8 tasks
+
+Decisions taken at the start of Phase 8: a blocked submission commits its SUBMIT run and answers 422 with the result;
+an assigned approver (optional) restricts who may decide; revise marks the match `OUTDATED`; a draft with revision > 1
+cannot be discarded; approval history is read through `GET /approval-requests?invoiceId=` so the invoice module does
+not depend on approvals; decision text stays on the decision, the audit records its length.
+
+| Task | Status | Implementation | Commit |
+|---|---|---|---|
+| 8.1 Approvals backend | ✅ | `V11__approvals.sql` (one pending request per invoice, one request per revision, one immutable decision per request, maker-checker by composite FK + CHECK); `approval` module on the contracts `InvoiceWorkflow` and `MatchingService.execute`; submit (SUBMIT run under PO → invoice locks, evidence), queue, detail, approve, reject; revise and payment-ready on the invoice; seed v7; isolation +7 endpoints | `c8238d4`, this commit |
+| 8.2 Approval screens | ⏳ | — | — |
+| 8.3 Audit history API and screen | ⏳ | — | — |
+
 Shared pieces added for every later module: `PageResponse` / `PageRequests` (paging envelope, sort allow-list),
 `CurrencyCode`, `@ExampleDomainEmail`.
 
@@ -91,12 +105,13 @@ Also delivered in Phase 3 (from the security design): append-only audit trail wr
 per-workspace document numbering, idempotency keys, RFC 9457 errors with `code` + `requestId`, request-id
 correlation in logs and audit, per-session mutation rate limit.
 
-## Verified tests (run 2026-11-16 on Windows, local PostgreSQL 18.7)
+## Verified tests (last run 2026-11-25 on Windows, local PostgreSQL 18.7)
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend unit + web slice | `mvnw verify` (Surefire) | **133 passed**, 0 failed (after Phase 7 slice 1; incl. `MatchingEngineTest` 15) |
-| Backend PostgreSQL integration | `mvnw verify` (Failsafe, `finpilot_test`) | **210 passed**, 0 failed (after Phase 7 slice 2; incl. `ExceptionIT` 8, `MatchingIT` 10, isolation 63) |
+| Backend unit + web slice | `mvnw verify` (Surefire) | **133 passed**, 0 failed (after Phase 8 slice 1; incl. `MatchingEngineTest` 15) |
+| Backend PostgreSQL integration | `mvnw verify` (Failsafe, `finpilot_test`) | **240 passed**, 0 failed (after Phase 8 slice 1; incl. `ApprovalIT` 20, `ExceptionIT` 8, `MatchingIT` 10, isolation 73) |
+| Approval acceptance (Phase 8 slice 1) | `ApprovalIT`; temporary code breaks | Maker-checker in service and database, blocked submissions, routing, roles, reject → revise → resubmit, payment-ready, four races. Confirmed that tests fail without the self-approval check, without the invoice/request locks and without the PO lock |
 | Supplier acceptance (Phase 4 slice 1) | `SupplierIT`, isolation catalogue | CRUD, per-workspace uniqueness, optimistic locking, audit diffs, validation field errors, filter/search/sort/paging, approver read-only, manager allowed, no hard delete; B cannot read/update/(de)activate A's suppliers |
 | Reset & cleanup acceptance (3.6) | `WorkspaceResetIT`, `WorkspaceResetFailureIT`, `WorkspaceCleanupIT`, isolation catalogue | fresh workspace + same identity + rotated tokens; old ids 404; no extension of expiry; failure leaves everything unchanged; only due workspaces expired/deleted; overlapping run skips |
 | Seed acceptance (3.5) | `WorkspaceSeedIT`, `WorkspaceSeedFailureIT` | deterministic content across workspaces; failure rolls back everything; median seed **5 ms** (budget 300 ms); no non-example e-mail domains |
@@ -198,13 +213,15 @@ correlation in logs and audit, per-session mutation rate limit.
 | `343abe8`, `dcc275d` | Matching engine (Phase 7 slice 1) |
 | `7c1878b`, `2eb3470` | Exceptions backend (Phase 7 slice 2) |
 | `47d1132` | Matching screens (Phase 7 slice 3) |
-| *(next)* | Exception screens (Phase 7 slice 4) |
+| `c46f36a` | Exception screens (Phase 7 slice 4) |
+| `c8238d4`, *(next)* | Approvals backend (Phase 8 slice 1) |
 
 ## Next recommended step
 
-**Close Phase 7 (your sign-off), then Phase 8** — approval workflow and audit history: `V11` approval requests and
-decisions (maker-checker in the database), submit (re-runs matching with trigger SUBMIT under the PO → invoice lock and
-reserves received quantity), approve / reject with reason, revise, payment-ready, approval queue, audit history view.
+**Phase 8 slice 2 — approval screens**, then slice 3 (audit history API and screen), then the Phase 8 sign-off.
+
+Open item: the target seed also lists a `PAYMENT_READY` and a `REJECTED` invoice (business-workflows §5.1); seed v7
+does not create them.
 
 Open item: orphan files are possible only if an after-commit delete fails (logged as a count); a periodic sweep of
 storage folders without a workspace row is a candidate for Phase 10.

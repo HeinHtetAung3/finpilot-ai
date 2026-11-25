@@ -242,9 +242,9 @@ visitors ahead of UTC → otherwise `422 INVALID_RECEIVED_DATE`), `notes?` (≤ 
 |---|---|---|---|
 | GET | `/invoices?status=&matchStatus=&supplierId=&q=&page=&size=&sort=` | Any | List |
 | POST | `/invoices` | C | Create `DRAFT` |
-| GET | `/invoices/{id}` | Any | Detail: lines, latest matching result, open exceptions, approval history, documents |
+| GET | `/invoices/{id}` | Any | Detail: lines, documents, possible duplicates. Matching results, exceptions and approval history have their own endpoints (filter by invoice) |
 | PUT | `/invoices/{id}` | C | Replace header + lines (`DRAFT` only, `version`) |
-| DELETE | `/invoices/{id}` | C | Discard draft. **204** |
+| DELETE | `/invoices/{id}` | C | Discard draft. **204**; revision > 1 (has approval history) → `409 INVALID_STATE` |
 | GET | `/invoices/{id}/history` | Any | Audit history of the invoice, oldest first (actor snapshot, action, allow-listed changes) |
 | POST | `/invoices/{id}/documents` | C | Upload (multipart `file`). **201** |
 | GET | `/invoices/{id}/documents/{documentId}/content` | Any | Download (attachment, nosniff) |
@@ -335,13 +335,20 @@ on open or resolved exceptions; the audit records the action and length, not the
 
 | Method | Path | Role | Purpose |
 |---|---|---|---|
-| POST | `/invoices/{id}/submit` | C | Re-run matching in the same transaction; if `MATCHED` → create `PENDING` request. If not → `422 MATCHING_FAILED` with the result |
-| GET | `/approval-requests?status=&page=&size=&sort=` | Any | Queue (default `PENDING`, oldest first) |
+| POST | `/invoices/{id}/submit` | C | `{ "assignedApproverId"? }`. Re-run matching in the same transaction; if `MATCHED` → create `PENDING` request (**201**). If not → `422 MATCHING_FAILED` with the result |
+| GET | `/approval-requests?status=&invoiceId=&page=&size=&sort=` | Any | Queue (default `PENDING`, `ALL` for every status, oldest first); `invoiceId` gives one invoice's approval history |
 | GET | `/approval-requests/{id}` | Any | Request, invoice summary, evidence (matching result), decision |
 | POST | `/approval-requests/{id}/approve` | A | `{ "comment"?: "≤ 500" }` |
 | POST | `/approval-requests/{id}/reject` | A | `{ "reason": "10–500 chars" }` |
 
-Errors: `409 SELF_APPROVAL_NOT_ALLOWED`, `409 INVALID_STATE` (already decided), `422 OPEN_EXCEPTIONS`.
+Errors: `409 SELF_APPROVAL_NOT_ALLOWED`, `409 INVALID_STATE` (already decided), `422 OPEN_EXCEPTIONS`,
+`403 NOT_ASSIGNED_APPROVER`, `422 INVALID_APPROVER`, `409 DUPLICATE_INVOICE` (database backstop behind rule M10).
+
+Implemented (Phase 8 slice 1): a blocked submission **commits** its SUBMIT run and exceptions, stays `DRAFT` and
+returns the run as `matchingResult` in the 422 problem. The assigned approver must be another identity of the
+workspace with the APPROVER role; it is checked before matching runs. Decisions check, in this order: still pending,
+decider ≠ submitter, assigned approver. Summaries carry `canDecide` / `blockedReason` (`DECIDED`, `NOT_APPROVER`,
+`OWN_SUBMISSION`, `ASSIGNED_TO_OTHER`) as display hints only. The detail adds `evidence`, the frozen SUBMIT run.
 
 ### 3.10 Audit (BR-10)
 
@@ -397,7 +404,7 @@ their own submissions.
 | Receipts | `GOODS_RECEIVED` |
 | Invoices | `INVOICE_CREATED`, `INVOICE_UPDATED`, `INVOICE_DRAFT_DISCARDED`, `INVOICE_DOCUMENT_UPLOADED`, `INVOICE_REVISED`, `INVOICE_PAYMENT_READY` |
 | Matching / exceptions | `MATCHING_RUN`, `EXCEPTION_OPENED`, `EXCEPTION_RESOLVED`, `EXCEPTION_NOTE_ADDED` |
-| Approval | `INVOICE_SUBMITTED`, `INVOICE_APPROVED`, `INVOICE_REJECTED` |
+| Approval | `INVOICE_SUBMITTED`, `INVOICE_SUBMISSION_BLOCKED`, `INVOICE_APPROVED`, `INVOICE_REJECTED` (reason / comment length only; the text stays on the decision) |
 
 Audit rows are written in the **same transaction** as the change. If the change rolls back, so does its
 audit, and an audit write failure fails the request. This is consistency over decoupling; asynchronous

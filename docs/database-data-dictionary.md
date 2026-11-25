@@ -376,7 +376,10 @@ Indexes: `(ws, exception_id, occurred_at)`. Trigger: reject `UPDATE`.
 
 ---
 
-## Module I — Approvals *(proposed)*
+## Module I — Approvals *(implemented: V11)*
+
+Implementation notes (V11): requests cascade with their invoice and evidence run, decisions with their request. This
+only serves whole-workspace cleanup: the application never deletes an invoice that has approval history (WF-31).
 
 ### `approval_requests`
 | Column | Type | Null | Default | Constraints | Purpose |

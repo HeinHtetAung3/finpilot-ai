@@ -213,11 +213,11 @@ public class ApprovalService {
         AuditEvent.Builder event = AuditEvent.of(approved ? "INVOICE_APPROVED" : "INVOICE_REJECTED", ENTITY_TYPE)
                 .entity(invoiceId, invoice.reference())
                 .summary("Invoice " + invoice.reference() + " (revision " + invoice.revision() + ") "
-                        + (approved ? "approved" : "rejected"))
+                        + (approved ? "approved" : "rejected")
+                        // The free text stays on the immutable decision; the audit only says it exists (BR-10).
+                        + (reason == null ? "" : approved ? " with a comment (" + reason.length() + " characters)"
+                                : " with a reason (" + reason.length() + " characters)"))
                 .change("status", "PENDING_APPROVAL", approved ? "APPROVED" : "REJECTED");
-        if (reason != null) {
-            event.change(approved ? "comment" : "reason", null, reason);
-        }
         audit.record(AuditActor.of(principal), event.build());
         return get(workspace, principal, requestId);
     }
