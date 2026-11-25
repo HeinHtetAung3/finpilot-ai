@@ -455,7 +455,7 @@ class ExtractionIT {
 
     private List<String> auditActions() {
         return jdbc.queryForList("SELECT action FROM audit_logs WHERE workspace_id = ? AND action NOT IN"
-                + " ('WORKSPACE_SEEDED', 'SESSION_STARTED') ORDER BY occurred_at", String.class, workspace);
+                + " ('WORKSPACE_SEEDED', 'SESSION_STARTED') ORDER BY occurred_at, seq", String.class, workspace);
     }
 
     private String one(String sql, Object... args) {

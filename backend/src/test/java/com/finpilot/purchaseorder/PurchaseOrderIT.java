@@ -328,7 +328,7 @@ class PurchaseOrderIT {
 
     private List<String> audit(String entityId) {
         return jdbc.queryForList("SELECT action FROM audit_logs WHERE entity_type = 'PURCHASE_ORDER'"
-                + " AND entity_id = ?::uuid ORDER BY occurred_at", String.class, entityId);
+                + " AND entity_id = ?::uuid ORDER BY occurred_at, seq", String.class, entityId);
     }
 
     private static String code(Response response) {

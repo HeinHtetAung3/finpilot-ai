@@ -619,7 +619,7 @@ class ApprovalIT {
 
     private List<String> auditActions(String invoiceId) {
         return jdbc.queryForList("SELECT action FROM audit_logs WHERE entity_type = 'INVOICE'"
-                + " AND entity_id = ?::uuid ORDER BY occurred_at", String.class, invoiceId);
+                + " AND entity_id = ?::uuid ORDER BY occurred_at, seq", String.class, invoiceId);
     }
 
     /** Everything the audit stored about the invoice, as text. */

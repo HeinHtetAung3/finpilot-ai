@@ -4,10 +4,12 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -32,6 +34,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.finpilot.ai.application.ExtractionStore.Run;
 import com.finpilot.ai.application.ExtractionStore.StoredField;
+import com.finpilot.ai.domain.ConsistencyChecks;
 import com.finpilot.ai.domain.ExtractionSchema;
 import com.finpilot.ai.domain.FieldReview;
 import com.finpilot.ai.provider.ExtractionProvider;
@@ -57,8 +60,10 @@ import com.finpilot.invoice.application.InvoiceService;
 import com.finpilot.invoice.application.InvoiceService.ImportedDraft;
 import com.finpilot.invoice.domain.DocumentFiles;
 import com.finpilot.invoice.domain.InvoiceDraft;
+import com.finpilot.purchaseorder.application.PurchaseOrderDirectory;
 import com.finpilot.security.DemoPrincipal;
 import com.finpilot.security.Roles;
+import com.finpilot.supplier.application.SupplierDirectory;
 
 import jakarta.annotation.PreDestroy;
 
@@ -88,6 +93,8 @@ public class ExtractionService {
     private final DocumentStorage storage;
     private final InvoiceService invoices;
     private final InvoiceMatching invoiceRefs;
+    private final SupplierDirectory suppliers;
+    private final PurchaseOrderDirectory orders;
     private final ActorDirectory actors;
     private final AuditService audit;
     private final AiProperties properties;
@@ -99,7 +106,8 @@ public class ExtractionService {
 
     public ExtractionService(ObjectProvider<ExtractionProvider> provider, SampleDocuments samples,
             ExtractionStore store, AiUsage usage, DocumentStorage storage, InvoiceService invoices,
-            InvoiceMatching invoiceRefs, ActorDirectory actors, AuditService audit, AiProperties properties,
+            InvoiceMatching invoiceRefs, SupplierDirectory suppliers, PurchaseOrderDirectory orders,
+            ActorDirectory actors, AuditService audit, AiProperties properties,
             DocumentProperties documentProperties, TransactionTemplate tx, Clock clock) {
         this.provider = Optional.ofNullable(provider.getIfAvailable());
         this.samples = samples;
@@ -108,6 +116,8 @@ public class ExtractionService {
         this.storage = storage;
         this.invoices = invoices;
         this.invoiceRefs = invoiceRefs;
+        this.suppliers = suppliers;
+        this.orders = orders;
         this.actors = actors;
         this.audit = audit;
         this.properties = properties;
@@ -242,7 +252,12 @@ public class ExtractionService {
             case REFUSED -> Result.failure("FAILED", "REFUSED",
                     "The reader declined this document. Enter the invoice manually.", problem.usage(), latencyMs);
             case TRUNCATED -> Result.failure("FAILED", "TRUNCATED",
+                    "The reading was incomplete. Enter the invoice manually.", problem.usage(), latencyMs);
+            case TOO_LONG -> Result.failure("FAILED", "TOO_LONG",
                     "The document is too long to read. Enter the invoice manually.", problem.usage(), latencyMs);
+            case UNREADABLE -> Result.failure("FAILED", "UNREADABLE",
+                    "The reader could not process this document (damaged or password protected?). Enter it manually.",
+                    problem.usage(), latencyMs);
             case UNAVAILABLE -> Result.failure("FAILED", "AI_UNAVAILABLE",
                     "Document reading is not available right now. Enter the invoice manually.", problem.usage(),
                     latencyMs);
@@ -252,7 +267,7 @@ public class ExtractionService {
     private void finish(UUID workspace, UUID runId, Started started, Result result) {
         Instant now = clock.instant();
         if (result.fields() != null) {
-            store.succeed(workspace, runId, result.fields(), now);
+            store.succeed(workspace, runId, checked(workspace, result.fields(), now), now);
             usage.complete(started.usageId(), "SUCCEEDED", result.usage(), result.latencyMs());
             return;
         }
@@ -265,6 +280,21 @@ public class ExtractionService {
             usage.endedWithUnknownUsage(started.usageId(), result.status(), result.latencyMs());
         }
         removeContent(workspace, started.documentId(), started.storageKey(), now);
+    }
+
+    /** Confidence can only go down here: a reading that contradicts itself or our records must be looked at. */
+    private List<ExtractionSchema.Field> checked(UUID workspace, List<ExtractionSchema.Field> fields, Instant now) {
+        String supplier = value(fields, "supplierName");
+        String order = value(fields, "purchaseOrderNumber");
+        return ConsistencyChecks.apply(fields, new ConsistencyChecks.KnownRecords(
+                supplier == null || suppliers.existsNamed(workspace, supplier),
+                order == null || orders.existsNumbered(workspace, order)),
+                now.atZone(ZoneOffset.UTC).toLocalDate());
+    }
+
+    private static String value(List<ExtractionSchema.Field> fields, String path) {
+        return fields.stream().filter(f -> f.path().equals(path)).map(ExtractionSchema.Field::value)
+                .filter(Objects::nonNull).findFirst().orElse(null);
     }
 
     // --- review ---

@@ -1,6 +1,6 @@
 # AI Provider Comparison (BD-19)
 
-**Status:** For decision. Prices and terms were read on 2026-11-25 from the providers' own pages (sources at the end).
+**Status:** Decided on 2026-11-25: **Claude Haiku 5.5** with the official Java SDK (`anthropic-java` 3.8.0). Prices and terms were read on 2026-11-25 from the providers' own pages (sources at the end).
 **No provider was called**: accuracy on our documents is *not* measured yet, see [Test plan](#test-plan).
 
 **Conflict of interest:** this comparison was written by Claude, which Anthropic makes. Two candidates tie on price; check
@@ -91,7 +91,9 @@ with high confidence** counts worst. Pass: no schema failures, injected text nev
 on clear documents, and no wrong value reported with high confidence on those. Estimated cost with Haiku or Luna: under
 $0.10 for 30 calls; with Sonnet or Sol: about $0.80.
 
-Each run costs real money and needs your key and approval first.
+Each run costs real money and needs your key and approval first. Run it with
+`./mvnw test -Dtest=ClaudeLiveEvaluation -Dfinpilot.live-ai=true` in `backend` (`ANTHROPIC_API_KEY` from the environment or
+`.env`). It stops at USD 0.25.
 
 ## Sources
 

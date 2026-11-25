@@ -1,6 +1,6 @@
 # FinPilot AI — Implementation Progress
 
-**Last verified:** 2026-11-25, against the repository after Phase 9 slice 2 (extraction screens). Status here is derived from the code, Git history and **test runs actually executed**; when this file
+**Last verified:** 2026-11-25, against the repository after Phase 9 slice 3 (Claude reader, not switched on). Status here is derived from the code, Git history and **test runs actually executed**; when this file
 and the repository disagree, the repository wins.
 
 Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritative, Phase 1–11).
@@ -9,9 +9,9 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 9 — AI extraction and finance assistant: slices 1 (extraction backend with the demo reader) and 2 (extraction screens) implemented and tested. |
-| **Next recommended task** | Phase 9 slice 3: your provider choice from [ai-provider-comparison.md](ai-provider-comparison.md), then the provider behind `ExtractionProvider`. |
-| **Blocked on** | The AI provider choice (BD-19) and approval of its dependency and key. |
+| **Current phase** | Phase 9 — AI extraction and finance assistant: slices 1 (extraction backend), 2 (screens) and 3 (Claude reader) implemented; the Claude reader is tested against simulated answers only and **not switched on**. |
+| **Next recommended task** | Live test of the Claude reader (about 30 paid calls, stops at USD 0.25), then slice 4: discrepancy explanations. |
+| **Blocked on** | Your API key in `.env` and approval for the live test. |
 
 ## Phase status
 
@@ -25,7 +25,7 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 6 — Invoice management | ✅ Complete (signed off) | See Phase 6 table |
 | 7 — Matching & exceptions | ✅ Complete (signed off) | See Phase 7 table |
 | 8 — Approvals & audit history | ✅ Complete (signed off) | See Phase 8 table |
-| 9 — AI extraction & assistant | 🔄 In progress (slice 2 of 5) | See Phase 9 table |
+| 9 — AI extraction & assistant | 🔄 In progress (slice 3 of 5) | See Phase 9 table |
 | 10–11 | ⏳ Not started | — |
 
 ### Phase 3 tasks
@@ -110,7 +110,7 @@ its reservation because it may still be billed; no database transaction is open 
 |---|---|---|---|
 | 9.1 Extraction backend | ✅ | `V12__ai_extraction.sql`; `ai` module: `ExtractionProvider` (BD-19) with `DemoExtractionProvider`, strict `ExtractionSchema` v1, `AiUsage` quotas and daily budget, `ExtractionService` (reserve → call → record; confirm → draft through `InvoiceService`, discard), per-field review by comparison, sandboxed preview; samples from `scripts/generate_ai_samples.py`; isolation +8 endpoints | `2f67ffb` |
 | 9.2 Extraction screens | ✅ | `/app/extractions` (samples, upload, quota, unavailable and refused states, readings); `/app/extractions/:id` (document beside the invoice form filled with what was read, notes per field, Confirm disabled until every low/unknown value is ticked, discard, results after review, read-only for approvers); exact-match linking of supplier, order and lines; demo reader labelled as not AI; source on the invoice, audit labels and links; shared `DocumentPreview` (PDF without sidebar, fitted to width) and upload rules; Prettier `endOfLine: auto` (Windows checkouts are CRLF) | this commit |
-| 9.3 Real provider | ⏳ comparison written; choice open (BD-19) | `docs/ai-provider-comparison.md` | — |
+| 9.3 Claude reader | ✅ built, live test open | Chosen: Claude Haiku 5.5 (`docs/ai-provider-comparison.md`); `ClaudeExtractionProvider` with the official SDK (`anthropic-java` 3.8.0, approved): document measured before the paid call (max 40,000 tokens in, 8,000 out, so USD 0.008 worst case), no retries, no logging, fixed service URL, own schema without union types; `ConsistencyChecks` lower confidence on contradictions and unknown records; 90-day cleanup of `ai_usage_records`; `ClaudeLiveEvaluation` (manual, opt-in). Also `V13__audit_sequence.sql`: audit events of one clock tick were ordered by random id | this commit |
 | 9.4 Discrepancy explanations | ⏳ | — | — |
 | 9.5 Finance assistant | ⏳ | — | — |
 
@@ -125,8 +125,8 @@ correlation in logs and audit, per-session mutation rate limit.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend unit + web slice | `mvnw verify` (Surefire) | **165 passed**, 0 failed (after Phase 9 slice 1; incl. `ExtractionSchemaTest` 32, `MatchingEngineTest` 15) |
-| Backend PostgreSQL integration | `mvnw verify` (Failsafe, `finpilot_test`) | **287 passed**, 0 failed (after Phase 9 slice 1; incl. `ExtractionIT` 19, `ExtractionProviderIT` 8, `ApprovalIT` 20, isolation 85) |
+| Backend unit + web slice | `mvnw verify` (Surefire) | **199 passed**, 0 failed (after Phase 9 slice 3; incl. `ClaudeExtractionProviderTest` 28, `ExtractionSchemaTest` 32, `MatchingEngineTest` 15) |
+| Backend PostgreSQL integration | `mvnw verify` (Failsafe, `finpilot_test`) | **289 passed**, 0 failed (after Phase 9 slice 3; incl. `ExtractionIT` 19, `ExtractionProviderIT` 8, `ApprovalIT` 20, isolation 85) |
 | Extraction acceptance (Phase 9 slice 1) | `ExtractionIT`, `ExtractionProviderIT`; temporary code breaks | Timeout, refusal, truncation, outage, hostile output; quota and budget under parallel use; one winner for confirm/discard; confirmed that tests fail without the quota lock, without the review lock, and with a connection held during the call |
 | Approval acceptance (Phase 8 slice 1) | `ApprovalIT`; temporary code breaks | Maker-checker in service and database, blocked submissions, routing, roles, reject → revise → resubmit, payment-ready, four races. Confirmed that tests fail without the self-approval check, without the invoice/request locks and without the PO lock |
 | Supplier acceptance (Phase 4 slice 1) | `SupplierIT`, isolation catalogue | CRUD, per-workspace uniqueness, optimistic locking, audit diffs, validation field errors, filter/search/sort/paging, approver read-only, manager allowed, no hard delete; B cannot read/update/(de)activate A's suppliers |
@@ -241,12 +241,13 @@ correlation in logs and audit, per-session mutation rate limit.
 | `0c30a13`, `7fadf14` | Audit history (Phase 8 slice 3), sign-off |
 | `2f67ffb`, `5596cb2` | Extraction backend (Phase 9 slice 1) |
 | `8880ae4` | Extraction screens (Phase 9 slice 2) |
+| `3ccb253`, *(next)* | Provider comparison, Claude reader (Phase 9 slice 3) |
 
 ## Next recommended step
 
-**Phase 9 slice 3** — provider comparison and your choice (BD-19), then the real provider behind `ExtractionProvider`.
+**Live test of the Claude reader** (needs your key and approval), then **Phase 9 slice 4** — discrepancy explanations.
 
-Open item: `ai_usage_records` has a 90-day retention rule; its cleanup comes with the real provider (slice 3).
+Open item: the SDK grew the packaged backend to 114 MB; watch start-up time and image size in Phase 11.
 
 Open item: the target seed also lists a `PAYMENT_READY` and a `REJECTED` invoice (business-workflows §5.1); seed v7
 does not create them.

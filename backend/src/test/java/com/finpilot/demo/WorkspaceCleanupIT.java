@@ -105,6 +105,19 @@ class WorkspaceCleanupIT {
     }
 
     @Test
+    void deletesAiUsageOlderThan90DaysAndKeepsTheRest() {
+        String insert = "INSERT INTO ai_usage_records (id, operation, provider, model, outcome, created_at)"
+                + " VALUES (gen_random_uuid(), 'EXTRACTION', 'retention-test', ?, 'SUCCEEDED', now() - ?::interval)";
+        jdbc.update(insert, "old", "91 days");
+        jdbc.update(insert, "recent", "89 days");
+
+        cleanup.cleanUp();
+
+        assertThat(jdbc.queryForList("SELECT model FROM ai_usage_records WHERE provider = 'retention-test'",
+                String.class)).containsExactly("recent");
+    }
+
+    @Test
     void aSecondRunWhileOneIsInProgressSkipsInsteadOfDoubleProcessing() throws Exception {
         ExecutorService otherInstance = Executors.newSingleThreadExecutor();
         CountDownLatch lockHeld = new CountDownLatch(1);

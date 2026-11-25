@@ -242,7 +242,7 @@ class ExceptionIT {
 
     private List<String> history(String invoiceId) {
         return jdbc.queryForList("SELECT action || ' ' || coalesce(changes::text, '') FROM audit_logs"
-                + " WHERE entity_id = ?::uuid ORDER BY occurred_at", String.class, invoiceId);
+                + " WHERE entity_id = ?::uuid ORDER BY occurred_at, seq", String.class, invoiceId);
     }
 
     private static JsonNode byCode(JsonNode items, String code) {

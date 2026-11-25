@@ -50,6 +50,10 @@ public interface ExtractionProvider {
             REFUSED,
             /** The answer was cut off before it was complete. */
             TRUNCATED,
+            /** The document is too large to read within the reserved cost. */
+            TOO_LONG,
+            /** The provider rejected the document itself (damaged, password protected, unsupported). */
+            UNREADABLE,
             /** Demo provider only: not one of the bundled samples. */
             NOT_A_SAMPLE
         }
@@ -67,9 +71,9 @@ public interface ExtractionProvider {
             return reason;
         }
 
-        /** Tokens may have been used (and paid) although there is no answer. */
+        /** Tokens used (and paid) although there is no answer; {@code null} = unknown, so the reservation stays. */
         public Usage usage() {
-            return usage == null ? Usage.NONE : usage;
+            return usage;
         }
     }
 }

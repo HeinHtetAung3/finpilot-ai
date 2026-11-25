@@ -35,7 +35,8 @@ tested against `finpilot_test` and committed in its own roadmap slice, and only 
 | V10 | `ap_exceptions`, `ap_exception_events`; seed version 6 row | 7 | Applied (Phase 7 slice 2) |
 | V11 | `approval_requests`, `approval_decisions`; seed version 7 row | 8 | Applied (Phase 8 slice 1) |
 | V12 | `ai_extraction_documents`, `ai_extraction_runs`, `ai_extracted_fields`, `ai_usage_records` | 9 | Applied (Phase 9 slice 1) |
-| V13 | `ai_conversations`, `ai_messages` | 10+ | **Optional**: only if D-L1 is reversed |
+| V13 | `audit_logs.seq` (total order of audit events) | 9 | Committed (Phase 9 slice 3); applied to `finpilot_test` only |
+| later | `ai_conversations`, `ai_messages` | 10+ | **Optional**: only if D-L1 is reversed |
 
 Version numbers are assigned when a migration is committed. If a slice needs an extra migration (for example an
 index found during load testing), later numbers shift. The order of dependencies does not change.

@@ -44,6 +44,11 @@ public class SupplierDirectory {
                 .collect(Collectors.toUnmodifiableMap(SupplierSummary::id, Function.identity()));
     }
 
+    /** Whether a supplier with exactly this name (any case) exists in the workspace. */
+    public boolean existsNamed(UUID workspaceId, String name) {
+        return suppliers.existsByWorkspaceIdAndNameIgnoreCase(workspaceId, name);
+    }
+
     private static SupplierSummary summary(SupplierEntity s) {
         return new SupplierSummary(s.getId(), s.getSupplierCode(), s.getName(), s.getStatus(), s.getDefaultCurrency());
     }

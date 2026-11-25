@@ -74,6 +74,7 @@ public final class WorkspaceStateDigest {
                 SELECT column_name FROM information_schema.columns
                  WHERE table_schema = 'public' AND table_name = ?
                    AND data_type NOT IN ('uuid', 'timestamp with time zone', 'bytea')
+                   AND is_identity = 'NO'
                  ORDER BY ordinal_position""", String.class, table);
         if (columns.isEmpty()) {
             return List.of("rows=" + jdbc.queryForObject("SELECT count(*) FROM \"" + table + "\" WHERE \"" + column

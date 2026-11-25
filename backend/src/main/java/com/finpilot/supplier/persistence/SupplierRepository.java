@@ -26,6 +26,8 @@ public interface SupplierRepository extends Repository<SupplierEntity, UUID> {
 
     Optional<SupplierEntity> findByWorkspaceIdAndId(UUID workspaceId, UUID id);
 
+    boolean existsByWorkspaceIdAndNameIgnoreCase(UUID workspaceId, String name);
+
     boolean existsByWorkspaceIdAndSupplierCode(UUID workspaceId, String supplierCode);
 
     List<SupplierEntity> findByWorkspaceIdAndIdIn(UUID workspaceId, Collection<UUID> ids);

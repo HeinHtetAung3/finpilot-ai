@@ -344,6 +344,6 @@ class InvoiceIT {
 
     private List<String> auditActions(String entityId) {
         return jdbc.queryForList("SELECT action FROM audit_logs WHERE entity_type = 'INVOICE'"
-                + " AND entity_id = ?::uuid ORDER BY occurred_at", String.class, entityId);
+                + " AND entity_id = ?::uuid ORDER BY occurred_at, seq", String.class, entityId);
     }
 }

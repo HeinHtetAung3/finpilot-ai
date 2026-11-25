@@ -76,8 +76,10 @@ finpilot:
 
   ai:
     # demo: fixed results for the bundled synthetic samples, no AI and no network (default). none: extraction is off and
-    # manual entry is used. A real provider is added behind the same interface later (BD-19).
+    # manual entry is used. claude: Claude Haiku 5.5 (BD-19); needs a key and costs money per reading.
     extraction-provider: ${AI_EXTRACTION_PROVIDER:demo}
+    # Only used by extraction-provider claude. Never commit a real value.
+    anthropic-api-key: ${ANTHROPIC_API_KEY:}
     timeout: 20s
     max-concurrent: 4
     max-extractions-per-workspace: 10

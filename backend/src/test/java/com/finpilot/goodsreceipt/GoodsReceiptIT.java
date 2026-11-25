@@ -102,7 +102,7 @@ class GoodsReceiptIT {
         assertThat(jdbc.queryForList("""
                 SELECT action || ':' || coalesce(changes::text, '') FROM audit_logs
                  WHERE workspace_id = ? AND entity_type = 'GOODS_RECEIPT' AND actor_id IS NOT NULL
-                 ORDER BY occurred_at""", String.class, workspace))
+                 ORDER BY occurred_at, seq""", String.class, workspace))
                 .hasSize(2)
                 .first().asString().startsWith("GOODS_RECEIVED:").doesNotContain("purchaseOrderStatus");
         assertThat(jdbc.queryForObject("""

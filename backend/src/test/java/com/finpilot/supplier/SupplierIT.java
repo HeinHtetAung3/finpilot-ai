@@ -271,7 +271,7 @@ class SupplierIT {
     private List<Map<String, Object>> supplierAudit(String supplierId) {
         return jdbc.queryForList("""
                 SELECT action, actor_display_name, entity_label, changes::text AS changes FROM audit_logs
-                 WHERE entity_type = 'SUPPLIER' AND entity_id = ?::uuid ORDER BY occurred_at""", supplierId);
+                 WHERE entity_type = 'SUPPLIER' AND entity_id = ?::uuid ORDER BY occurred_at, seq""", supplierId);
     }
 
     private static String code(Response response) {

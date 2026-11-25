@@ -23,7 +23,7 @@ import com.finpilot.config.DemoProperties;
  *   <li>mark ACTIVE workspaces past {@code expires_at} as EXPIRED and revoke their sessions;</li>
  *   <li>delete EXPIRED workspaces older than the grace period, in a bounded batch — foreign keys cascade to every
  *       workspace-owned row (identities, sessions, audit, sequences, idempotency keys, and later all finance data);</li>
- *   <li>delete idempotency keys older than 24 hours.</li>
+ *   <li>delete idempotency keys older than 24 hours and AI usage records older than 90 days.</li>
  * </ol>
  * Only counts are logged — never ids or tokens. Deleted workspaces are announced with a
  * {@link WorkspacesDeletedEvent}; listeners remove data outside the database (uploaded documents) <em>after</em> the
@@ -36,6 +36,8 @@ public class WorkspaceCleanupService {
     public static final long ADVISORY_LOCK_KEY = 0x4650_434C_4541_4EL;
     static final int DELETE_BATCH_SIZE = 200;
     private static final java.time.Duration IDEMPOTENCY_RETENTION = java.time.Duration.ofHours(24);
+    /** Usage survives its workspace for quotas and cost review, but not for ever (D-K1). */
+    private static final java.time.Duration AI_USAGE_RETENTION = java.time.Duration.ofDays(90);
 
     private static final Logger log = LoggerFactory.getLogger(WorkspaceCleanupService.class);
 
@@ -100,17 +102,22 @@ public class WorkspaceCleanupService {
                 .param("cutoff", Timestamp.from(now.minus(IDEMPOTENCY_RETENTION)))
                 .update();
 
-        CleanupResult result = new CleanupResult(true, expired.size(), revoked, deleted, idempotencyKeys);
-        log.info("demo.cleanup.done expired={} sessionsRevoked={} workspacesDeleted={} idempotencyKeysDeleted={}",
+        int aiUsage = jdbc.sql("DELETE FROM ai_usage_records WHERE created_at <= :cutoff")
+                .param("cutoff", Timestamp.from(now.minus(AI_USAGE_RETENTION)))
+                .update();
+
+        CleanupResult result = new CleanupResult(true, expired.size(), revoked, deleted, idempotencyKeys, aiUsage);
+        log.info("demo.cleanup.done expired={} sessionsRevoked={} workspacesDeleted={} idempotencyKeysDeleted={}"
+                + " aiUsageRecordsDeleted={}",
                 result.expired(), result.sessionsRevoked(), result.workspacesDeleted(),
-                result.idempotencyKeysDeleted());
+                result.idempotencyKeysDeleted(), result.aiUsageRecordsDeleted());
         return result;
     }
 
     /** What one cleanup run did. {@code ran == false} means it was skipped because another run held the lock. */
     public record CleanupResult(boolean ran, int expired, int sessionsRevoked, int workspacesDeleted,
-            int idempotencyKeysDeleted) {
+            int idempotencyKeysDeleted, int aiUsageRecordsDeleted) {
 
-        static final CleanupResult SKIPPED = new CleanupResult(false, 0, 0, 0, 0);
+        static final CleanupResult SKIPPED = new CleanupResult(false, 0, 0, 0, 0, 0);
     }
 }

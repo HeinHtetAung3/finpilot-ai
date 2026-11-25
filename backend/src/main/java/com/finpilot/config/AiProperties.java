@@ -27,7 +27,7 @@ public record AiProperties(
         @DefaultValue("1.00") BigDecimal dailyBudgetUsd) {
 
     public enum Provider {
-        DEMO, NONE
+        DEMO, CLAUDE, NONE
     }
 
     public AiProperties {

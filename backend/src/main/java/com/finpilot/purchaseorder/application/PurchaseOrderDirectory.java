@@ -55,6 +55,11 @@ public class PurchaseOrderDirectory {
                 .collect(Collectors.toMap(OrderLine::id, Function.identity()));
     }
 
+    /** Whether an order with exactly this number (any case) exists in the workspace. */
+    public boolean existsNumbered(UUID workspaceId, String poNumber) {
+        return orders.existsByWorkspaceIdAndPoNumberIgnoreCase(workspaceId, poNumber);
+    }
+
     private static OrderSummary summary(PurchaseOrderEntity o) {
         return new OrderSummary(o.getId(), o.getPoNumber(), o.getSupplierId(), o.getCurrency(), o.getStatus());
     }

@@ -432,6 +432,7 @@ Trigger: reject `UPDATE`.
 | summary | varchar(300) | NN | — | — | Sentence for the timeline |
 | changes | jsonb | NULL | — | CK `jsonb_typeof(changes) = 'object'` | Allow-listed `{field: {from, to}}` |
 | request_id | uuid | NULL | — | — | Correlates with logs |
+| seq | bigint | NN | identity | **UK** | Total order within one clock tick (V13) |
 | occurred_at | timestamptz | NN | `now()` | — | — |
 
 Indexes: `(ws, occurred_at DESC)`; `(ws, entity_type, entity_id, occurred_at DESC)`; `(ws, actor_id)`.

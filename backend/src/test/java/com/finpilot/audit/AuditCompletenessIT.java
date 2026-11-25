@@ -197,7 +197,7 @@ class AuditCompletenessIT {
         assertThat(switched.status()).isEqualTo(200);
         session = DemoSession.from(switched);
         String latest = jdbc.queryForObject("SELECT action FROM audit_logs WHERE workspace_id = ?"
-                + " ORDER BY occurred_at DESC, id DESC LIMIT 1", String.class, workspace);
+                + " ORDER BY occurred_at DESC, seq DESC LIMIT 1", String.class, workspace);
         assertThat(latest).isEqualTo("ACTOR_SWITCHED");
         covered.add("PUT /api/v1/demo/session/actor");
     }

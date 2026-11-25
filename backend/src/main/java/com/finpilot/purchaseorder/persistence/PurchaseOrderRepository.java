@@ -28,6 +28,8 @@ public interface PurchaseOrderRepository extends Repository<PurchaseOrderEntity,
 
     Optional<PurchaseOrderEntity> findByWorkspaceIdAndId(UUID workspaceId, UUID id);
 
+    boolean existsByWorkspaceIdAndPoNumberIgnoreCase(UUID workspaceId, String poNumber);
+
     /**
      * Same lookup with {@code SELECT … FOR UPDATE}: serialises everything that consumes this order's quantities
      * (receipts now, invoice submission later). Lock order: purchase order first (database-constraints §5).

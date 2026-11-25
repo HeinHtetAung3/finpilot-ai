@@ -391,6 +391,6 @@ with a NULL workspace.
 | Cross-workspace leakage into prompts | The assistant's context is assembled **only** from workspace-scoped, read-only application queries using the server-resolved workspace, the same scoped repositories as the API |
 | Prompt injection from documents | Document text is untrusted data: delimited, length-limited and never allowed to change instructions or call tools; outputs are validated against a strict JSON schema; nothing the model returns is executed |
 | AI deciding finance outcomes | AI can extract fields (a human must confirm) and explain existing discrepancies; it can never create approvals, change matching results or bypass validation |
-| Cost abuse | Per-workspace quotas and a global daily budget from `ai_usage_records`; input-size limits; provider timeouts; demo fallback when the budget is used up |
+| Cost abuse (implemented) | Document measured before the paid call and answer capped, so the reserved worst case is real; no automatic retries; per-workspace quotas and a global daily budget from `ai_usage_records`; input-size limits; provider timeouts; demo fallback when the budget is used up |
 | Sensitive logging | Prompts, document text and model output are not logged; only token counts, latency and outcome |
 | Provider failure | Timeouts, no blind retries of non-idempotent calls, a clear "AI unavailable" state; manual entry always works |

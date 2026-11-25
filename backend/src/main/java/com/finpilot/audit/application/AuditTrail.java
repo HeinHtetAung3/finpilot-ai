@@ -46,7 +46,7 @@ public class AuditTrail {
                 SELECT occurred_at, action, summary, actor_display_name, actor_roles, changes::text AS changes
                   FROM audit_logs
                  WHERE workspace_id = :workspaceId AND entity_type = :entityType AND entity_id = :entityId
-                 ORDER BY occurred_at, id
+                 ORDER BY occurred_at, seq
                 """)
                 .param("workspaceId", workspaceId)
                 .param("entityType", entityType)
@@ -75,7 +75,7 @@ public class AuditTrail {
         List<Event> events = jdbc.sql("""
                 SELECT id, occurred_at, action, summary, actor_id, actor_display_name, actor_roles, entity_type,
                        entity_id, entity_label, changes::text AS changes
-                  FROM audit_logs""" + where + " ORDER BY occurred_at DESC, id DESC LIMIT :limit OFFSET :offset")
+                  FROM audit_logs""" + where + " ORDER BY occurred_at DESC, seq DESC LIMIT :limit OFFSET :offset")
                 .params(params)
                 .param("limit", pageable.getPageSize())
                 .param("offset", pageable.getOffset())
