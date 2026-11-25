@@ -28,24 +28,30 @@ import com.finpilot.supplier.seed.SeededSuppliers;
  *   <li>AP-000002 → PO-000002: bills 10 although only 6 were received (quantity exceeds receipts);</li>
  *   <li>AP-000003 → PO-000003: unit price 105.00 against 100.00 ordered (price mismatch).</li>
  * </ul>
- * Header totals are stated as a supplier would print them (net + tax). The visitor's first own invoice is AP-000004.
+ * Seed version 7 adds AP-000004 and AP-000005, one per line of PO-000001 (fully received); the approval seeder
+ * submits them, so the approval queue has two waiting requests (scenario 6).
+ * Header totals are stated as a supplier would print them (net + tax). The visitor's first own invoice is AP-000006.
  */
 @Component
 public class InvoiceSeeder implements WorkspaceSeeder {
 
-    private record SeedInvoice(String supplierCode, String poNumber, String supplierNumber, int invoicedDaysAgo,
-            CurrencyCode currency, String description, String quantity, String unitPrice, String subtotal,
-            String tax, String total) {
+    private record SeedInvoice(String supplierCode, String poNumber, int poLineIndex, String supplierNumber,
+            int invoicedDaysAgo, CurrencyCode currency, String description, String quantity, String unitPrice,
+            String subtotal, String tax, String total) {
     }
 
     static final List<SeedInvoice> INVOICES = List.of(
-            new SeedInvoice("BLUEPEAK-03", "PO-000004", "BP-2026-0411", 5, CurrencyCode.USD,
+            new SeedInvoice("BLUEPEAK-03", "PO-000004", 0, "BP-2026-0411", 5, CurrencyCode.USD,
                     "On-site IT support", "8", "95.00", "760.00", "60.80", "820.80"),
-            new SeedInvoice("COPPER-02", "PO-000002", "CF-88231", 4, CurrencyCode.EUR,
+            new SeedInvoice("COPPER-02", "PO-000002", 0, "CF-88231", 4, CurrencyCode.EUR,
                     "Pallet transport, Berlin to Hamburg (fictional route)", "10", "180.00", "1800.00", "342.00",
                     "2142.00"),
-            new SeedInvoice("BLUEPEAK-03", "PO-000003", "BP-2026-0398", 2, CurrencyCode.USD,
-                    "USB-C laptop docking station", "5", "105.00", "525.00", "42.00", "567.00"));
+            new SeedInvoice("BLUEPEAK-03", "PO-000003", 0, "BP-2026-0398", 2, CurrencyCode.USD,
+                    "USB-C laptop docking station", "5", "105.00", "525.00", "42.00", "567.00"),
+            new SeedInvoice("HARBOR-01", "PO-000001", 0, "HS-55102", 7, CurrencyCode.GBP,
+                    "A4 copy paper, 80 gsm (box of 5 reams)", "20", "24.50", "490.00", "98.00", "588.00"),
+            new SeedInvoice("HARBOR-01", "PO-000001", 1, "HS-55117", 6, CurrencyCode.GBP,
+                    "Ballpoint pens, blue (pack of 50)", "10", "12.90", "129.00", "25.80", "154.80"));
 
     private final InvoiceRepository invoices;
     private final WorkspaceSequenceService sequences;
@@ -75,7 +81,7 @@ public class InvoiceSeeder implements WorkspaceSeeder {
                     s.supplierNumber(), context.daysAgo(s.invoicedDaysAgo()),
                     context.daysAgo(s.invoicedDaysAgo()).plusDays(30), s.currency(), new BigDecimal(s.subtotal()),
                     new BigDecimal(s.tax()), new BigDecimal(s.total()), null,
-                    List.of(new InvoiceDraft.Line(orders.lineIds(s.poNumber()).get(0), s.description(),
+                    List.of(new InvoiceDraft.Line(orders.lineIds(s.poNumber()).get(s.poLineIndex()), s.description(),
                             new BigDecimal(s.quantity()), new BigDecimal(s.unitPrice()))));
             String reference = sequences.nextNumber(context.workspaceId(), DocumentSequence.INVOICE);
             ids.put(reference, invoices.save(InvoiceEntity.createDraft(context.workspaceId(), reference, draft,

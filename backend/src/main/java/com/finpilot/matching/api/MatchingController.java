@@ -98,7 +98,7 @@ public class MatchingController {
             String outcome, Instant checkedAt, ActorResponse checkedBy, List<LineResponse> lines,
             List<DiscrepancyResponse> discrepancies, Integer exceptionsOpened, Integer exceptionsResolved) {
 
-        static MatchingResultResponse from(MatchingViews.Detail d) {
+        public static MatchingResultResponse from(MatchingViews.Detail d) {
             return new MatchingResultResponse(d.id(), d.invoiceId(), d.invoiceReference(), d.runNumber(),
                     d.ruleVersion(), d.priceTolerancePercent().toPlainString(), d.invoiceRevision(),
                     d.invoiceVersion(), d.trigger(), d.outcome(), d.checkedAt(), ActorResponse.of(d.checkedBy()),

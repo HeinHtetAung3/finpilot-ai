@@ -171,6 +171,11 @@ public class InvoiceService {
     public void discardDraft(DemoPrincipal principal, UUID id) {
         InvoiceEntity invoice = load(principal, id);
         requireDraft(invoice, "Only a draft invoice can be discarded.");
+        if (invoice.getRevision() > 1) {
+            // WF-31: a revised draft has approval history (requests, decisions) that must stay.
+            throw ApiException.conflict("INVALID_STATE",
+                    "This draft was submitted before and has approval history, so it cannot be discarded.");
+        }
         AuditEvent discarded = event("INVOICE_DRAFT_DISCARDED", invoice)
                 .summary("Draft invoice " + invoice.getReference() + " discarded")
                 .build();
@@ -179,7 +184,52 @@ public class InvoiceService {
         audit.record(AuditActor.of(principal), discarded);
     }
 
+    /** WF-31: {@code REJECTED → DRAFT} with the next revision; earlier requests and decisions stay as history. */
+    @Transactional
+    @PreAuthorize(Roles.AP_CLERK)
+    public Detail revise(DemoPrincipal principal, UUID id) {
+        InvoiceEntity invoice = lock(principal, id);
+        if (invoice.getStatus() != InvoiceStatus.REJECTED) {
+            throw ApiException.conflict("INVALID_STATE", "Only a rejected invoice can be revised.");
+        }
+        int previousRevision = invoice.getRevision();
+        MatchStatus previousMatch = invoice.getMatchStatus();
+        invoice.revise(principal.actorId(), now());
+        invoice = invoices.saveAndFlush(invoice);
+        audit.record(AuditActor.of(principal), event("INVOICE_REVISED", invoice)
+                .summary("Invoice " + invoice.getReference() + " reopened as revision " + invoice.getRevision()
+                        + " after rejection")
+                .change("status", InvoiceStatus.REJECTED, InvoiceStatus.DRAFT)
+                .change("revision", previousRevision, invoice.getRevision())
+                .change("matchStatus", previousMatch, invoice.getMatchStatus())
+                .build());
+        return detail(principal, invoice);
+    }
+
+    /** WF-33 / BR-15: {@code APPROVED → PAYMENT_READY}; a status only, no payment is created. */
+    @Transactional
+    @PreAuthorize(Roles.AP_CLERK)
+    public Detail markPaymentReady(DemoPrincipal principal, UUID id) {
+        InvoiceEntity invoice = lock(principal, id);
+        if (invoice.getStatus() != InvoiceStatus.APPROVED) {
+            throw ApiException.conflict("INVALID_STATE", "Only an approved invoice can be marked payment-ready.");
+        }
+        invoice.markPaymentReady(principal.actorId(), now());
+        invoice = invoices.saveAndFlush(invoice);
+        audit.record(AuditActor.of(principal), event("INVOICE_PAYMENT_READY", invoice)
+                .summary("Invoice " + invoice.getReference() + " marked payment-ready (" + invoice.getCurrency()
+                        + " " + Money.formatAmount(invoice.getTotalAmount()) + "; no payment is created)")
+                .change("status", InvoiceStatus.APPROVED, InvoiceStatus.PAYMENT_READY)
+                .build());
+        return detail(principal, invoice);
+    }
+
     // --- helpers ---
+
+    private InvoiceEntity lock(DemoPrincipal principal, UUID id) {
+        return invoices.findForUpdateByWorkspaceIdAndId(principal.workspaceId(), id)
+                .orElseThrow(() -> ApiException.notFound("Invoice"));
+    }
 
     private InvoiceEntity load(DemoPrincipal principal, UUID id) {
         return invoices.findByWorkspaceIdAndId(principal.workspaceId(), id)

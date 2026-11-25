@@ -104,6 +104,17 @@ public class InvoiceController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/{id}/revise")
+    public InvoiceResponse revise(@AuthenticationPrincipal DemoPrincipal principal, @PathVariable UUID id) {
+        return InvoiceResponse.from(invoices.revise(principal, id));
+    }
+
+    @PostMapping("/{id}/payment-ready")
+    public InvoiceResponse markPaymentReady(@AuthenticationPrincipal DemoPrincipal principal,
+            @PathVariable UUID id) {
+        return InvoiceResponse.from(invoices.markPaymentReady(principal, id));
+    }
+
     @GetMapping("/{id}/history")
     public List<HistoryEntryResponse> history(@AuthenticationPrincipal DemoPrincipal principal,
             @PathVariable UUID id) {

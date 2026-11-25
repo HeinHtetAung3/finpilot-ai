@@ -61,7 +61,7 @@ class InvoiceIT {
         JsonNode page = get(INVOICES).jsonBody();
 
         assertThat(page.get("items").findValuesAsString("reference"))
-                .containsExactly("AP-000003", "AP-000002", "AP-000001");
+                .containsExactly("AP-000003", "AP-000002", "AP-000001", "AP-000005", "AP-000004");
         JsonNode ap2 = page.get("items").get(1);
         assertThat(ap2.get("status").asString()).isEqualTo("DRAFT");
         assertThat(ap2.get("matchStatus").asString()).isEqualTo("EXCEPTION"); // seed v6 matched it once
@@ -90,7 +90,7 @@ class InvoiceIT {
 
         assertThat(created.status()).isEqualTo(201);
         JsonNode invoice = created.jsonBody();
-        assertThat(invoice.get("reference").asString()).isEqualTo("AP-000004");
+        assertThat(invoice.get("reference").asString()).isEqualTo("AP-000006"); // seed v7: AP-000001..5
         assertThat(invoice.get("invoiceNumber").asString()).isEqualTo("inv-77 / A");
         assertThat(invoice.get("lines").get(0).get("lineAmount").asString()).isEqualTo("100.01"); // HALF_UP
         assertThat(invoice.get("linesTotal").asString()).isEqualTo("100.01");
@@ -166,7 +166,7 @@ class InvoiceIT {
         assertThat(copy.get("possibleDuplicates").findValuesAsString("reference")).containsExactly("AP-000001");
         assertThat(copy.get("possibleDuplicates").get(0).get("status").asString()).isEqualTo("DRAFT");
         assertThat(get(INVOICES + "/" + ap1).jsonBody().get("possibleDuplicates").findValuesAsString("reference"))
-                .containsExactly("AP-000004");
+                .containsExactly("AP-000006");
         // Same number at another supplier is not a duplicate.
         JsonNode other = send("POST", INVOICES, body(supplierId("HARBOR-01"), null, "BP-2026-0411", "GBP",
                 "1", "0", "1", line(null, "X", "1", "1"), null)).jsonBody();
@@ -258,10 +258,11 @@ class InvoiceIT {
     @Test
     void listFilters() {
         assertThat(references("?status=DRAFT")).containsExactly("AP-000003", "AP-000002", "AP-000001");
+        assertThat(references("?status=PENDING_APPROVAL")).containsExactly("AP-000005", "AP-000004");
         assertThat(references("?status=APPROVED")).isEmpty();
         assertThat(references("?matchStatus=EXCEPTION&supplierId=" + supplierId("BLUEPEAK-03")))
                 .containsExactly("AP-000003");
-        assertThat(references("?matchStatus=MATCHED")).containsExactly("AP-000001");
+        assertThat(references("?matchStatus=MATCHED")).containsExactly("AP-000001", "AP-000005", "AP-000004");
         assertThat(references("?matchStatus=NOT_RUN")).isEmpty();
         assertThat(references("?q=cf-882")).as("supplier number").containsExactly("AP-000002");
         assertThat(references("?q=000003")).as("reference").containsExactly("AP-000003");

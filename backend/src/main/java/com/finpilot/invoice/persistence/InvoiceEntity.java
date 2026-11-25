@@ -199,6 +199,50 @@ public class InvoiceEntity {
         updatedAt = now;
     }
 
+    /** WF-50: a draft whose matching run (in the same transaction) just returned MATCHED goes to approval. */
+    public void submit(UUID actorId, Instant now) {
+        requireDraft("Only a draft invoice can be submitted");
+        if (matchStatus != MatchStatus.MATCHED) {
+            throw new IllegalStateException("Only a matched draft can be submitted");
+        }
+        status = InvoiceStatus.PENDING_APPROVAL;
+        touch(actorId, now);
+    }
+
+    /** WF-51/52: the approver's decision on the pending request (maker-checker is checked by the caller and the DB). */
+    public void recordDecision(boolean approved, UUID actorId, Instant now) {
+        requireStatus(InvoiceStatus.PENDING_APPROVAL, "Only an invoice pending approval can be decided");
+        status = approved ? InvoiceStatus.APPROVED : InvoiceStatus.REJECTED;
+        touch(actorId, now);
+    }
+
+    /**
+     * WF-31: a rejected invoice becomes a draft again with the next revision. The last result described the previous
+     * revision, so matching must run again before the next submission ({@code OUTDATED}).
+     */
+    public void revise(UUID actorId, Instant now) {
+        requireStatus(InvoiceStatus.REJECTED, "Only a rejected invoice can be revised");
+        status = InvoiceStatus.DRAFT;
+        revision++;
+        matchStatus = MatchStatus.OUTDATED;
+        touch(actorId, now);
+    }
+
+    /** WF-33 / BR-15: a status only; no payment, file or supplier message is created. Final. */
+    public void markPaymentReady(UUID actorId, Instant now) {
+        requireStatus(InvoiceStatus.APPROVED, "Only an approved invoice can be marked payment-ready");
+        status = InvoiceStatus.PAYMENT_READY;
+        paymentReadyAt = now;
+        paymentReadyByActorId = actorId;
+        touch(actorId, now);
+    }
+
+    private void requireStatus(InvoiceStatus expected, String message) {
+        if (status != expected) {
+            throw new IllegalStateException(message);
+        }
+    }
+
     public void requireDraft(String message) {
         if (status != InvoiceStatus.DRAFT) {
             throw new IllegalStateException(message);

@@ -101,11 +101,11 @@ class WorkspaceFoundationIT {
 
     @Test
     void sequencesAreIndependentPerWorkspaceAndPerDocumentType() {
-        assertThat(sequences.nextNumber(workspaceA, DocumentSequence.INVOICE)).isEqualTo("AP-000004"); // seed v5: AP-000001..3
-        assertThat(sequences.nextNumber(workspaceA, DocumentSequence.INVOICE)).isEqualTo("AP-000005");
+        assertThat(sequences.nextNumber(workspaceA, DocumentSequence.INVOICE)).isEqualTo("AP-000006"); // seed v7: AP-000001..5
+        assertThat(sequences.nextNumber(workspaceA, DocumentSequence.INVOICE)).isEqualTo("AP-000007");
         // The seed already posted GR-000001..GR-000004 in every workspace.
         assertThat(sequences.nextNumber(workspaceA, DocumentSequence.GOODS_RECEIPT)).isEqualTo("GR-000005");
-        assertThat(sequences.nextNumber(workspaceB, DocumentSequence.INVOICE)).isEqualTo("AP-000004");
+        assertThat(sequences.nextNumber(workspaceB, DocumentSequence.INVOICE)).isEqualTo("AP-000006");
     }
 
     // --- idempotency ---

@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
 
+import com.finpilot.support.DemoApiClient.DemoSession;
 import com.finpilot.support.DemoApiClient.Response;
 
 /**
@@ -411,6 +412,65 @@ public final class IsolationEndpointCatalog {
                                 "{\"note\":\"Looked into it from another workspace\"}"),
                         404))));
 
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/invoices/{id}/submit"), Exposure.WORKSPACE_REFERENCE,
+                List.of(
+                        new Attack("B submits A's invoice",
+                                w -> w.api().send("POST", "/api/v1/invoices/" + w.victimInvoiceId("AP-000001")
+                                        + "/submit", w.attacker().token(), w.attacker().csrfToken(), null),
+                                404),
+                        new Attack("B assigns its submission to A's approver",
+                                w -> w.api().send("POST", "/api/v1/invoices/" + w.attackerInvoiceId("AP-000001")
+                                        + "/submit", w.attacker().token(), w.attacker().csrfToken(),
+                                        "{\"assignedApproverId\":\"" + w.victim().actorIdWithTitle("Approver")
+                                                + "\"}"),
+                                422),
+                        new Attack("B submits its own invoice",
+                                w -> w.api().send("POST", "/api/v1/invoices/" + w.attackerInvoiceId("AP-000001")
+                                        + "/submit", w.attacker().token(), w.attacker().csrfToken(), null),
+                                201))));
+
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/invoices/{id}/revise"), Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B revises A's invoice",
+                        w -> w.api().send("POST", "/api/v1/invoices/" + w.victimInvoiceId("AP-000004") + "/revise",
+                                w.attacker().token(), w.attacker().csrfToken(), null),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/invoices/{id}/payment-ready"),
+                Exposure.WORKSPACE_REFERENCE, List.of(new Attack("B marks A's invoice payment-ready",
+                        w -> w.api().send("POST", "/api/v1/invoices/" + w.victimInvoiceId("AP-000004")
+                                + "/payment-ready", w.attacker().token(), w.attacker().csrfToken(), null),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/approval-requests"), Exposure.CALLER_SESSION, List.of(
+                new Attack("B lists approval requests (only B's appear)",
+                        w -> w.api().send("GET", "/api/v1/approval-requests?status=ALL&size=100",
+                                w.attacker().token(), null, null),
+                        200),
+                new Attack("B filters approval requests by A's invoice (empty page)",
+                        w -> w.api().send("GET", "/api/v1/approval-requests?invoiceId="
+                                + w.victimInvoiceId("AP-000004"), w.attacker().token(), null, null),
+                        200))));
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/approval-requests/{id}"), Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B reads A's approval request",
+                        w -> w.api().send("GET", "/api/v1/approval-requests/" + w.victimApprovalRequestId("AP-000004"),
+                                w.attacker().token(), null, null),
+                        404))));
+
+        // Deciding needs APPROVER, so B switches to its own Approver first: the 404 then proves scoping, not role.
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/approval-requests/{id}/approve"),
+                Exposure.WORKSPACE_REFERENCE, List.of(new Attack("B's approver approves A's request",
+                        w -> asAttackerApprover(w, "/api/v1/approval-requests/"
+                                + w.victimApprovalRequestId("AP-000004") + "/approve", null),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/approval-requests/{id}/reject"),
+                Exposure.WORKSPACE_REFERENCE, List.of(new Attack("B's approver rejects A's request",
+                        w -> asAttackerApprover(w, "/api/v1/approval-requests/"
+                                + w.victimApprovalRequestId("AP-000004") + "/reject",
+                                "{\"reason\":\"Rejected from another workspace\"}"),
+                        404))));
+
         entries.add(new Entry(new ApiEndpoint("DELETE", "/api/v1/demo/session"), Exposure.CALLER_SESSION, List.of(
                 new Attack("B ends its own demo",
                         w -> w.api().send("DELETE", "/api/v1/demo/session", w.attacker().token(),
@@ -443,6 +503,14 @@ public final class IsolationEndpointCatalog {
         return """
                 {"receivedDate":"%s","lines":[{"purchaseOrderItemId":"%s","quantity":"1"}]}"""
                 .formatted(LocalDate.now(ZoneOffset.UTC), purchaseOrderItemId);
+    }
+
+    /** B switches its session to its own Approver (new token) and POSTs as that identity. */
+    private static Response asAttackerApprover(TwoWorkspaces w, String path, String body) {
+        DemoSession approver = DemoSession.from(w.api().send("PUT", "/api/v1/demo/session/actor",
+                w.attacker().token(), w.attacker().csrfToken(),
+                SWITCH_BODY.formatted(w.attacker().actorIdWithTitle("Approver"))));
+        return w.api().send("POST", path, approver.token(), approver.csrfToken(), body);
     }
 
     private static Attack switchToVictimActor(String title) {

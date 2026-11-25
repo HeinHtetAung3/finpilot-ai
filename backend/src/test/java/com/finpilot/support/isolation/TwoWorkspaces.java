@@ -139,6 +139,12 @@ public final class TwoWorkspaces {
                 String.class, workspaceA);
     }
 
+    /** Id of A's pending approval request on the given invoice (seed v7: AP-000004 and AP-000005). */
+    public String victimApprovalRequestId(String reference) {
+        return jdbc.queryForObject("SELECT r.id::text FROM approval_requests r JOIN invoices i ON i.id = r.invoice_id"
+                + " WHERE r.workspace_id = ? AND i.reference = ?", String.class, workspaceA, reference);
+    }
+
     /** Id of A's uploaded document (on AP-000001). */
     public String victimDocumentId() {
         return jdbc.queryForObject("SELECT id::text FROM invoice_documents WHERE workspace_id = ? LIMIT 1",

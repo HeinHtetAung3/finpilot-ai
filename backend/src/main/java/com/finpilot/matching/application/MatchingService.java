@@ -61,6 +61,8 @@ import com.finpilot.security.Roles;
 public class MatchingService {
 
     static final String TRIGGER_MANUAL = "MANUAL";
+    /** Run started by a submission (WF-61); its result is the approval evidence. */
+    public static final String TRIGGER_SUBMIT = "SUBMIT";
 
     private final MatchingRunRepository runs;
     private final InvoiceMatching invoices;
@@ -108,8 +110,14 @@ public class MatchingService {
             event.change("exceptions", null, effect.opened() + " opened, " + effect.resolved() + " resolved");
         }
         audit.record(AuditActor.of(principal), event.build());
-        return detail(principal.workspaceId(), run, executed.invoiceReference())
-                .withExceptions(effect.opened(), effect.resolved());
+        return describe(principal.workspaceId(), executed);
+    }
+
+    /** The response view of a run just executed, including its effect on exceptions. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Detail describe(UUID workspaceId, Executed executed) {
+        return detail(workspaceId, executed.run(), executed.invoiceReference())
+                .withExceptions(executed.exceptions().opened(), executed.exceptions().resolved());
     }
 
     /**

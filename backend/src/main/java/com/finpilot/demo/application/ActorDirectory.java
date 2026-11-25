@@ -37,6 +37,18 @@ public class ActorDirectory {
                 .collect(Collectors.toMap(ActorName::id, a -> a));
     }
 
+    /** Whether the actor exists in this workspace and holds the role (another workspace's actor = false). */
+    public boolean hasRole(UUID workspaceId, UUID actorId, String role) {
+        return jdbc.sql("""
+                SELECT count(*) FROM demo_actor_roles
+                 WHERE workspace_id = :workspaceId AND actor_id = :actorId AND role = :role
+                """)
+                .param("workspaceId", workspaceId)
+                .param("actorId", actorId)
+                .param("role", role)
+                .query(Long.class).single() > 0;
+    }
+
     public record ActorName(UUID id, String displayName, String title) {
     }
 }

@@ -89,6 +89,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (!ex.errors().isEmpty()) {
             problem.setProperty("errors", ex.errors());
         }
+        ex.properties().forEach(problem::setProperty);
         ResponseEntity.BodyBuilder response = ResponseEntity.status(ex.status());
         if (ex.retryAfter() != null) {
             response.header(HttpHeaders.RETRY_AFTER, Long.toString(Math.max(1, ex.retryAfter().toSeconds())));

@@ -37,10 +37,11 @@ public class WorkspaceSeedService {
      *   <li>4 — plus goods receipts: PO-000001/3/4 fully received, PO-000002 6 of 10 (Phase 5).</li>
      *   <li>5 — plus three draft invoices for the matching scenarios (Phase 6).</li>
      *   <li>6 — plus a matching run on each draft: AP-000001 matched, AP-000002/3 with open exceptions (Phase 7).</li>
+     *   <li>7 — plus AP-000004/5 on PO-000001, submitted by the AP Clerk and the Finance Manager (Phase 8).</li>
      * </ul>
      * Every version must have a row in {@code demo_seed_versions} (Flyway V6+): bump both together.
      */
-    public static final int SEED_VERSION = 6;
+    public static final int SEED_VERSION = 7;
 
     private static final Logger log = LoggerFactory.getLogger(WorkspaceSeedService.class);
 
