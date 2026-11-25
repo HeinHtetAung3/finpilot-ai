@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
 import { useFieldArray, useForm, useWatch, type FieldPath } from 'react-hook-form';
 
 import { Field, inputClass } from '../../components/FormField';
@@ -6,6 +7,7 @@ import { compareAmounts, formatMoney, lineAmount, sumAmounts } from '../../lib/d
 import { describeApiError, fieldViolations, problemCode } from '../../lib/problems';
 import { CURRENCIES, type CurrencyCode } from '../../types/api';
 import type { InvoiceOrderRef, InvoiceSupplierRef } from '../../types/invoice';
+import { BILLABLE } from '../purchaseOrders/poStatus';
 import { usePurchaseOrder, usePurchaseOrders } from '../purchaseOrders/purchaseOrderQueries';
 import { useSuppliers } from '../suppliers/supplierQueries';
 import {
@@ -24,11 +26,13 @@ interface InvoiceFormProps {
   onSubmit: (values: InvoiceFormValues) => Promise<unknown>;
   onCancel: () => void;
   onReloadLatest?: () => void;
+  /** Extra hint per input (form path), e.g. what an extraction read. */
+  fieldNotes?: Record<string, string>;
+  /** Keeps the submit button disabled, e.g. until every unsure value was checked. */
+  submitDisabled?: boolean;
 }
 
 const MAX_LINES = 50;
-/** Only orders that goods can be billed against; drafts and cancelled orders are left out. */
-const BILLABLE = new Set(['ISSUED', 'PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED']);
 /** "180.0000" → "180.00" for editing; the value is unchanged. */
 const editablePrice = (price: string) => price.replace(/(\.\d\d)0+$/, '$1');
 
@@ -45,6 +49,8 @@ export function InvoiceForm({
   onSubmit,
   onCancel,
   onReloadLatest,
+  fieldNotes = {},
+  submitDisabled = false,
 }: InvoiceFormProps) {
   const suppliers = useSuppliers({ status: 'ACTIVE', size: 100, sort: 'name' });
   const {
@@ -57,6 +63,9 @@ export function InvoiceForm({
     formState: { errors, isSubmitting },
   } = useForm<InvoiceFormValues>({ resolver: zodResolver(invoiceSchema), defaultValues });
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
+  // Line notes belong to a position, so they would be wrong after a line was removed.
+  const [lineRemoved, setLineRemoved] = useState(false);
+  const lineNote = (path: string) => (lineRemoved ? undefined : fieldNotes[path]);
   const [supplierId, purchaseOrderId, currency, subtotal, tax, total, lines] = useWatch({
     control,
     name: [
@@ -171,7 +180,7 @@ export function InvoiceForm({
 
       <fieldset className="grid gap-5 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-2">
         <legend className="px-1 font-semibold text-slate-900">Invoice as printed</legend>
-        <Field label="Supplier" error={errors.supplierId?.message}>
+        <Field label="Supplier" error={errors.supplierId?.message} hint={fieldNotes.supplierId}>
           {(props) => (
             <select
               {...props}
@@ -196,7 +205,10 @@ export function InvoiceForm({
         <Field
           label="Purchase order (optional)"
           error={errors.purchaseOrderId?.message}
-          hint="Without a PO the draft can be saved, but matching will report it."
+          hint={
+            fieldNotes.purchaseOrderId ??
+            'Without a PO the draft can be saved, but matching will report it.'
+          }
         >
           {(props) => (
             <select
@@ -223,7 +235,10 @@ export function InvoiceForm({
         <Field
           label="Supplier invoice number"
           error={errors.invoiceNumber?.message}
-          hint="Exactly as printed; duplicates are found regardless of spaces and dashes."
+          hint={
+            fieldNotes.invoiceNumber ??
+            'Exactly as printed; duplicates are found regardless of spaces and dashes.'
+          }
         >
           {(props) => (
             <input
@@ -234,7 +249,7 @@ export function InvoiceForm({
             />
           )}
         </Field>
-        <Field label="Currency" error={errors.currency?.message}>
+        <Field label="Currency" error={errors.currency?.message} hint={fieldNotes.currency}>
           {(props) => (
             <select {...props} {...register('currency')} className={inputClass}>
               {CURRENCIES.map((c) => (
@@ -245,12 +260,20 @@ export function InvoiceForm({
             </select>
           )}
         </Field>
-        <Field label="Invoice date" error={errors.invoiceDate?.message}>
+        <Field
+          label="Invoice date"
+          error={errors.invoiceDate?.message}
+          hint={fieldNotes.invoiceDate}
+        >
           {(props) => (
             <input {...props} {...register('invoiceDate')} type="date" className={inputClass} />
           )}
         </Field>
-        <Field label="Due date (optional)" error={errors.dueDate?.message}>
+        <Field
+          label="Due date (optional)"
+          error={errors.dueDate?.message}
+          hint={fieldNotes.dueDate}
+        >
           {(props) => (
             <input {...props} {...register('dueDate')} type="date" className={inputClass} />
           )}
@@ -311,6 +334,7 @@ export function InvoiceForm({
                   <Field
                     label={`Line ${index + 1} description`}
                     error={lineErrors?.description?.message}
+                    hint={lineNote(`lines.${index}.description`)}
                   >
                     {(props) => (
                       <input
@@ -322,7 +346,11 @@ export function InvoiceForm({
                   </Field>
                 </div>
                 <div className="sm:col-span-2">
-                  <Field label="Quantity" error={lineErrors?.quantity?.message}>
+                  <Field
+                    label="Quantity"
+                    error={lineErrors?.quantity?.message}
+                    hint={lineNote(`lines.${index}.quantity`)}
+                  >
                     {(props) => (
                       <input
                         {...props}
@@ -334,7 +362,11 @@ export function InvoiceForm({
                   </Field>
                 </div>
                 <div className="sm:col-span-2">
-                  <Field label="Unit price" error={lineErrors?.unitPrice?.message}>
+                  <Field
+                    label="Unit price"
+                    error={lineErrors?.unitPrice?.message}
+                    hint={lineNote(`lines.${index}.unitPrice`)}
+                  >
                     {(props) => (
                       <input
                         {...props}
@@ -359,7 +391,10 @@ export function InvoiceForm({
                   </p>
                   <button
                     type="button"
-                    onClick={() => remove(index)}
+                    onClick={() => {
+                      setLineRemoved(true);
+                      remove(index);
+                    }}
                     disabled={fields.length === 1}
                     className="text-sm font-medium text-rose-700 hover:underline disabled:opacity-40"
                   >
@@ -382,7 +417,11 @@ export function InvoiceForm({
 
       <fieldset className="grid gap-5 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-3">
         <legend className="px-1 font-semibold text-slate-900">Totals as printed</legend>
-        <Field label="Subtotal (net)" error={errors.subtotalAmount?.message}>
+        <Field
+          label="Subtotal (net)"
+          error={errors.subtotalAmount?.message}
+          hint={fieldNotes.subtotalAmount}
+        >
           {(props) => (
             <input
               {...props}
@@ -392,7 +431,7 @@ export function InvoiceForm({
             />
           )}
         </Field>
-        <Field label="Tax" error={errors.taxAmount?.message}>
+        <Field label="Tax" error={errors.taxAmount?.message} hint={fieldNotes.taxAmount}>
           {(props) => (
             <input
               {...props}
@@ -402,7 +441,7 @@ export function InvoiceForm({
             />
           )}
         </Field>
-        <Field label="Total" error={errors.totalAmount?.message}>
+        <Field label="Total" error={errors.totalAmount?.message} hint={fieldNotes.totalAmount}>
           {(props) => (
             <input
               {...props}
@@ -431,7 +470,7 @@ export function InvoiceForm({
       <div className="flex gap-3">
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || submitDisabled}
           className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60"
         >
           {isSubmitting ? 'Saving…' : submitLabel}

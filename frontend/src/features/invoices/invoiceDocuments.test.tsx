@@ -109,7 +109,7 @@ describe('invoice documents', () => {
     await userEvent.click(within(section).getAllByRole('button', { name: 'Preview' })[0]);
     expect(within(section).getByTitle('Preview of HL-4411.pdf')).toHaveAttribute(
       'src',
-      '/api/v1/invoices/inv-1/documents/doc-pdf/preview',
+      '/api/v1/invoices/inv-1/documents/doc-pdf/preview#navpanes=0&view=FitH',
     );
 
     await userEvent.click(within(section).getAllByRole('button', { name: 'Preview' })[0]);

@@ -104,10 +104,12 @@ describe('audit history', () => {
     const fetchMock = mockFetch({ ...SESSION });
     renderApp('/app/audit?from=2026-01-12&to=2026-01-13&action=GOODS_RECEIVED');
 
-    await screen.findByRole('heading', { name: 'Audit history' });
-    const url = fetchMock.mock.calls
-      .map(([input]) => String(input))
-      .find((input) => input.startsWith('/api/v1/audit-events'));
+    const auditUrl = () =>
+      fetchMock.mock.calls
+        .map(([input]) => String(input))
+        .find((input) => input.startsWith('/api/v1/audit-events'));
+    await vi.waitFor(() => expect(auditUrl()).toBeDefined());
+    const url = auditUrl();
     const query = new URLSearchParams(url?.split('?')[1]);
     expect(query.get('action')).toBe('GOODS_RECEIVED');
     expect(query.get('from')).toBe(new Date(2026, 0, 12).toISOString());

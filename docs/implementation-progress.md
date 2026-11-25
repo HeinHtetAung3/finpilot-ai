@@ -1,6 +1,6 @@
 # FinPilot AI — Implementation Progress
 
-**Last verified:** 2026-11-25, against the repository after Phase 9 slice 1 (extraction backend). Status here is derived from the code, Git history and **test runs actually executed**; when this file
+**Last verified:** 2026-11-25, against the repository after Phase 9 slice 2 (extraction screens). Status here is derived from the code, Git history and **test runs actually executed**; when this file
 and the repository disagree, the repository wins.
 
 Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritative, Phase 1–11).
@@ -9,9 +9,9 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 9 — AI extraction and finance assistant: slice 1 (extraction backend with the demo reader) implemented and tested. |
-| **Next recommended task** | Phase 9 slice 2: extraction upload and review screens. |
-| **Blocked on** | — (the AI provider choice, BD-19, is needed before slice 3) |
+| **Current phase** | Phase 9 — AI extraction and finance assistant: slices 1 (extraction backend with the demo reader) and 2 (extraction screens) implemented and tested. |
+| **Next recommended task** | Phase 9 slice 3: provider cost/quality comparison, then the chosen provider. |
+| **Blocked on** | The AI provider choice (BD-19) and approval of its dependency and key. |
 
 ## Phase status
 
@@ -25,7 +25,7 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 6 — Invoice management | ✅ Complete (signed off) | See Phase 6 table |
 | 7 — Matching & exceptions | ✅ Complete (signed off) | See Phase 7 table |
 | 8 — Approvals & audit history | ✅ Complete (signed off) | See Phase 8 table |
-| 9 — AI extraction & assistant | 🔄 In progress (slice 1 of 5) | See Phase 9 table |
+| 9 — AI extraction & assistant | 🔄 In progress (slice 2 of 5) | See Phase 9 table |
 | 10–11 | ⏳ Not started | — |
 
 ### Phase 3 tasks
@@ -109,7 +109,7 @@ its reservation because it may still be billed; no database transaction is open 
 | Task | Status | Implementation | Commit |
 |---|---|---|---|
 | 9.1 Extraction backend | ✅ | `V12__ai_extraction.sql`; `ai` module: `ExtractionProvider` (BD-19) with `DemoExtractionProvider`, strict `ExtractionSchema` v1, `AiUsage` quotas and daily budget, `ExtractionService` (reserve → call → record; confirm → draft through `InvoiceService`, discard), per-field review by comparison, sandboxed preview; samples from `scripts/generate_ai_samples.py`; isolation +8 endpoints | `2f67ffb` |
-| 9.2 Extraction screens | ⏳ | — | — |
+| 9.2 Extraction screens | ✅ | `/app/extractions` (samples, upload, quota, unavailable and refused states, readings); `/app/extractions/:id` (document beside the invoice form filled with what was read, notes per field, Confirm disabled until every low/unknown value is ticked, discard, results after review, read-only for approvers); exact-match linking of supplier, order and lines; demo reader labelled as not AI; source on the invoice, audit labels and links; shared `DocumentPreview` (PDF without sidebar, fitted to width) and upload rules; Prettier `endOfLine: auto` (Windows checkouts are CRLF) | this commit |
 | 9.3 Real provider (after the cost/quality comparison) | ⏳ | — | — |
 | 9.4 Discrepancy explanations | ⏳ | — | — |
 | 9.5 Finance assistant | ⏳ | — | — |
@@ -132,7 +132,7 @@ correlation in logs and audit, per-session mutation rate limit.
 | Supplier acceptance (Phase 4 slice 1) | `SupplierIT`, isolation catalogue | CRUD, per-workspace uniqueness, optimistic locking, audit diffs, validation field errors, filter/search/sort/paging, approver read-only, manager allowed, no hard delete; B cannot read/update/(de)activate A's suppliers |
 | Reset & cleanup acceptance (3.6) | `WorkspaceResetIT`, `WorkspaceResetFailureIT`, `WorkspaceCleanupIT`, isolation catalogue | fresh workspace + same identity + rotated tokens; old ids 404; no extension of expiry; failure leaves everything unchanged; only due workspaces expired/deleted; overlapping run skips |
 | Seed acceptance (3.5) | `WorkspaceSeedIT`, `WorkspaceSeedFailureIT` | deterministic content across workspaces; failure rolls back everything; median seed **5 ms** (budget 300 ms); no non-example e-mail domains |
-| Frontend unit/component | `npm test` | **132 passed** (16 files; after Phase 8 slice 3; incl. `approvals.test.tsx` 17, `audit.test.tsx` 6). One matching test timed out once under load before `asyncUtilTimeout` was raised to 3 s; later full runs passed |
+| Frontend unit/component | `npm test` | **150 passed** (17 files; after Phase 9 slice 2; incl. `extractions.test.tsx` 18, `approvals.test.tsx` 17, `audit.test.tsx` 6). One matching test timed out once under load before `asyncUtilTimeout` was raised to 3 s; later full runs passed |
 | Frontend static checks | `npm run typecheck`, `lint`, `format:check`, `build` | all OK |
 | Dependency audit (frontend runtime) | `npm audit --omit=dev` | 0 vulnerabilities (after adding TanStack Query 5.107, React Hook Form 7.92, Zod 4.6, @hookform/resolvers 7.0) |
 | Runtime (5, slice 3) | Browser against `finpilot_dev` via Vite | List shows 5 seeded POs with server totals; form lists only active suppliers; preview 3 × 0.1 = €0.30; saved as PO-000006 with server amount €0.30; 375 px: no page overflow on list and form; clean console after fresh load. Issue/cancel not clicked in the browser (native confirm dialog) — covered by component and backend tests |
@@ -143,6 +143,7 @@ correlation in logs and audit, per-session mutation rate limit.
 | Runtime (7, slice 3) | Browser against `finpilot_dev` via Vite | AP-000002 (seed-v5 workspace): "Matching has not run yet" → Run matching → "1 discrepancy", "1 exception opened", card "Billed more than received · M7" with expected 6.000 / found 10.000 and the next step; comparison row 10 / 10 / 6 / 0 / 6 / €180.00 / €180.00 with both quantity cells highlighted; "Exceptions of this invoice: 1 open, 0 resolved"; history "Matching run by Jordan Lee"; 375 px: no page overflow |
 | Runtime (7, slice 4) | Browser against `finpilot_dev` via Vite, full correction loop | Queue: "Billed more than received · Open" on AP-000002; detail → note added (timeline "Note by Jordan Lee (AP Clerk)"); Receive goods on PO-000002 → "All" (4) → GR-000005; invoice shows "Match outdated" (WF-24); Run matching → "Matched · 1 exception resolved by this run", "0 open, 1 resolved"; exception "Resolved because the data was corrected: matching run 2", timeline Opened → Note → Resolved; queue "No open exceptions"; 375 px: no page overflow on queue and detail |
 | Dev database | `flyway_schema_history` in `finpilot_dev` | V1–V12 applied, success (V5–V8 on 2026-11-16, V9–V10 on 2026-11-21, V11–V12 on 2026-11-25 at backend restarts); demo start via Vite proxy returns 201 with seed version 7 |
+| Runtime (9, slice 2) | Browser against `finpilot_dev` via Vite | Pallet sample: form filled, PO line linked, Confirm disabled, totals check flags the misread 8; both values ticked, 6 entered → lines add up; confirmed as AP-000006 with the file attached, submitted → Pending approval, Matched; own PDF → "not read" with manual entry (file selection simulated); clean sample needs no ticks; approver sees values without a form; discard; 7 of 10 left; audit labels; 375 px: no page overflow on list and review |
 | Runtime (9, slice 1) | Extraction API via Vite proxy against `finpilot_dev` | Pallet sample read: quantity 8 LOW, due date UNKNOWN; preview PDF framed by this site only; confirmed with 6 → AP-000006 DRAFT, source AI_EXTRACTION, not matched, file attached, 11 accepted / 1 corrected; confirm again → `409`; submit → MATCHED; own PDF → FAILED `NOT_A_SAMPLE` with manual-entry hint; discard; audit without values; 7 of 10 readings left |
 | Runtime (8, slice 3) | Browser against `finpilot_dev` via Vite | Phase exit criterion: new supplier FLOW-01 → PO-000006 issued → GR-000005 → AP-000006 submitted by Jordan → approved by Sam → payment-ready, all through the screens (form values set by script, native confirms stubbed); audit page shows every step; filters by record, identity and day, old range empty, clear; link opens GR-000005; 375 px: no page overflow |
 | Runtime (8, slice 2) | Browser against `finpilot_dev` via Vite, full manual flow | AP-000002 submit → "Not submitted: matching run 2 found a blocking issue", run 2 shown; AP-000001 submitted → pending; Morgan: badge 3, own AP-000005 → maker-checker message; switch to Sam → form without the message, rejected with reason, badge 2; AP-000001 approved, clerk marked it payment-ready (native confirm stubbed); AP-000005 revised → revision 2, outdated, no discard, old request notes the revision; 375 px: no page overflow on queue, request and invoice; console only the expected 401/422/409 |
@@ -238,11 +239,12 @@ correlation in logs and audit, per-session mutation rate limit.
 | `c8238d4`, `a1e082b`, `d4a91d2` | Approvals backend (Phase 8 slice 1) |
 | `b7f1427` | Approval screens (Phase 8 slice 2) |
 | `0c30a13`, `7fadf14` | Audit history (Phase 8 slice 3), sign-off |
-| `2f67ffb` | Extraction backend (Phase 9 slice 1) |
+| `2f67ffb`, `5596cb2` | Extraction backend (Phase 9 slice 1) |
+| *(next)* | Extraction screens (Phase 9 slice 2) |
 
 ## Next recommended step
 
-**Phase 9 slice 2** — extraction upload and review screens. Then the provider comparison and your choice (BD-19).
+**Phase 9 slice 3** — provider comparison and your choice (BD-19), then the real provider behind `ExtractionProvider`.
 
 Open item: `ai_usage_records` has a 90-day retention rule; its cleanup comes with the real provider (slice 3).
 
@@ -252,4 +254,4 @@ does not create them.
 Open item: orphan files are possible only if an after-commit delete fails (logged as a count); a periodic sweep of
 storage folders without a workspace row is a candidate for Phase 10.
 
-Open item: the production JS bundle is 658 KB (Vite warns above 500 KB); route-level code splitting is a candidate for Phase 10.
+Open item: the production JS bundle is 677 KB (Vite warns above 500 KB); route-level code splitting is a candidate for Phase 10.

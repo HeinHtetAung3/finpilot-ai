@@ -1,13 +1,11 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 
-import { describeApiError, problemCode } from '../../lib/problems';
+import { DocumentPreview } from '../../components/DocumentPreview';
 import type { Invoice, InvoiceDocument } from '../../types/invoice';
 import { documentContentUrl, documentPreviewUrl } from './invoiceApi';
 import { useRemoveInvoiceDocument, useUploadInvoiceDocument } from './invoiceQueries';
+import { ACCEPT, fileProblem, MAX_DOCUMENTS, uploadErrorMessage } from './uploadRules';
 
-const MAX_BYTES = 5 * 1024 * 1024;
-const MAX_DOCUMENTS = 3;
-const ACCEPT = '.pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg';
 const TYPE_LABELS: Record<InvoiceDocument['mediaType'], string> = {
   'application/pdf': 'PDF',
   'image/png': 'PNG',
@@ -18,26 +16,6 @@ function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-/** Messages for the server's upload rules (security-design §10); anything else uses the generic mapping. */
-function uploadErrorMessage(error: unknown): string {
-  switch (problemCode(error)) {
-    case 'UNSUPPORTED_FILE_TYPE':
-      return 'Only PDF, PNG or JPEG files are accepted. The server checks the file content, not its name.';
-    case 'FILE_TOO_LARGE':
-      return 'The file is larger than 5 MB.';
-    case 'EMPTY_FILE':
-      return 'The file is empty.';
-    case 'DOCUMENT_LIMIT_REACHED':
-      return `An invoice can have at most ${MAX_DOCUMENTS} documents. Remove one first.`;
-    case 'DUPLICATE_DOCUMENT':
-      return 'This file is already attached to the invoice.';
-    case 'INVALID_STATE':
-      return 'Documents can only be changed while the invoice is a draft.';
-    default:
-      return describeApiError(error);
-  }
 }
 
 interface InvoiceDocumentsProps {
@@ -68,16 +46,9 @@ export function InvoiceDocuments({ invoice, canManage }: InvoiceDocumentsProps) 
     event.preventDefault();
     setError(undefined);
     setNotice(undefined);
-    if (!file) {
-      setError('Choose a file to upload.');
-      return;
-    }
-    if (file.size === 0) {
-      setError('The file is empty.');
-      return;
-    }
-    if (file.size > MAX_BYTES) {
-      setError('The file is larger than 5 MB.');
+    const problem = fileProblem(file);
+    if (problem || !file) {
+      setError(problem);
       return;
     }
     try {
@@ -175,33 +146,11 @@ export function InvoiceDocuments({ invoice, canManage }: InvoiceDocumentsProps) 
       )}
 
       {previewed && (
-        <figure className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
-          {previewed.mediaType === 'application/pdf' ? (
-            <iframe
-              title={`Preview of ${previewed.filename}`}
-              src={documentPreviewUrl(invoice.id, previewed.id)}
-              className="h-[32rem] w-full rounded border border-slate-100"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <img
-              src={documentPreviewUrl(invoice.id, previewed.id)}
-              alt={`Preview of ${previewed.filename}`}
-              className="mx-auto max-h-[32rem] rounded"
-            />
-          )}
-          <figcaption className="text-xs text-slate-500">
-            {previewed.filename} · served by FinPilot with a sandbox policy (no scripts).{' '}
-            <a
-              href={documentPreviewUrl(invoice.id, previewed.id)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-teal-700 underline"
-            >
-              Open in a new tab
-            </a>
-          </figcaption>
-        </figure>
+        <DocumentPreview
+          filename={previewed.filename}
+          mediaType={previewed.mediaType}
+          url={documentPreviewUrl(invoice.id, previewed.id)}
+        />
       )}
 
       {editable && !full && (

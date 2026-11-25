@@ -67,6 +67,13 @@ export function WorkspaceHomePage() {
           price mismatch); submit the clean one (AP-000001) or enter one as printed.
         </p>
         <p className="mt-1">
+          <Link to="/app/extractions" className="font-medium text-teal-700 hover:underline">
+            Read a document
+          </Link>{' '}
+          — let a reader suggest the fields of a sample invoice, correct what it got wrong, and
+          confirm it as a draft (demo reader with fixed results, not AI).
+        </p>
+        <p className="mt-1">
           <Link to="/app/exceptions" className="font-medium text-teal-700 hover:underline">
             Exceptions
           </Link>{' '}
@@ -88,8 +95,8 @@ export function WorkspaceHomePage() {
         </p>
         <h2 className="mt-4 font-semibold text-slate-800">Coming next</h2>
         <p className="mt-1">
-          AI-assisted invoice extraction and a finance assistant. This page will become the finance
-          dashboard.
+          Plain-language explanations of discrepancies and a finance assistant. This page will
+          become the finance dashboard.
         </p>
       </section>
     </div>

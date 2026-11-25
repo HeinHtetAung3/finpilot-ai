@@ -26,6 +26,9 @@ export const ACTION_LABELS: Record<string, string> = {
   INVOICE_REVISED: 'Invoice revised',
   INVOICE_PAYMENT_READY: 'Invoice payment-ready',
   EXCEPTION_NOTE_ADDED: 'Exception note added',
+  AI_EXTRACTION_REQUESTED: 'Document reading requested',
+  AI_EXTRACTION_CONFIRMED: 'Document reading confirmed',
+  AI_EXTRACTION_DISCARDED: 'Document reading discarded',
   SESSION_STARTED: 'Demo started',
   ACTOR_SWITCHED: 'Identity switched',
   SESSION_ENDED: 'Demo ended',
@@ -39,6 +42,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   GOODS_RECEIPT: 'Goods receipts',
   INVOICE: 'Invoices',
   AP_EXCEPTION: 'Exceptions',
+  AI_EXTRACTION: 'Document readings',
   DEMO_SESSION: 'Demo session',
   DEMO_WORKSPACE: 'Workspace',
 };
@@ -49,6 +53,7 @@ const ENTITY_PATHS: Record<string, string> = {
   GOODS_RECEIPT: '/app/goods-receipts',
   INVOICE: '/app/invoices',
   AP_EXCEPTION: '/app/exceptions',
+  AI_EXTRACTION: '/app/extractions',
 };
 
 /** The record's page, or undefined when there is none (session events) or the event itself says it is gone. */

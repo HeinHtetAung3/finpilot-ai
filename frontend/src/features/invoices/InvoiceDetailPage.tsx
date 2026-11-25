@@ -127,6 +127,10 @@ export function InvoiceDetailPage() {
           <dd>{inv.dueDate ?? '—'}</dd>
           <dt className="text-slate-500">Currency</dt>
           <dd>{inv.currency}</dd>
+          <dt className="text-slate-500">Source</dt>
+          <dd>
+            {inv.source === 'AI_EXTRACTION' ? 'Reviewed reading of a document' : 'Entered manually'}
+          </dd>
           <dt className="text-slate-500">Revision</dt>
           <dd>{inv.revision}</dd>
           <dt className="text-slate-500">Notes</dt>

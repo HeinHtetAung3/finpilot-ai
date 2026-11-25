@@ -11,3 +11,11 @@ export const PO_STATUS_DISPLAY: Record<PurchaseOrderStatus, { label: string; ton
 };
 
 export const poStatusLabel = (status: PurchaseOrderStatus) => PO_STATUS_DISPLAY[status].label;
+
+/** Only orders that goods can be billed against; drafts and cancelled orders are left out. */
+export const BILLABLE: ReadonlySet<string> = new Set([
+  'ISSUED',
+  'PARTIALLY_RECEIVED',
+  'RECEIVED',
+  'CLOSED',
+]);
