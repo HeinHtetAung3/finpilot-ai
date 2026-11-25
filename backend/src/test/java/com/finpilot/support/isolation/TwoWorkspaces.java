@@ -44,6 +44,12 @@ public final class TwoWorkspaces {
         if (matched != 200) {
             throw new IllegalStateException("Victim matching run failed: " + matched);
         }
+        // ... and one reading that waits for review.
+        int read = api.send("POST", "/api/v1/extractions/samples/docking-stations", a.token(), a.csrfToken(), null)
+                .status();
+        if (read != 201) {
+            throw new IllegalStateException("Victim extraction failed: " + read);
+        }
     }
 
     /** A minimal synthetic PDF (magic bytes are all the server checks). */
@@ -143,6 +149,18 @@ public final class TwoWorkspaces {
     public String victimApprovalRequestId(String reference) {
         return jdbc.queryForObject("SELECT r.id::text FROM approval_requests r JOIN invoices i ON i.id = r.invoice_id"
                 + " WHERE r.workspace_id = ? AND i.reference = ?", String.class, workspaceA, reference);
+    }
+
+    /** Id of A's reading that waits for review. */
+    public String victimExtractionId() {
+        return jdbc.queryForObject("SELECT id::text FROM ai_extraction_runs WHERE workspace_id = ? LIMIT 1",
+                String.class, workspaceA);
+    }
+
+    /** Starts a reading of B's own and returns its id. */
+    public String attackerExtractionId() {
+        return api.send("POST", "/api/v1/extractions/samples/docking-stations", attacker().token(),
+                attacker().csrfToken(), null).jsonBody().get("id").asString();
     }
 
     /** Id of A's uploaded document (on AP-000001). */

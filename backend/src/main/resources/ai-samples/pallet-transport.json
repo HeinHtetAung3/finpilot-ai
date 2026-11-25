@@ -1,0 +1,54 @@
+{
+  "supplierName": {
+    "value": "Copperfield Logistics GmbH",
+    "confidence": 0.95
+  },
+  "purchaseOrderNumber": {
+    "value": "PO-000002",
+    "confidence": 0.91
+  },
+  "invoiceNumber": {
+    "value": "CF-88274",
+    "confidence": 0.88
+  },
+  "invoiceDate": {
+    "value": "2026-10-22",
+    "confidence": 0.86
+  },
+  "dueDate": {
+    "value": null,
+    "confidence": null
+  },
+  "currency": {
+    "value": "EUR",
+    "confidence": 0.96
+  },
+  "subtotalAmount": {
+    "value": "1080.00",
+    "confidence": 0.81
+  },
+  "taxAmount": {
+    "value": "205.20",
+    "confidence": 0.78
+  },
+  "totalAmount": {
+    "value": "1285.20",
+    "confidence": 0.92
+  },
+  "lines": [
+    {
+      "description": {
+        "value": "Pallet transport, Berlin to Hamburg (fictional route)",
+        "confidence": 0.84
+      },
+      "quantity": {
+        "value": "8",
+        "confidence": 0.42
+      },
+      "unitPrice": {
+        "value": "180.00",
+        "confidence": 0.74
+      }
+    }
+  ]
+}

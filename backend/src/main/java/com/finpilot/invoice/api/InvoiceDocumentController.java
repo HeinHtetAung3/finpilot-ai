@@ -85,7 +85,8 @@ public class InvoiceDocumentController {
         return ResponseEntity.noContent().build();
     }
 
-    private static ResponseEntity<byte[]> serve(DocumentContent content, ContentDisposition.Builder disposition) {
+    /** The only way uploaded bytes leave the server (also used for documents waiting for extraction review). */
+    public static ResponseEntity<byte[]> serve(DocumentContent content, ContentDisposition.Builder disposition) {
         MediaType type = MediaType.parseMediaType(content.mediaType());
         if (!type.equals(MediaType.APPLICATION_PDF) && !type.equals(MediaType.IMAGE_PNG)
                 && !type.equals(MediaType.IMAGE_JPEG)) {

@@ -21,6 +21,7 @@ import org.springframework.security.web.header.writers.frameoptions.XFrameOption
 import org.springframework.security.web.header.writers.frameoptions.XFrameOptionsHeaderWriter.XFrameOptionsMode;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import com.finpilot.common.ratelimit.FixedWindowRateLimiter;
@@ -47,8 +48,10 @@ import com.finpilot.config.DemoProperties;
 public class SecurityConfig {
 
     static final String START_DEMO_PATH = "/api/v1/demo/sessions";
-    static final RequestMatcher DOCUMENT_PREVIEW = PathPatternRequestMatcher.withDefaults()
-            .matcher(HttpMethod.GET, "/api/v1/invoices/*/documents/*/preview");
+    static final RequestMatcher DOCUMENT_PREVIEW = new OrRequestMatcher(
+            PathPatternRequestMatcher.withDefaults()
+                    .matcher(HttpMethod.GET, "/api/v1/invoices/*/documents/*/preview"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/extractions/*/preview"));
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, SessionCookieService cookies,

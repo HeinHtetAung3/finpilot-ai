@@ -121,7 +121,7 @@ erDiagram
     matching_runs ||--o{ approval_requests : evidence
     approval_requests ||--o| approval_decisions : "decided by"
 
-    invoice_documents ||--o{ ai_extraction_runs : "extracted from"
+    ai_extraction_documents ||--o{ ai_extraction_runs : "read by"
     ai_extraction_runs ||--o{ ai_extracted_fields : yields
     demo_workspaces |o--o{ ai_usage_records : "metered (SET NULL)"
     demo_workspaces ||--o{ ai_conversations : "optional"
@@ -300,8 +300,8 @@ erDiagram
 erDiagram
     demo_workspaces ||--o{ audit_logs : records
     demo_actors |o--o{ audit_logs : performs
-    invoice_documents ||--o{ ai_extraction_runs : "extracted from"
-    invoices |o--o{ ai_extraction_runs : "fills draft"
+    ai_extraction_documents ||--o{ ai_extraction_runs : "read by"
+    invoices |o--o| ai_extraction_runs : "draft created"
     ai_extraction_runs ||--o{ ai_extracted_fields : yields
     demo_workspaces |o--o{ ai_usage_records : "SET NULL"
     ai_conversations ||--o{ ai_messages : contains
@@ -317,7 +317,7 @@ erDiagram
     }
     ai_extraction_runs {
         uuid id PK
-        uuid invoice_document_id FK
+        uuid extraction_document_id FK
         varchar status
         varchar review_status
         jsonb structured_output
@@ -363,7 +363,7 @@ erDiagram
 | H Exceptions | `ap_exceptions`, `ap_exception_events` | Proposed | One open exception per issue (partial unique); cleared only by re-matching; no waivers |
 | I Approvals | `approval_requests`, `approval_decisions` | Proposed | Maker ≠ checker enforced by CHECK + composite FK; one decision per request |
 | J Audit | `audit_logs` | Implemented | Append-only trigger; written in the business transaction |
-| K AI extraction | `ai_extraction_runs`, `ai_extracted_fields`, `ai_usage_records` | Proposed | Relational per-field review; JSONB only for the validated raw output |
+| K AI extraction | `ai_extraction_documents`, `ai_extraction_runs`, `ai_extracted_fields`, `ai_usage_records` | Implemented (V12) | Relational per-field review; JSONB only for the validated raw output |
 | L AI assistant | `ai_conversations`, `ai_messages` | **Optional** | Recommendation: do not persist conversations in the MVP (decision D-L1) |
 
 Plus cross-cutting implemented tables: `workspace_sequences`, `idempotency_keys`.
@@ -408,7 +408,7 @@ at startup instead of silently changing production data.
 
 ## 9. How the schema supports AI later
 
-AI writes only to its own tables (`ai_extraction_runs`, `ai_extracted_fields`, `ai_usage_records`). Trusted
+AI writes only to its own tables (`ai_extraction_documents`, `ai_extraction_runs`, `ai_extracted_fields`, `ai_usage_records`). Trusted
 financial tables change only when a human confirms a reviewed draft through the normal, validated invoice API.
 Matching outcomes are computed by deterministic code and stored without any AI column; AI explanations are
 generated on read and never persisted into matching tables.

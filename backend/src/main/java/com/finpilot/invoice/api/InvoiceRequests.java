@@ -68,7 +68,7 @@ public final class InvoiceRequests {
             return dueDate == null || invoiceDate == null || !dueDate.isBefore(invoiceDate);
         }
 
-        InvoiceDraft toDraft() {
+        public InvoiceDraft toDraft() {
             return new InvoiceDraft(supplierId, purchaseOrderId, invoiceNumber, invoiceDate, dueDate,
                     CurrencyCode.valueOf(currency), subtotalAmount, taxAmount, totalAmount, notes,
                     lines.stream().map(LineRequest::toLine).toList());

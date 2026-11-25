@@ -35,7 +35,7 @@ approved, in the same commits as the first affected migration.
 | D-I2 | One request per invoice revision; decisions append-only | Status on invoice only | Re-approval after correction gives a full history | Proposed |
 | D-J1 | Audit records committed actions only (written in the business transaction) | Separate transaction that also logs failures | A rolled-back action did not happen; failed attempts belong in application logs | Implemented |
 | D-J2 | Append-only by triggers; no separate DB role in the MVP | Restricted role + `SECURITY DEFINER` cleanup; hash chain | Proportionate for synthetic data. The upgrade path is documented in database-constraints §6 | Proposed |
-| D-K1 | `ai_usage_records.workspace_id` uses `ON DELETE SET NULL` | CASCADE | Global cost quotas must survive workspace cleanup | Proposed |
+| D-K1 | `ai_usage_records.workspace_id` uses `ON DELETE SET NULL` | CASCADE | Global cost quotas must survive workspace cleanup | Implemented (V12) |
 | D-L1 | **Do not** persist assistant conversations in the MVP (V13 optional) | Persist conversations/messages | Avoids storing free text and its retention questions; the assistant can answer from current data | **Approved** (2026-11-16) |
 | D-S1 | No PostgreSQL RLS in the MVP; isolation in the application + composite FKs + tests | RLS on all workspace tables | See §3 | Proposed |
 | D-C1 | `READ COMMITTED` + row locks in a fixed order + unique constraints | `SERIALIZABLE` with retries | Fewer, predictable conflicts; each race has a named guard and a test | Proposed |

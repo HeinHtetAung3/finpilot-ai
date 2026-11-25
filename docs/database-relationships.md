@@ -141,9 +141,9 @@ This is the database's **one-to-one(-optional)** relationship: `approval_request
 | audit_logs.workspace_id | demo_workspaces | 1 — 0..* | — | CASCADE | Trail of a workspace |
 | audit_logs.(ws, actor_id) | demo_actors | 0..1 — 0..* | ✅ | NO ACTION | Actor (snapshot columns keep the name) |
 | audit_logs.entity_id | *(any)* | — | — | no FK | Polymorphic reference; entity may be a discarded draft |
-| ai_extraction_runs.(ws, invoice_document_id) | invoice_documents | 1 — 0..* | ✅ | NO ACTION | Source |
-| ai_extraction_runs.(ws, invoice_id) | invoices | 0..1 — 0..* | ✅ | NO ACTION | Draft filled after review |
-| ai_extracted_fields.(ws, extraction_run_id) | ai_extraction_runs | 1 — 0..* | ✅ | NO ACTION | Fields |
+| ai_extraction_runs.(ws, extraction_document_id) | ai_extraction_documents | 1 — 0..* | ✅ | CASCADE | Source |
+| ai_extraction_runs.(ws, invoice_id) | invoices | 0..1 — 0..1 | ✅ | SET NULL (invoice_id) | Draft created after review |
+| ai_extracted_fields.(ws, extraction_run_id) | ai_extraction_runs | 1 — 0..* | ✅ | CASCADE | Fields |
 | ai_usage_records.workspace_id | demo_workspaces | 0..1 — 0..* | — | **SET NULL** | Survives deletion |
 | ai_conversations.(ws, actor_id) *(optional)* | demo_actors | 1 — 0..* | ✅ | NO ACTION | — |
 | ai_messages.(ws, conversation_id) *(optional)* | ai_conversations | 1 — 0..* | ✅ | NO ACTION | — |

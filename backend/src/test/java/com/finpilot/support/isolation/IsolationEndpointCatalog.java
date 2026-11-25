@@ -484,6 +484,59 @@ public final class IsolationEndpointCatalog {
                                 + w.victim().actorIdWithTitle("AP Clerk"), w.attacker().token(), null, null),
                         200))));
 
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/extractions/options"), Exposure.CALLER_SESSION,
+                List.of(new Attack("B reads its own extraction options",
+                        w -> w.api().send("GET", "/api/v1/extractions/options", w.attacker().token(), null, null),
+                        200))));
+
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/extractions"), Exposure.CALLER_SESSION,
+                List.of(new Attack("B uploads a document for extraction",
+                        w -> w.api().upload("/api/v1/extractions", w.attacker().token(), w.attacker().csrfToken(),
+                                "b.pdf", "application/pdf", TwoWorkspaces.VICTIM_PDF),
+                        201))));
+
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/extractions/samples/{sampleId}"),
+                Exposure.CALLER_SESSION, List.of(new Attack("B reads a bundled sample",
+                        w -> w.api().send("POST", "/api/v1/extractions/samples/docking-stations",
+                                w.attacker().token(), w.attacker().csrfToken(), null),
+                        201))));
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/extractions"), Exposure.CALLER_SESSION,
+                List.of(new Attack("B lists extractions (only B's appear)",
+                        w -> w.api().send("GET", "/api/v1/extractions?size=100", w.attacker().token(), null, null),
+                        200))));
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/extractions/{id}"), Exposure.WORKSPACE_REFERENCE,
+                List.of(new Attack("B reads A's extraction",
+                        w -> w.api().send("GET", "/api/v1/extractions/" + w.victimExtractionId(),
+                                w.attacker().token(), null, null),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/extractions/{id}/preview"),
+                Exposure.WORKSPACE_REFERENCE, List.of(new Attack("B previews A's document waiting for review",
+                        w -> w.api().send("GET", "/api/v1/extractions/" + w.victimExtractionId() + "/preview",
+                                w.attacker().token(), null, null),
+                        404))));
+
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/extractions/{id}/confirm"),
+                Exposure.WORKSPACE_REFERENCE, List.of(
+                        new Attack("B confirms A's extraction with its own supplier",
+                                w -> w.api().send("POST", "/api/v1/extractions/" + w.victimExtractionId() + "/confirm",
+                                        w.attacker().token(), w.attacker().csrfToken(),
+                                        invoiceBody(w.attackerSupplierId("BLUEPEAK-03"), null, null)),
+                                404),
+                        new Attack("B confirms its own extraction with A's supplier",
+                                w -> w.api().send("POST", "/api/v1/extractions/" + w.attackerExtractionId()
+                                        + "/confirm", w.attacker().token(), w.attacker().csrfToken(),
+                                        invoiceBody(w.victimSupplierId("BLUEPEAK-03"), null, null)),
+                                422))));
+
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/extractions/{id}/discard"),
+                Exposure.WORKSPACE_REFERENCE, List.of(new Attack("B discards A's extraction",
+                        w -> w.api().send("POST", "/api/v1/extractions/" + w.victimExtractionId() + "/discard",
+                                w.attacker().token(), w.attacker().csrfToken(), null),
+                        404))));
+
         entries.add(new Entry(new ApiEndpoint("DELETE", "/api/v1/demo/session"), Exposure.CALLER_SESSION, List.of(
                 new Attack("B ends its own demo",
                         w -> w.api().send("DELETE", "/api/v1/demo/session", w.attacker().token(),

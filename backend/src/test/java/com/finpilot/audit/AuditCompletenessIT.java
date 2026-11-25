@@ -119,6 +119,18 @@ class AuditCompletenessIT {
                 + one("SELECT id::text FROM ap_exceptions WHERE workspace_id = ? AND status = 'OPEN' LIMIT 1")
                 + "/notes", "{\"note\":\"Asked the supplier (synthetic).\"}");
 
+        // Extraction: an unreadable upload, a discarded reading and a confirmed one
+        step("POST /api/v1/extractions", "AI_EXTRACTION_REQUESTED", () -> api.upload("/api/v1/extractions",
+                session.token(), session.csrfToken(), "audit.pdf", "application/pdf", PDF));
+        JsonNode reading = step("POST /api/v1/extractions/samples/{sampleId}", "AI_EXTRACTION_REQUESTED",
+                "/api/v1/extractions/samples/docking-stations", null);
+        step("POST /api/v1/extractions/{id}/discard", "AI_EXTRACTION_DISCARDED",
+                "/api/v1/extractions/" + id(reading) + "/discard", null);
+        JsonNode confirmed = step("POST /api/v1/extractions/samples/{sampleId}", "AI_EXTRACTION_REQUESTED",
+                "/api/v1/extractions/samples/docking-stations", null);
+        step("POST /api/v1/extractions/{id}/confirm", "AI_EXTRACTION_CONFIRMED", "/api/v1/extractions/"
+                + id(confirmed) + "/confirm", invoiceBody(id(supplier), null, null, "AUD-3", "100.00", null));
+
         // Submit → reject → revise → submit → approve → payment-ready
         String blocked = "/api/v1/invoices/"
                 + one("SELECT id::text FROM invoices WHERE workspace_id = ? AND reference = 'AP-000003'") + "/submit";

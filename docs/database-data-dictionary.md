@@ -440,15 +440,29 @@ is written in the same transaction); denied or failed attempts go to structured 
 
 ---
 
-## Module K — AI invoice extraction *(proposed, Phase 9)*
+## Module K — AI invoice extraction *(implemented: V12)*
+
+Implementation notes (V12): **upload first** (approved 2026-11-25). A document is read before any invoice exists, so runs
+refer to `ai_extraction_documents` instead of `invoice_documents`; confirming copies the file to the new draft.
+`ai_usage_records.outcome` also allows `STARTED`, which holds the reserved worst-case cost while a call runs.
+
+### `ai_extraction_documents`
+| Column | Type | Null | Default | Constraints | Purpose |
+|---|---|---|---|---|---|
+| id | uuid | NN | — | **PK**; UK `(ws, id)` | Uploaded file without an invoice |
+| *ws-owned* | | | | | |
+| storage_key | varchar(200) | NN | — | **UK** | Random key |
+| original_filename / media_type / size_bytes / sha256 | — | NN | — | same CKs as `invoice_documents` | Sanitised metadata |
+| uploaded_at / uploaded_by_actor_id | timestamptz / uuid | NN | — | actor FK | — |
+| content_removed_at | timestamptz | NULL | — | — | Bytes deleted (failed, discarded, or confirmed) |
 
 ### `ai_extraction_runs`
 | Column | Type | Null | Default | Constraints | Purpose |
 |---|---|---|---|---|---|
 | id | uuid | NN | — | **PK**; UK `(ws, id)` | One extraction attempt |
 | *ws-owned* | | | | | |
-| invoice_document_id | uuid | NN | — | FK→ `(ws, …)` → `invoice_documents` | Source document |
-| invoice_id | uuid | NULL | — | FK→ `(ws, invoice_id)` → `invoices` | Draft filled after confirmation |
+| extraction_document_id | uuid | NN | — | FK→ `(ws, …)` → `ai_extraction_documents` CASCADE | Source document |
+| invoice_id | uuid | NULL | — | FK→ `(ws, invoice_id)` → `invoices` SET NULL (invoice_id); partial **UK** | Draft created on confirmation |
 | provider / model | varchar(40) / varchar(80) | NN | — | — | e.g. provider name, model id |
 | schema_version | integer | NN | — | CK `> 0` | Output schema validated against |
 | status | varchar(20) | NN | `'PENDING'` | CK `IN ('PENDING','SUCCEEDED','FAILED','TIMED_OUT')` | Technical outcome |
@@ -459,7 +473,7 @@ is written in the same transaction); denied or failed attempts go to structured 
 | requested_by_actor_id / reviewed_by_actor_id | uuid | NN / NULL | — | actor FKs | — |
 | created_at / completed_at / reviewed_at | timestamptz | NN / NULL / NULL | — | — | — |
 
-Indexes: `(ws, invoice_document_id, created_at DESC)`.
+Indexes: `(ws, created_at DESC)` plus FK indexes.
 
 ### `ai_extracted_fields`
 | Column | Type | Null | Default | Constraints | Purpose |
@@ -482,7 +496,7 @@ Indexes: `(ws, invoice_document_id, created_at DESC)`.
 | provider / model | varchar(40) / varchar(80) | NN | — | — | — |
 | input_tokens / output_tokens | integer | NN | `0` | CK `≥ 0` | — |
 | estimated_cost_usd | numeric(12,6) | NN | `0` | CK `≥ 0` | Budget control |
-| outcome | varchar(20) | NN | — | CK `IN ('SUCCEEDED','FAILED','TIMED_OUT','REJECTED_QUOTA')` | — |
+| outcome | varchar(20) | NN | — | CK `IN ('STARTED','SUCCEEDED','FAILED','TIMED_OUT','REJECTED_QUOTA')` | — |
 | latency_ms | integer | NULL | — | CK `≥ 0` | — |
 | created_at | timestamptz | NN | `now()` | — | 90-day retention |
 

@@ -1,6 +1,6 @@
 # FinPilot AI — Implementation Progress
 
-**Last verified:** 2026-11-25, against the repository after Phase 8 slice 3 (audit history). Status here is derived from the code, Git history and **test runs actually executed**; when this file
+**Last verified:** 2026-11-25, against the repository after Phase 9 slice 1 (extraction backend). Status here is derived from the code, Git history and **test runs actually executed**; when this file
 and the repository disagree, the repository wins.
 
 Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritative, Phase 1–11).
@@ -9,9 +9,9 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 8 — approval workflow and audit history: complete, signed off 2026-11-25. |
-| **Next recommended task** | Phase 9 per development-roadmap.md (AI invoice extraction and finance assistant). |
-| **Blocked on** | Your go-ahead for Phase 9, and the AI provider choice (BD-19). |
+| **Current phase** | Phase 9 — AI extraction and finance assistant: slice 1 (extraction backend with the demo reader) implemented and tested. |
+| **Next recommended task** | Phase 9 slice 2: extraction upload and review screens. |
+| **Blocked on** | — (the AI provider choice, BD-19, is needed before slice 3) |
 
 ## Phase status
 
@@ -25,7 +25,8 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 6 — Invoice management | ✅ Complete (signed off) | See Phase 6 table |
 | 7 — Matching & exceptions | ✅ Complete (signed off) | See Phase 7 table |
 | 8 — Approvals & audit history | ✅ Complete (signed off) | See Phase 8 table |
-| 9–11 | ⏳ Not started | — |
+| 9 — AI extraction & assistant | 🔄 In progress (slice 1 of 5) | See Phase 9 table |
+| 10–11 | ⏳ Not started | — |
 
 ### Phase 3 tasks
 
@@ -98,6 +99,21 @@ not depend on approvals; decision text stays on the decision, the audit records 
 | 8.2 Approval screens | ✅ | `/app/approvals` queue (pending by default, status filter in the URL, who may decide per identity) with a pending badge in the navigation for approvers; `/app/approvals/:id` (invoice summary, note when the invoice was revised since, decision form, evidence run); "Approval" section on the invoice (submit with optional approver, blocked submission explained and its run shown, approval history, revise, payment-ready after confirmation); discard hidden for resubmittable drafts; own submissions keep the form so the server's maker-checker refusal can be seen (ui-design §5). The audit of a blocked submission no longer lists an unchanged match status | this commit |
 | 8.3 Audit history API and screen | ✅ | `GET /audit-events` (newest first; filters record, action, identity, time range; fixed SQL fragments with bound values, workspace condition first; no ids of workspaces or sessions); `/app/audit` with filters in the URL, whole local days, links to records that still exist, roles at the time of the event; `AuditCompletenessIT` calls every state-changing endpoint and fails when one writes no event or is not exercised; isolation +1 endpoint | this commit |
 
+### Phase 9 tasks
+
+Decisions: extraction is **upload first** (approved 2026-11-25; the design docs disagreed); readings are synchronous with a
+20 s limit instead of `202` + polling; the demo reader returns fixed results for two bundled synthetic PDFs only and is
+labelled as not AI; quota and worst-case cost are reserved under an advisory lock before each call; a timed-out call keeps
+its reservation because it may still be billed; no database transaction is open during a provider call.
+
+| Task | Status | Implementation | Commit |
+|---|---|---|---|
+| 9.1 Extraction backend | ✅ | `V12__ai_extraction.sql`; `ai` module: `ExtractionProvider` (BD-19) with `DemoExtractionProvider`, strict `ExtractionSchema` v1, `AiUsage` quotas and daily budget, `ExtractionService` (reserve → call → record; confirm → draft through `InvoiceService`, discard), per-field review by comparison, sandboxed preview; samples from `scripts/generate_ai_samples.py`; isolation +8 endpoints | this commit |
+| 9.2 Extraction screens | ⏳ | — | — |
+| 9.3 Real provider (after the cost/quality comparison) | ⏳ | — | — |
+| 9.4 Discrepancy explanations | ⏳ | — | — |
+| 9.5 Finance assistant | ⏳ | — | — |
+
 Shared pieces added for every later module: `PageResponse` / `PageRequests` (paging envelope, sort allow-list),
 `CurrencyCode`, `@ExampleDomainEmail`.
 
@@ -109,8 +125,9 @@ correlation in logs and audit, per-session mutation rate limit.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend unit + web slice | `mvnw verify` (Surefire) | **133 passed**, 0 failed (after Phase 8 slice 1; incl. `MatchingEngineTest` 15) |
-| Backend PostgreSQL integration | `mvnw verify` (Failsafe, `finpilot_test`) | **251 passed**, 0 failed (after Phase 8 slice 3; incl. `ApprovalIT` 20, `AuditEventsIT` 7, `AuditCompletenessIT` 1, isolation 76) |
+| Backend unit + web slice | `mvnw verify` (Surefire) | **165 passed**, 0 failed (after Phase 9 slice 1; incl. `ExtractionSchemaTest` 32, `MatchingEngineTest` 15) |
+| Backend PostgreSQL integration | `mvnw verify` (Failsafe, `finpilot_test`) | **287 passed**, 0 failed (after Phase 9 slice 1; incl. `ExtractionIT` 19, `ExtractionProviderIT` 8, `ApprovalIT` 20, isolation 85) |
+| Extraction acceptance (Phase 9 slice 1) | `ExtractionIT`, `ExtractionProviderIT`; temporary code breaks | Timeout, refusal, truncation, outage, hostile output; quota and budget under parallel use; one winner for confirm/discard; confirmed that tests fail without the quota lock, without the review lock, and with a connection held during the call |
 | Approval acceptance (Phase 8 slice 1) | `ApprovalIT`; temporary code breaks | Maker-checker in service and database, blocked submissions, routing, roles, reject → revise → resubmit, payment-ready, four races. Confirmed that tests fail without the self-approval check, without the invoice/request locks and without the PO lock |
 | Supplier acceptance (Phase 4 slice 1) | `SupplierIT`, isolation catalogue | CRUD, per-workspace uniqueness, optimistic locking, audit diffs, validation field errors, filter/search/sort/paging, approver read-only, manager allowed, no hard delete; B cannot read/update/(de)activate A's suppliers |
 | Reset & cleanup acceptance (3.6) | `WorkspaceResetIT`, `WorkspaceResetFailureIT`, `WorkspaceCleanupIT`, isolation catalogue | fresh workspace + same identity + rotated tokens; old ids 404; no extension of expiry; failure leaves everything unchanged; only due workspaces expired/deleted; overlapping run skips |
@@ -219,12 +236,14 @@ correlation in logs and audit, per-session mutation rate limit.
 | `c46f36a` | Exception screens (Phase 7 slice 4) |
 | `c8238d4`, `a1e082b`, `d4a91d2` | Approvals backend (Phase 8 slice 1) |
 | `b7f1427` | Approval screens (Phase 8 slice 2) |
-| `0c30a13` | Audit history (Phase 8 slice 3) |
+| `0c30a13`, `7fadf14` | Audit history (Phase 8 slice 3), sign-off |
+| *(next)* | Extraction backend (Phase 9 slice 1) |
 
 ## Next recommended step
 
-**Phase 9** — AI invoice extraction and finance assistant (provider choice BD-19 is
-due at its start).
+**Phase 9 slice 2** — extraction upload and review screens. Then the provider comparison and your choice (BD-19).
+
+Open item: `ai_usage_records` has a 90-day retention rule; its cleanup comes with the real provider (slice 3).
 
 Open item: the target seed also lists a `PAYMENT_READY` and a `REJECTED` invoice (business-workflows §5.1); seed v7
 does not create them.

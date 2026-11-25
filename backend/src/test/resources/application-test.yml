@@ -14,6 +14,9 @@ finpilot:
     # Tests call WorkspaceCleanupService directly with controlled data; no background job.
     cleanup:
       enabled: false
+  ai:
+    # Many workspaces of one test run share the global daily limit.
+    max-extractions-per-day: 100000
   documents:
     # Uploaded test documents go to a throw-away directory, never into the project.
     local-root: ${java.io.tmpdir}/finpilot-test-documents

@@ -74,6 +74,17 @@ finpilot:
     max-bytes: 5242880
     max-per-invoice: 3
 
+  ai:
+    # demo: fixed results for the bundled synthetic samples, no AI and no network (default). none: extraction is off and
+    # manual entry is used. A real provider is added behind the same interface later (BD-19).
+    extraction-provider: ${AI_EXTRACTION_PROVIDER:demo}
+    timeout: 20s
+    max-concurrent: 4
+    max-extractions-per-workspace: 10
+    max-extractions-per-day: 300
+    # Hard global limit for paid calls per UTC day; the worst-case cost is reserved before each call.
+    daily-budget-usd: 1.00
+
 logging:
   pattern:
     # Adds the per-request correlation id (RequestIdFilter) to every log line.

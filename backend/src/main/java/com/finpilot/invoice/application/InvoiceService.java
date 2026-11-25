@@ -19,6 +19,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.finpilot.audit.application.AuditActor;
@@ -130,13 +131,36 @@ public class InvoiceService {
     @Transactional
     @PreAuthorize(Roles.AP_CLERK)
     public Detail create(DemoPrincipal principal, InvoiceDraft draft) {
+        return createDraft(principal, draft, InvoiceSource.MANUAL);
+    }
+
+    /**
+     * A draft from an extraction a human reviewed and confirmed (BR-13), with the document it was read from. Same
+     * rules as manual entry; joins the confirmation's transaction.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    @PreAuthorize(Roles.AP_CLERK)
+    public ImportedDraft createFromExtraction(DemoPrincipal principal, InvoiceDraft draft, String filename,
+            byte[] document) {
+        Detail created = createDraft(principal, draft, InvoiceSource.AI_EXTRACTION);
+        documents.upload(principal, created.id(), filename, document);
+        return new ImportedDraft(created.id(), created.reference(), created.supplier().name(),
+                created.purchaseOrder() == null ? null : created.purchaseOrder().poNumber());
+    }
+
+    /** What the extraction needs to know about the draft it became. */
+    public record ImportedDraft(UUID id, String reference, String supplierName, String poNumber) {
+    }
+
+    private Detail createDraft(DemoPrincipal principal, InvoiceDraft draft, InvoiceSource source) {
         requireReferences(principal, draft);
         String reference = sequences.nextNumber(principal.workspaceId(), DocumentSequence.INVOICE);
         InvoiceEntity invoice = invoices.saveAndFlush(InvoiceEntity.createDraft(principal.workspaceId(), reference,
-                draft, InvoiceSource.MANUAL, principal.actorId(), now()));
+                draft, source, principal.actorId(), now()));
         audit.record(AuditActor.of(principal), event("INVOICE_CREATED", invoice)
                 .summary("Invoice " + reference + " drafted (supplier no. " + invoice.getSupplierInvoiceNumber()
-                        + ", " + invoice.getCurrency() + " " + Money.formatAmount(invoice.getTotalAmount()) + ")")
+                        + ", " + invoice.getCurrency() + " " + Money.formatAmount(invoice.getTotalAmount()) + ")"
+                        + (source == InvoiceSource.AI_EXTRACTION ? " from a reviewed extraction" : ""))
                 .build());
         return detail(principal, invoice);
     }

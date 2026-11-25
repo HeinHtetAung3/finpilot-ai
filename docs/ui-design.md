@@ -43,7 +43,8 @@ API contracts are in [api-design.md](api-design.md); workflows are in [business-
 | `/app/approvals/:id` | Approval review: evidence + approve/reject | Required | |
 | `/app/audit` | Audit history (filterable) | Required | |
 | `/app/workspace` | Workspace & demo settings: identity, expiry, **reset**, end demo | Required | |
-| `/app/invoices/:id/extraction/:extractionId` | AI extraction review (Phase 9) | Clerk | Side-by-side document preview and fields |
+| `/app/extractions` | Upload or pick a sample; readings waiting for review (Phase 9) | Clerk | |
+| `/app/extractions/:id` | Extraction review (Phase 9) | Clerk | Side-by-side document preview and fields; Confirm creates the draft |
 | `/app/assistant` | Finance assistant (Phase 9) | Required | Also available as a slide-over panel from any page |
 | `*` | Not found | — | |
 

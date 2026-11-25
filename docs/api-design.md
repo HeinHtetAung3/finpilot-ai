@@ -365,20 +365,31 @@ workspace events, so workspace ids never leave the server. There is no write, up
 
 ### 3.11 AI extraction, explanations and assistant (Phase 9; contracts fixed now)
 
-All AI endpoints are workspace-scoped, count against quotas (`429 AI_QUOTA_EXCEEDED`) and return
-`503 AI_UNAVAILABLE` when the provider fails. None of them changes finance state on its own.
+All AI endpoints are workspace-scoped and count against quotas (`429 AI_QUOTA_EXCEEDED`). Without a provider they
+return `503 AI_UNAVAILABLE`. None of them changes finance state on its own. **Resolved conflict (2026-11-25):** earlier
+text ran extraction on a document of an existing draft; the approved flow is **upload first**, and confirming creates
+the draft (business-workflows §3.4).
 
 | Method | Path | Role | Purpose |
 |---|---|---|---|
-| POST | `/invoices/{id}/documents/{documentId}/extractions` | C | Start extraction for an uploaded document. **202** with `{ id, status: "PENDING" }` |
-| GET | `/extractions/{id}` | Any | Status + schema-validated fields with per-field confidence and `unknown` markers |
-| POST | `/extractions/{id}/confirm` | C | Human-reviewed (and possibly corrected) fields applied to the `DRAFT` invoice; normal validation applies |
-| POST | `/extractions/{id}/discard` | C | Reject the extraction |
+| GET | `/extractions/options` | Any | Available?, simulated?, readings left, bundled samples |
+| POST | `/extractions` | C | Upload (multipart `file`) and read it. **201** with the finished result (time limit 20 s) |
+| POST | `/extractions/samples/{sampleId}` | C | Read a bundled synthetic sample (demo reader only). **201** |
+| GET | `/extractions?reviewStatus=&page=&size=` | Any | Newest first |
+| GET | `/extractions/{id}` | Any | Status + schema-validated fields with confidence level (`HIGH`, `MEDIUM`, `LOW`, `UNKNOWN`) and review state |
+| GET | `/extractions/{id}/preview` | Any | The document while it waits for review (inline, `CSP: sandbox`) |
+| POST | `/extractions/{id}/confirm` | C | The complete reviewed invoice (same request and rules as `POST /invoices`) → `DRAFT` with the document attached |
+| POST | `/extractions/{id}/discard` | C | Reject the reading; its file is deleted |
 | POST | `/matching-results/{id}/explanation` | Any | Plain-language explanation of existing discrepancies (read-only; outcome unchanged) |
 | POST | `/assistant/questions` | Any | `{ "question": "<= 500 chars" }` returns `{ answer, sources: [{ entityType, entityId, label }] }`, answered only from workspace data |
 
-`ConfirmExtractionRequest` uses the same field rules as `UpdateInvoiceRequest` (§3.6); confidence values are
-informational and never skip validation.
+Confidence values are informational and never skip validation.
+
+Implemented (Phase 9 slice 1, demo reader only): a failed reading is a normal `201` result with `status` `FAILED` or
+`TIMED_OUT`, an `errorCode` (`TIMEOUT`, `SCHEMA_INVALID`, `REFUSED`, `TRUNCATED`, `AI_UNAVAILABLE`, `PROVIDER_ERROR`,
+`NOT_A_SAMPLE`, `INTERRUPTED`) and a safe message. Too many parallel readings → `503 AI_BUSY`. Reviewing twice → `409
+INVALID_STATE`. Each read value is recorded as `ACCEPTED`, `CORRECTED` or `REJECTED` by comparing it with the confirmed
+invoice. `simulated: true` marks fixed example results that are not AI.
 
 ---
 
@@ -408,6 +419,7 @@ their own submissions.
 | Receipts | `GOODS_RECEIVED` |
 | Invoices | `INVOICE_CREATED`, `INVOICE_UPDATED`, `INVOICE_DRAFT_DISCARDED`, `INVOICE_DOCUMENT_UPLOADED`, `INVOICE_REVISED`, `INVOICE_PAYMENT_READY` |
 | Matching / exceptions | `MATCHING_RUN`, `EXCEPTION_OPENED`, `EXCEPTION_RESOLVED`, `EXCEPTION_NOTE_ADDED` |
+| Extraction | `AI_EXTRACTION_REQUESTED`, `AI_EXTRACTION_CONFIRMED`, `AI_EXTRACTION_DISCARDED` (counts and filename, never values) |
 | Approval | `INVOICE_SUBMITTED`, `INVOICE_SUBMISSION_BLOCKED`, `INVOICE_APPROVED`, `INVOICE_REJECTED` (reason / comment length only; the text stays on the decision) |
 
 Audit rows are written in the **same transaction** as the change. If the change rolls back, so does its

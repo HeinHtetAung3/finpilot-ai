@@ -72,16 +72,7 @@ public class InvoiceDocumentService {
         if (invoice.getStatus() != InvoiceStatus.DRAFT) {
             throw ApiException.conflict("INVALID_STATE", "Documents can only be attached to a draft invoice.");
         }
-        if (content.length == 0) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "EMPTY_FILE", "The uploaded file is empty.");
-        }
-        if (content.length > properties.maxBytes()) {
-            throw new ApiException(HttpStatus.CONTENT_TOO_LARGE, "FILE_TOO_LARGE",
-                    "Documents can be at most " + properties.maxBytes() / (1024 * 1024) + " MB.");
-        }
-        String mediaType = DocumentFiles.detectMediaType(content).orElseThrow(() ->
-                new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_FILE_TYPE",
-                        "Only PDF, PNG and JPEG files are accepted (checked by file content, not by name)."));
+        String mediaType = requireAcceptable(content, properties.maxBytes());
 
         List<InvoiceDocumentEntity> existing =
                 documents.findByWorkspaceIdAndInvoiceIdOrderByUploadedAtAsc(workspace, invoiceId);
@@ -107,6 +98,20 @@ public class InvoiceDocumentService {
                         + TYPE_LABELS.get(mediaType) + ", " + sizeLabel(content.length) + ")")
                 .build());
         return view(document);
+    }
+
+    /** The size and type rules of every upload (BD-11); returns the type decided by magic bytes. */
+    public static String requireAcceptable(byte[] content, long maxBytes) {
+        if (content.length == 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "EMPTY_FILE", "The uploaded file is empty.");
+        }
+        if (content.length > maxBytes) {
+            throw new ApiException(HttpStatus.CONTENT_TOO_LARGE, "FILE_TOO_LARGE",
+                    "Documents can be at most " + maxBytes / (1024 * 1024) + " MB.");
+        }
+        return DocumentFiles.detectMediaType(content).orElseThrow(() ->
+                new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_FILE_TYPE",
+                        "Only PDF, PNG and JPEG files are accepted (checked by file content, not by name)."));
     }
 
     /** Document metadata of an invoice (detail page). */
@@ -170,7 +175,7 @@ public class InvoiceDocumentService {
                 : String.format(java.util.Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0));
     }
 
-    private static byte[] sha256(byte[] content) {
+    public static byte[] sha256(byte[] content) {
         try {
             return MessageDigest.getInstance("SHA-256").digest(content);
         }
