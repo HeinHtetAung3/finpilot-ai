@@ -94,7 +94,7 @@ not depend on approvals; decision text stays on the decision, the audit records 
 
 | Task | Status | Implementation | Commit |
 |---|---|---|---|
-| 8.1 Approvals backend | ✅ | `V11__approvals.sql` (one pending request per invoice, one request per revision, one immutable decision per request, maker-checker by composite FK + CHECK); `approval` module on the contracts `InvoiceWorkflow` and `MatchingService.execute`; submit (SUBMIT run under PO → invoice locks, evidence), queue, detail, approve, reject; revise and payment-ready on the invoice; seed v7; isolation +7 endpoints | `c8238d4`, this commit |
+| 8.1 Approvals backend | ✅ | `V11__approvals.sql` (one pending request per invoice, one request per revision, one immutable decision per request, maker-checker by composite FK + CHECK); `approval` module on the contracts `InvoiceWorkflow` and `MatchingService.execute`; submit (SUBMIT run under PO → invoice locks, evidence), queue, detail, approve, reject; revise and payment-ready on the invoice; seed v7; isolation +7 endpoints | `c8238d4`, `a1e082b` |
 | 8.2 Approval screens | ⏳ | — | — |
 | 8.3 Audit history API and screen | ⏳ | — | — |
 
@@ -125,7 +125,8 @@ correlation in logs and audit, per-session mutation rate limit.
 | Runtime (6, slice 4) | Browser against `finpilot_dev` via Vite | Synthetic PDF chosen on AP-000004 (file selection simulated with a DataTransfer, since the built-in browser cannot open a file picker) → Upload → "attached", history "Document attached"; Preview renders the PDF in Chrome's viewer inside the frame (sandboxed response, `SAMEORIGIN`); 375 px: no page overflow |
 | Runtime (7, slice 3) | Browser against `finpilot_dev` via Vite | AP-000002 (seed-v5 workspace): "Matching has not run yet" → Run matching → "1 discrepancy", "1 exception opened", card "Billed more than received · M7" with expected 6.000 / found 10.000 and the next step; comparison row 10 / 10 / 6 / 0 / 6 / €180.00 / €180.00 with both quantity cells highlighted; "Exceptions of this invoice: 1 open, 0 resolved"; history "Matching run by Jordan Lee"; 375 px: no page overflow |
 | Runtime (7, slice 4) | Browser against `finpilot_dev` via Vite, full correction loop | Queue: "Billed more than received · Open" on AP-000002; detail → note added (timeline "Note by Jordan Lee (AP Clerk)"); Receive goods on PO-000002 → "All" (4) → GR-000005; invoice shows "Match outdated" (WF-24); Run matching → "Matched · 1 exception resolved by this run", "0 open, 1 resolved"; exception "Resolved because the data was corrected: matching run 2", timeline Opened → Note → Resolved; queue "No open exceptions"; 375 px: no page overflow on queue and detail |
-| Dev database | `flyway_schema_history` in `finpilot_dev` | V1–V10 applied, success (V5–V8 on 2026-11-16, V9–V10 on 2026-11-21 at backend restarts); demo start via Vite proxy returns 201 with seed version 6 |
+| Dev database | `flyway_schema_history` in `finpilot_dev` | V1–V11 applied, success (V5–V8 on 2026-11-16, V9–V10 on 2026-11-21, V11 on 2026-11-25 at backend restarts); demo start via Vite proxy returns 201 with seed version 7 |
+| Runtime (8, slice 1) | Approval API via Vite proxy against `finpilot_dev` | Queue AP-000004 (Jordan) and AP-000005 (Morgan); submit AP-000002 → `422 MATCHING_FAILED` with its SUBMIT run; submit AP-000001 → 201, evidence run 2 MATCHED; clerk approves → 403; Morgan on own AP-000005 → `409 SELF_APPROVAL_NOT_ALLOWED`, approves AP-000001 → 200, again → `409 INVALID_STATE`; Sam rejects AP-000005 (short reason 400, valid 200); AP-000001 → PAYMENT_READY; AP-000005 revise → revision 2 OUTDATED, discard → 409, resubmit → 201; history SUBMITTED → APPROVED → PAYMENT_READY with the comment's length only |
 | Runtime (7, slice 2) | Exception API via Vite proxy against `finpilot_dev` | New demo: open queue = `UNIT_PRICE_MISMATCH` on AP-000003 and `QUANTITY_EXCEEDS_RECEIPTS` on AP-000002 with their explanations; note added → timeline "OPENED by Matching (run 1) → NOTE_ADDED by Jordan Lee"; receiving the remaining 4 on PO-000002 and re-matching → run 2 MATCHED, 1 exception resolved (`DATA_CORRECTED`, run 2); open queue left with the price mismatch |
 | Runtime (7, slice 1) | Matching API via Vite proxy against `finpilot_dev` | AP-000001 (PO-000004) → MATCHED; AP-000002 (PO-000002) → EXCEPTION `QUANTITY_EXCEEDS_RECEIPTS` expected 6.000 actual 10.000; AP-000003 (PO-000003) → EXCEPTION `UNIT_PRICE_MISMATCH` expected 100.0000 actual 105.0000; list shows the new match statuses |
 | Runtime (6, slice 1) | Invoice API via Vite proxy against `finpilot_dev` | Seeded AP-000001..3 drafts (PO-000004/2/3, stated totals 820.80 / 2142.00 / 567.00); created AP-000004 with "bp 2026 0411" → `linesTotal` 10.01 next to stated 10.00, possible duplicate AP-000001 (DRAFT); history shows INVOICE_CREATED by Jordan Lee |
@@ -214,7 +215,7 @@ correlation in logs and audit, per-session mutation rate limit.
 | `7c1878b`, `2eb3470` | Exceptions backend (Phase 7 slice 2) |
 | `47d1132` | Matching screens (Phase 7 slice 3) |
 | `c46f36a` | Exception screens (Phase 7 slice 4) |
-| `c8238d4`, *(next)* | Approvals backend (Phase 8 slice 1) |
+| `c8238d4`, `a1e082b` | Approvals backend (Phase 8 slice 1) |
 
 ## Next recommended step
 
