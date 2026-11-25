@@ -471,6 +471,19 @@ public final class IsolationEndpointCatalog {
                                 "{\"reason\":\"Rejected from another workspace\"}"),
                         404))));
 
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/audit-events"), Exposure.CALLER_SESSION, List.of(
+                new Attack("B lists audit events (only B's appear)",
+                        w -> w.api().send("GET", "/api/v1/audit-events?size=100", w.attacker().token(), null, null),
+                        200),
+                new Attack("B filters audit events by A's invoice (empty page)",
+                        w -> w.api().send("GET", "/api/v1/audit-events?entityType=INVOICE&entityId="
+                                + w.victimInvoiceId("AP-000001"), w.attacker().token(), null, null),
+                        200),
+                new Attack("B filters audit events by A's actor (empty page)",
+                        w -> w.api().send("GET", "/api/v1/audit-events?actorId="
+                                + w.victim().actorIdWithTitle("AP Clerk"), w.attacker().token(), null, null),
+                        200))));
+
         entries.add(new Entry(new ApiEndpoint("DELETE", "/api/v1/demo/session"), Exposure.CALLER_SESSION, List.of(
                 new Attack("B ends its own demo",
                         w -> w.api().send("DELETE", "/api/v1/demo/session", w.attacker().token(),

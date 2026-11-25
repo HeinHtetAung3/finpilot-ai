@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router';
 
 import { ApprovalDetailPage } from '../features/approvals/ApprovalDetailPage';
 import { ApprovalsListPage } from '../features/approvals/ApprovalsListPage';
+import { AuditPage } from '../features/audit/AuditPage';
 import { DemoEntryPage } from '../features/session/DemoEntryPage';
 import { RequireSession } from '../features/session/RequireSession';
 import { WorkspaceHomePage } from '../features/session/WorkspaceHomePage';
@@ -60,6 +61,7 @@ export const routes: RouteObject[] = [
           { path: 'exceptions/:id', element: <ExceptionDetailPage /> },
           { path: 'approvals', element: <ApprovalsListPage /> },
           { path: 'approvals/:id', element: <ApprovalDetailPage /> },
+          { path: 'audit', element: <AuditPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

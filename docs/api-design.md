@@ -356,8 +356,12 @@ decider ≠ submitter, assigned approver. Summaries carry `canDecide` / `blocked
 |---|---|---|---|
 | GET | `/audit-events?entityType=&entityId=&action=&actorId=&from=&to=&page=&size=` | Any | Timeline, newest first |
 
-`AuditEventResponse`: `id, occurredAt, actor { displayName, roles } | SYSTEM, action, entityType, entityId,
+`AuditEventResponse`: `id, occurredAt, actor { id, displayName, roles }, action, entityType, entityId,
 entityLabel, summary, changes`. Changes come from allow-listed fields only.
+
+Implemented (Phase 8 slice 3): `from` is inclusive and `to` exclusive (ISO-8601 instants); malformed names or a
+reversed range → `400 INVALID_FILTER`. SYSTEM events have `actor.id = null`. `entityId` is `null` for session and
+workspace events, so workspace ids never leave the server. There is no write, update or delete endpoint.
 
 ### 3.11 AI extraction, explanations and assistant (Phase 9; contracts fixed now)
 

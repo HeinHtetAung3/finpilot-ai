@@ -1,0 +1,256 @@
+package com.finpilot.audit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+import com.finpilot.support.CleanTestDatabaseConfig;
+import com.finpilot.support.DemoApiClient;
+import com.finpilot.support.DemoApiClient.DemoSession;
+import com.finpilot.support.DemoApiClient.Response;
+import com.finpilot.support.TestSessions;
+
+import tools.jackson.databind.JsonNode;
+
+/**
+ * Audit completeness (BR-10): the whole manual AP flow, from creating a supplier to payment-ready, plus every other
+ * state-changing endpoint. Each successful call must write exactly one audit event of its action, and a new
+ * state-changing endpoint fails this test until it is exercised here.
+ */
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+@Import(CleanTestDatabaseConfig.class)
+class AuditCompletenessIT {
+
+    private static final Set<RequestMethod> READ_ONLY = Set.of(RequestMethod.GET, RequestMethod.HEAD,
+            RequestMethod.OPTIONS);
+    private static final byte[] PDF = "%PDF-1.4\n% FinPilot synthetic audit document\n%%EOF\n".getBytes();
+
+    @LocalServerPort
+    private int port;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    @Qualifier("requestMappingHandlerMapping")
+    private RequestMappingHandlerMapping mappings;
+
+    private final Set<String> covered = new TreeSet<>();
+    private DemoApiClient api;
+    private DemoSession session;
+    private UUID workspace;
+
+    @Test
+    void everyStateChangingEndpointWritesExactlyOneEventOfItsAction() {
+        api = new DemoApiClient(port);
+        session = api.startDemo();
+        workspace = TestSessions.workspaceOf(jdbc, session.token());
+        assertThat(count("SESSION_STARTED")).isEqualTo(1);
+        covered.add("POST /api/v1/demo/sessions");
+
+        // Supplier → purchase order → receipt
+        JsonNode supplier = step("POST /api/v1/suppliers", "SUPPLIER_CREATED", "/api/v1/suppliers", """
+                {"supplierCode":"AUDIT-01","name":"Audit Test Supplies","defaultCurrency":"USD",
+                 "paymentTermsDays":30}""");
+        String supplierPath = "/api/v1/suppliers/" + id(supplier);
+        step("PUT /api/v1/suppliers/{id}", "SUPPLIER_UPDATED", supplierPath, """
+                {"name":"Audit Test Supplies Ltd.","defaultCurrency":"USD","paymentTermsDays":14,"version":%d}"""
+                .formatted(supplier.get("version").asLong()));
+        step("POST /api/v1/suppliers/{id}/deactivate", "SUPPLIER_DEACTIVATED", supplierPath + "/deactivate", null);
+        step("POST /api/v1/suppliers/{id}/reactivate", "SUPPLIER_REACTIVATED", supplierPath + "/reactivate", null);
+
+        JsonNode order = createOrder(id(supplier));
+        String orderPath = "/api/v1/purchase-orders/" + id(order);
+        step("PUT /api/v1/purchase-orders/{id}", "PO_UPDATED", orderPath,
+                orderBody(id(supplier), "10", order.get("version").asLong()));
+        step("POST /api/v1/purchase-orders/{id}/issue", "PO_ISSUED", orderPath + "/issue", null);
+        String poLine = api.send("GET", orderPath, session.token(), null, null).jsonBody().get("lines").get(0)
+                .get("id").asString();
+        step("POST /api/v1/purchase-orders/{id}/receipts", "GOODS_RECEIVED", () -> api.send("POST",
+                orderPath + "/receipts", session.token(), session.csrfToken(), """
+                        {"receivedDate":"%s","lines":[{"purchaseOrderItemId":"%s","quantity":"10"}]}"""
+                        .formatted(LocalDate.now(ZoneOffset.UTC), poLine),
+                Map.of("Idempotency-Key", UUID.randomUUID().toString())));
+
+        step("DELETE /api/v1/purchase-orders/{id}", "PO_DRAFT_DISCARDED",
+                "/api/v1/purchase-orders/" + id(createOrder(id(supplier))), null);
+        String cancelled = "/api/v1/purchase-orders/" + id(createOrder(id(supplier)));
+        step("POST /api/v1/purchase-orders/{id}/issue", "PO_ISSUED", cancelled + "/issue", null);
+        step("POST /api/v1/purchase-orders/{id}/cancel", "PO_CANCELLED", cancelled + "/cancel",
+                "{\"reason\":\"Ordered by mistake (synthetic).\"}");
+        step("POST /api/v1/purchase-orders/{id}/close", "PO_CLOSED", "/api/v1/purchase-orders/"
+                + one("SELECT id::text FROM purchase_orders WHERE workspace_id = ? AND po_number = 'PO-000002'")
+                + "/close", "{\"reason\":\"Rest will not be delivered.\"}");
+
+        // Invoice → documents → matching → exception note
+        JsonNode invoice = createInvoice(id(supplier), id(order), poLine, "AUD-1", "99.00");
+        String invoicePath = "/api/v1/invoices/" + id(invoice);
+        step("PUT /api/v1/invoices/{id}", "INVOICE_UPDATED", invoicePath, invoiceBody(id(supplier), id(order),
+                poLine, "AUD-1", "100.00", invoice.get("version").asLong()));
+        JsonNode document = step("POST /api/v1/invoices/{invoiceId}/documents", "INVOICE_DOCUMENT_ATTACHED",
+                () -> api.upload(invoicePath + "/documents", session.token(), session.csrfToken(), "audit.pdf",
+                        "application/pdf", PDF));
+        step("DELETE /api/v1/invoices/{invoiceId}/documents/{documentId}", "INVOICE_DOCUMENT_REMOVED",
+                invoicePath + "/documents/" + id(document), null);
+        step("POST /api/v1/invoices/{id}/match", "INVOICE_MATCHED", invoicePath + "/match", null);
+        step("DELETE /api/v1/invoices/{id}", "INVOICE_DRAFT_DISCARDED",
+                "/api/v1/invoices/" + id(createInvoice(id(supplier), null, null, "AUD-2", "100.00")), null);
+        step("POST /api/v1/exceptions/{id}/notes", "EXCEPTION_NOTE_ADDED", "/api/v1/exceptions/"
+                + one("SELECT id::text FROM ap_exceptions WHERE workspace_id = ? AND status = 'OPEN' LIMIT 1")
+                + "/notes", "{\"note\":\"Asked the supplier (synthetic).\"}");
+
+        // Submit → reject → revise → submit → approve → payment-ready
+        String blocked = "/api/v1/invoices/"
+                + one("SELECT id::text FROM invoices WHERE workspace_id = ? AND reference = 'AP-000003'") + "/submit";
+        assertThat(post(blocked, null).status()).isEqualTo(422);
+        assertThat(count("INVOICE_SUBMISSION_BLOCKED")).as("a blocked submission is audited too").isEqualTo(1);
+
+        JsonNode first = step("POST /api/v1/invoices/{id}/submit", "INVOICE_SUBMITTED", invoicePath + "/submit", null);
+        switchTo("Approver");
+        step("POST /api/v1/approval-requests/{id}/reject", "INVOICE_REJECTED",
+                "/api/v1/approval-requests/" + id(first) + "/reject", "{\"reason\":\"Please correct the date.\"}");
+        switchTo("AP Clerk");
+        step("POST /api/v1/invoices/{id}/revise", "INVOICE_REVISED", invoicePath + "/revise", null);
+        JsonNode second = step("POST /api/v1/invoices/{id}/submit", "INVOICE_SUBMITTED", invoicePath + "/submit",
+                null);
+        switchTo("Approver");
+        step("POST /api/v1/approval-requests/{id}/approve", "INVOICE_APPROVED",
+                "/api/v1/approval-requests/" + id(second) + "/approve", null);
+        int before = total();
+        assertThat(post("/api/v1/approval-requests/" + id(second) + "/approve", null).status()).isEqualTo(409);
+        assertThat(total()).as("a refused action changes nothing, so it is not audited").isEqualTo(before);
+        switchTo("AP Clerk");
+        step("POST /api/v1/invoices/{id}/payment-ready", "INVOICE_PAYMENT_READY", invoicePath + "/payment-ready",
+                null);
+
+        // The whole story of the invoice, through the API, newest first.
+        assertThat(api.send("GET", "/api/v1/audit-events?entityType=INVOICE&entityId=" + id(invoice),
+                session.token(), null, null).jsonBody().get("items").findValuesAsString("action"))
+                .containsExactly("INVOICE_PAYMENT_READY", "INVOICE_APPROVED", "INVOICE_SUBMITTED", "INVOICE_REVISED",
+                        "INVOICE_REJECTED", "INVOICE_SUBMITTED", "INVOICE_MATCHED", "INVOICE_DOCUMENT_REMOVED",
+                        "INVOICE_DOCUMENT_ATTACHED", "INVOICE_UPDATED", "INVOICE_CREATED");
+
+        // Reset moves the session to a new workspace; ending the demo is the last event.
+        Response reset = post("/api/v1/demo/workspace/reset", "{\"confirmation\":\"RESET\"}");
+        assertThat(reset.status()).isEqualTo(200);
+        session = DemoSession.from(reset);
+        workspace = TestSessions.workspaceOf(jdbc, session.token());
+        assertThat(count("WORKSPACE_RESET")).isEqualTo(1);
+        covered.add("POST /api/v1/demo/workspace/reset");
+        step("DELETE /api/v1/demo/session", "SESSION_ENDED", "/api/v1/demo/session", null);
+
+        assertThat(covered).as("state-changing endpoints exercised with their audit event")
+                .containsExactlyElementsOf(stateChangingEndpoints());
+    }
+
+    // --- helpers ---
+
+    private JsonNode step(String endpoint, String action, String path, String body) {
+        String method = endpoint.substring(0, endpoint.indexOf(' '));
+        return step(endpoint, action, () -> api.send(method, path, session.token(), session.csrfToken(), body));
+    }
+
+    private JsonNode step(String endpoint, String action, Supplier<Response> call) {
+        int before = count(action);
+        Response response = call.get();
+        assertThat(response.status()).as(endpoint + " " + response.body()).isBetween(200, 299);
+        assertThat(count(action)).as(action + " written by " + endpoint).isEqualTo(before + 1);
+        covered.add(endpoint);
+        return response.status() == 204 ? null : response.jsonBody();
+    }
+
+    private void switchTo(String title) {
+        Response switched = api.send("PUT", "/api/v1/demo/session/actor", session.token(), session.csrfToken(),
+                "{\"actorId\":\"" + session.actorIdWithTitle(title) + "\"}");
+        assertThat(switched.status()).isEqualTo(200);
+        session = DemoSession.from(switched);
+        String latest = jdbc.queryForObject("SELECT action FROM audit_logs WHERE workspace_id = ?"
+                + " ORDER BY occurred_at DESC, id DESC LIMIT 1", String.class, workspace);
+        assertThat(latest).isEqualTo("ACTOR_SWITCHED");
+        covered.add("PUT /api/v1/demo/session/actor");
+    }
+
+    private Set<String> stateChangingEndpoints() {
+        Set<String> endpoints = new TreeSet<>();
+        for (RequestMappingInfo info : mappings.getHandlerMethods().keySet()) {
+            for (String path : info.getPatternValues()) {
+                info.getMethodsCondition().getMethods().stream()
+                        .filter(method -> path.startsWith("/api/v1/") && !READ_ONLY.contains(method))
+                        .forEach(method -> endpoints.add(method + " " + path));
+            }
+        }
+        return endpoints;
+    }
+
+    private Response post(String path, String body) {
+        return api.send("POST", path, session.token(), session.csrfToken(), body);
+    }
+
+    private JsonNode createOrder(String supplierId) {
+        return step("POST /api/v1/purchase-orders", "PO_CREATED", "/api/v1/purchase-orders",
+                orderBody(supplierId, "5", null));
+    }
+
+    private static String orderBody(String supplierId, String quantity, Long version) {
+        return """
+                {"supplierId":"%s","currency":"USD","orderDate":"2026-01-10",%s
+                 "lines":[{"description":"Audit test item","quantity":"%s","unitOfMeasure":"EA","unitPrice":"10.00"}]}"""
+                .formatted(supplierId, version == null ? "" : "\"version\":" + version + ",", quantity);
+    }
+
+    private JsonNode createInvoice(String supplierId, String orderId, String poLine, String number, String amount) {
+        return step("POST /api/v1/invoices", "INVOICE_CREATED", "/api/v1/invoices",
+                invoiceBody(supplierId, orderId, poLine, number, amount, null));
+    }
+
+    private static String invoiceBody(String supplierId, String orderId, String poLine, String number, String amount,
+            Long version) {
+        return """
+                {"supplierId":"%s","purchaseOrderId":%s,"invoiceNumber":"%s","invoiceDate":"2026-01-20",
+                 "currency":"USD","subtotalAmount":"%s","taxAmount":"0.00","totalAmount":"%s",%s
+                 "lines":[{"purchaseOrderItemId":%s,"description":"Audit test item","quantity":"10",
+                 "unitPrice":"10.00"}]}""".formatted(supplierId, quoted(orderId), number, amount, amount,
+                version == null ? "" : "\"version\":" + version + ",", quoted(poLine));
+    }
+
+    private static String quoted(String value) {
+        return value == null ? "null" : "\"" + value + "\"";
+    }
+
+    private static String id(JsonNode node) {
+        return node.get("id").asString();
+    }
+
+    private String one(String sql) {
+        return jdbc.queryForObject(sql, String.class, workspace);
+    }
+
+    private int count(String action) {
+        return jdbc.queryForObject("SELECT count(*) FROM audit_logs WHERE workspace_id = ? AND action = ?",
+                Integer.class, workspace, action);
+    }
+
+    private int total() {
+        return jdbc.queryForObject("SELECT count(*) FROM audit_logs WHERE workspace_id = ?", Integer.class, workspace);
+    }
+}

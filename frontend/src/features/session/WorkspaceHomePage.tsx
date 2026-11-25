@@ -80,10 +80,16 @@ export function WorkspaceHomePage() {
           — two invoices wait for a decision. Morgan (Finance Manager) submitted one of them, so
           only Sam (Approver) can decide it.
         </p>
+        <p className="mt-1">
+          <Link to="/app/audit" className="font-medium text-teal-700 hover:underline">
+            Audit history
+          </Link>{' '}
+          — every action in this workspace with who did it, when, and what changed.
+        </p>
         <h2 className="mt-4 font-semibold text-slate-800">Coming next</h2>
         <p className="mt-1">
-          The workspace audit view comes next. This page will become the finance dashboard once that
-          data exists.
+          AI-assisted invoice extraction and a finance assistant. This page will become the finance
+          dashboard.
         </p>
       </section>
     </div>

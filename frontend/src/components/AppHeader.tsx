@@ -55,6 +55,9 @@ export function AppHeader() {
                   </span>
                 )}
               </NavLink>
+              <NavLink to="/app/audit" className={navClass}>
+                Audit
+              </NavLink>
               <NavLink to="/app/workspace" className={navClass}>
                 Settings
               </NavLink>
