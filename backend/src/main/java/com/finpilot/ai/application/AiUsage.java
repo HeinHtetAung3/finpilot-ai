@@ -46,7 +46,7 @@ public class AiUsage {
 
     /** Each operation has its own quotas; the daily budget is shared. */
     public enum Operation {
-        EXTRACTION, EXPLANATION
+        EXTRACTION, EXPLANATION, ASSISTANT
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -129,13 +129,19 @@ public class AiUsage {
     }
 
     private int workspaceLimit(Operation operation) {
-        return operation == Operation.EXTRACTION ? properties.maxExtractionsPerWorkspace()
-                : properties.maxExplanationsPerWorkspace();
+        return switch (operation) {
+            case EXTRACTION -> properties.maxExtractionsPerWorkspace();
+            case EXPLANATION -> properties.maxExplanationsPerWorkspace();
+            case ASSISTANT -> properties.maxAssistantQuestionsPerWorkspace();
+        };
     }
 
     private int dayLimit(Operation operation) {
-        return operation == Operation.EXTRACTION ? properties.maxExtractionsPerDay()
-                : properties.maxExplanationsPerDay();
+        return switch (operation) {
+            case EXTRACTION -> properties.maxExtractionsPerDay();
+            case EXPLANATION -> properties.maxExplanationsPerDay();
+            case ASSISTANT -> properties.maxAssistantQuestionsPerDay();
+        };
     }
 
     private long usedByWorkspace(Operation operation, UUID workspaceId) {

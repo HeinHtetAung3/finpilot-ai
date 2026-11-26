@@ -46,6 +46,15 @@ public class AiConfig {
                 API_URL));
     }
 
+    /** Without it, keyword rules understand assistant questions. */
+    @Bean
+    @ConditionalOnProperty(prefix = "finpilot.ai", name = "assistant-provider", havingValue = "claude")
+    QuestionProvider claudeQuestionProvider(@Value("${finpilot.ai.anthropic-api-key:}") String apiKey,
+            AiProperties properties) {
+        return new ClaudeQuestionProvider(client(requireKey("assistant-provider", apiKey), properties.timeout(),
+                API_URL));
+    }
+
     private static String requireKey(String property, String apiKey) {
         if (apiKey.isBlank() || apiKey.startsWith("replace_me") || apiKey.equals("configure_later")) {
             throw new IllegalStateException("finpilot.ai." + property + "=claude needs "

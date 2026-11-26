@@ -135,6 +135,10 @@ class AuditCompletenessIT {
         step("POST /api/v1/extractions/{id}/confirm", "AI_EXTRACTION_CONFIRMED", "/api/v1/extractions/"
                 + id(confirmed) + "/confirm", invoiceBody(id(supplier), null, null, "AUD-3", "100.00", null));
 
+        // Assistant: a read-only question is still audited (its length, not its text)
+        step("POST /api/v1/assistant/questions", "ASSISTANT_QUESTION_ANSWERED", "/api/v1/assistant/questions",
+                "{\"question\":\"Which invoices are blocked?\"}");
+
         // Submit → reject → revise → submit → approve → payment-ready
         String blocked = "/api/v1/invoices/"
                 + one("SELECT id::text FROM invoices WHERE workspace_id = ? AND reference = 'AP-000003'") + "/submit";

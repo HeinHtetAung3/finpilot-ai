@@ -2,6 +2,11 @@
 spring:
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_TEST_NAME:finpilot_test}
+    # Every cached test context has its own pool. Keep the maximum (concurrency tests need it) but let idle connections
+    # close, or many contexts exhaust PostgreSQL's connection slots.
+    hikari:
+      minimum-idle: 1
+      idle-timeout: 10000 # milliseconds (Hikari binds a plain long)
   flyway:
     # Tests wipe the test database and migrate from empty (guarded by CleanTestDatabaseConfig).
     clean-disabled: false

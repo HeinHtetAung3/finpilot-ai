@@ -1,0 +1,166 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { mockFetch, requestHeaders } from '../../test/fetchMock';
+import { renderApp } from '../../test/renderApp';
+import { APPROVER, demoSession } from '../../test/sessionFixtures';
+import type { AssistantAnswer } from './assistantApi';
+
+const PATH = 'POST /api/v1/assistant/questions';
+
+const BLOCKED: AssistantAnswer = {
+  outcome: 'ANSWERED',
+  answer:
+    '2 invoices are blocked by open exceptions: AP-000002 (billed more than received, line 1).',
+  sources: [
+    { entityType: 'INVOICE', entityId: 'inv-2', label: 'AP-000002' },
+    { entityType: 'SUPPLIER', entityId: 'sup-2', label: 'Copperfield Logistics GmbH' },
+  ],
+  intent: 'BLOCKED_INVOICES',
+  interpretedBy: 'RULES',
+  model: null,
+  fallback: null,
+};
+
+function setup(reply: { status: number; body?: unknown; contentType?: string }, approver = false) {
+  const fetchMock = mockFetch({
+    'GET /api/v1/demo/session': {
+      status: 200,
+      body: approver ? demoSession(APPROVER) : demoSession(),
+    },
+    [PATH]: reply,
+  });
+  renderApp('/app/assistant');
+  return fetchMock;
+}
+
+const posts = (fetchMock: ReturnType<typeof mockFetch>) =>
+  fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('finance assistant', () => {
+  it('answers a typed question with links to its sources and says how it was understood', async () => {
+    const fetchMock = setup({ status: 200, body: BLOCKED });
+
+    await userEvent.type(
+      await screen.findByLabelText('Your question'),
+      'Which invoices are blocked?',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+
+    const conversation = await screen.findByRole('list', { name: 'Conversation' });
+    await waitFor(() => expect(conversation).toHaveTextContent('2 invoices are blocked'));
+    expect(conversation).toHaveTextContent('You asked: Which invoices are blocked?');
+    const sources = within(conversation).getByRole('list', { name: 'Sources' });
+    expect(within(sources).getByRole('link', { name: 'AP-000002' })).toHaveAttribute(
+      'href',
+      '/app/invoices/inv-2',
+    );
+    expect(
+      within(sources).getByRole('link', { name: 'Copperfield Logistics GmbH' }),
+    ).toHaveAttribute('href', '/app/suppliers/sup-2');
+    expect(conversation).toHaveTextContent(
+      'Computed from the workspace data. Question understood by keyword rules, without AI.',
+    );
+    const [[, init]] = posts(fetchMock);
+    expect(JSON.parse(String(init?.body))).toEqual({ question: 'Which invoices are blocked?' });
+    expect(
+      requestHeaders(fetchMock, fetchMock.mock.calls.indexOf(posts(fetchMock)[0]))['X-CSRF-Token'],
+    ).toBe('csrf-clerk');
+    expect(screen.getByLabelText('Your question')).toHaveValue('');
+  });
+
+  it('asks an example question with one click, also for an approver', async () => {
+    const fetchMock = setup({ status: 200, body: BLOCKED }, true);
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Which invoices are blocked and why?' }),
+    );
+
+    await screen.findByText(/2 invoices are blocked/);
+    expect(posts(fetchMock)).toHaveLength(1);
+  });
+
+  it('labels AI understanding and the reason for falling back to the rules', async () => {
+    setup({ status: 200, body: { ...BLOCKED, interpretedBy: 'AI', model: 'claude-haiku-5-5' } });
+    await userEvent.click(await screen.findByRole('button', { name: 'What is due soon?' }));
+    expect(
+      await screen.findByText(
+        /Question understood by AI \(claude-haiku-5-5\); it does not see your data\./,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['QUOTA', 'the AI limit of the demo is used up'],
+    ['UNAVAILABLE', 'the AI did not answer'],
+    ['NOT_UNDERSTOOD', 'the AI gave no usable reading'],
+  ])('names the fallback %s', async (fallback, text) => {
+    setup({ status: 200, body: { ...BLOCKED, fallback } });
+    await userEvent.click(await screen.findByRole('button', { name: 'What is due soon?' }));
+    expect(await screen.findByText(new RegExp(`without AI because ${text}`))).toBeInTheDocument();
+  });
+
+  it('shows a declined request as not answered', async () => {
+    setup({
+      status: 200,
+      body: {
+        ...BLOCKED,
+        outcome: 'DECLINED',
+        answer: 'I cannot take actions or recommend decisions.',
+        sources: [],
+        intent: 'UNSUPPORTED_REQUEST',
+      },
+    });
+    await userEvent.type(await screen.findByLabelText('Your question'), 'Approve AP-000004{Enter}');
+
+    expect(await screen.findByText(/Not answered\./)).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Sources' })).not.toBeInTheDocument();
+  });
+
+  it('shows answers as text, never as markup', async () => {
+    setup({ status: 200, body: { ...BLOCKED, answer: '<img src=x alt=evil>' } });
+    await userEvent.click(await screen.findByRole('button', { name: 'What is due soon?' }));
+
+    expect(await screen.findByText('<img src=x alt=evil>')).toBeInTheDocument();
+    expect(screen.queryByAltText('evil')).not.toBeInTheDocument();
+  });
+
+  it('limits the question to 500 characters and sends nothing empty', async () => {
+    const fetchMock = setup({ status: 200, body: BLOCKED });
+    const input = await screen.findByLabelText('Your question');
+
+    expect(input).toHaveAttribute('maxLength', '500');
+    expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled();
+    await userEvent.type(input, '   {Enter}');
+    expect(posts(fetchMock)).toHaveLength(0);
+    await userEvent.type(input, 'abc');
+    expect(screen.getByText('6 / 500 characters')).toBeInTheDocument();
+  });
+
+  it('reports a failed request in the conversation and keeps the page usable', async () => {
+    setup({
+      status: 429,
+      contentType: 'application/problem+json',
+      body: { status: 429, code: 'RATE_LIMITED' },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'What is due soon?' }));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.queryByRole('list', { name: 'Conversation' })).not.toBeInTheDocument();
+  });
+
+  it('is in the main navigation', async () => {
+    setup({ status: 200, body: BLOCKED });
+    expect(await screen.findByRole('link', { name: 'Assistant' })).toHaveAttribute(
+      'href',
+      '/app/assistant',
+    );
+  });
+});

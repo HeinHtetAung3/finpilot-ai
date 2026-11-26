@@ -88,6 +88,11 @@ finpilot:
     explanation-provider: ${AI_EXPLANATION_PROVIDER:rules}
     max-explanations-per-workspace: 20
     max-explanations-per-day: 500
+    # rules: keyword rules understand assistant questions (default). claude: Claude sorts the question into one of the
+    # fixed question types; the answer always comes from code. Costs money.
+    assistant-provider: ${AI_ASSISTANT_PROVIDER:rules}
+    max-assistant-questions-per-workspace: 30
+    max-assistant-questions-per-day: 500
     # Hard global limit for paid calls per UTC day; the worst-case cost is reserved before each call.
     daily-budget-usd: 1.00
 

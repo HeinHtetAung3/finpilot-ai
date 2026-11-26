@@ -9,6 +9,7 @@ import { WorkspaceHomePage } from '../features/session/WorkspaceHomePage';
 import { WorkspaceSettingsPage } from '../features/session/WorkspaceSettingsPage';
 import { ExceptionDetailPage } from '../features/exceptions/ExceptionDetailPage';
 import { ExceptionsListPage } from '../features/exceptions/ExceptionsListPage';
+import { AssistantPage } from '../features/assistant/AssistantPage';
 import { ExtractionDetailPage } from '../features/extractions/ExtractionDetailPage';
 import { ExtractionsPage } from '../features/extractions/ExtractionsPage';
 import { GoodsReceiptDetailPage } from '../features/goodsReceipts/GoodsReceiptDetailPage';
@@ -66,6 +67,7 @@ export const routes: RouteObject[] = [
           { path: 'approvals', element: <ApprovalsListPage /> },
           { path: 'approvals/:id', element: <ApprovalDetailPage /> },
           { path: 'audit', element: <AuditPage /> },
+          { path: 'assistant', element: <AssistantPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

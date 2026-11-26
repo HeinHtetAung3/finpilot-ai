@@ -381,7 +381,7 @@ the draft (business-workflows §3.4).
 | POST | `/extractions/{id}/confirm` | C | The complete reviewed invoice (same request and rules as `POST /invoices`) → `DRAFT` with the document attached |
 | POST | `/extractions/{id}/discard` | C | Reject the reading; its file is deleted |
 | POST | `/matching-results/{id}/explanation` | Any | Plain-language explanation of existing discrepancies (read-only; outcome unchanged). Always **200**; see below |
-| POST | `/assistant/questions` | Any | `{ "question": "<= 500 chars" }` returns `{ answer, sources: [{ entityType, entityId, label }] }`, answered only from workspace data |
+| POST | `/assistant/questions` | Any | `{ "question": "<= 500 chars" }` returns `{ answer, sources: [{ entityType, entityId, label }] }`, answered only from workspace data. Always **200** for a valid question; see below |
 
 Confidence values are informational and never skip validation.
 
@@ -400,6 +400,19 @@ passes the grounding check). `fallback` says why AI wording was tried but not us
 (`DISCREPANCIES_EXPLAINED` on the invoice); nothing else changes. Configuration: `finpilot.ai.explanation-provider`
 `rules` (default) or `claude`; 20 AI-worded explanations per workspace and 500 per day, sharing the daily budget with
 readings.
+
+Implemented (Phase 9 slice 5), **assistant**: the question (1–500 characters; line breaks and tabs allowed, other
+control and format characters refused with `400`) is first **understood**, then **answered by code**. The response adds
+`outcome` (`ANSWERED`, `NOT_FOUND`, `DECLINED`), `intent`, `interpretedBy` (`RULES` or `AI`), `model` and `fallback`
+(`QUOTA`, `BUSY`, `UNAVAILABLE`, `NOT_UNDERSTOOD`). Question types: blocked invoices, pending approvals, invoices
+overdue or due within 14 days, one invoice, one purchase order, one supplier's invoices; requests to act or to judge
+("approve…", "should I pay…") and other topics are `DECLINED` with example questions. Understanding is done by keyword
+rules (default) or, with `finpilot.ai.assistant-provider=claude`, by a model that receives only the question and returns
+a type and a reference; both are validated, and references are resolved only within the caller's workspace. The answer
+and every figure come from the same workspace-scoped read services as the API (amounts per currency, never added across
+currencies). Like explanations, it never answers `503` or `429`. Quotas for AI understanding: 30 per workspace, 500 per
+day, sharing the daily budget. Audited as `ASSISTANT_QUESTION_ANSWERED` with the question's length and type, not its
+text; conversations are not stored (D-L1).
 
 ---
 

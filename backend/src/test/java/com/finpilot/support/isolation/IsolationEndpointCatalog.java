@@ -395,6 +395,12 @@ public final class IsolationEndpointCatalog {
                                 + "/explanation", w.attacker().token(), w.attacker().csrfToken(), null),
                         404))));
 
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/assistant/questions"), Exposure.CALLER_SESSION,
+                List.of(new Attack("B asks the assistant about blocked invoices (answers from B's data only)",
+                        w -> w.api().send("POST", "/api/v1/assistant/questions", w.attacker().token(),
+                                w.attacker().csrfToken(), "{\"question\":\"Which invoices are blocked?\"}"),
+                        200))));
+
         entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/exceptions"), Exposure.CALLER_SESSION, List.of(
                 new Attack("B lists exceptions (only B's appear)",
                         w -> w.api().send("GET", "/api/v1/exceptions?status=ALL&size=100", w.attacker().token(),
