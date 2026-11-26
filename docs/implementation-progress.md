@@ -123,7 +123,7 @@ pinned; the newer 1.65.1 was under two weeks old).
 
 | Task | Status | Implementation | Commit |
 |---|---|---|---|
-| 10.1 End-to-end tests | ✅ | `frontend/e2e` with Playwright (Chromium): full AP flow incl. explanation, receipt, re-match, maker-checker approval and payment-ready; approver/clerk split; reset; two isolated visitors; assistant; phone-size check of all main pages. Own backend (8082, `finpilot_test`) and Vite (5174) started by Playwright; `tsconfig.e2e.json`; Vitest ignores `e2e/`. **Defect found and fixed:** posting a goods receipt did not refresh invoices, so an invoice kept showing its old "Exception" result for up to 30 s after the server had marked it outdated (WF-24); regression test in `goodsReceipts.test.tsx` | this commit |
+| 10.1 End-to-end tests | ✅ | `frontend/e2e` with Playwright (Chromium): full AP flow incl. explanation, receipt, re-match, maker-checker approval and payment-ready; approver/clerk split; reset; two isolated visitors; assistant; phone-size check of all main pages. Own backend (8082, `finpilot_test`) and Vite (5174) started by Playwright; `tsconfig.e2e.json`; Vitest ignores `e2e/`. **Defect found and fixed:** posting a goods receipt did not refresh invoices, so an invoice kept showing its old "Exception" result for up to 30 s after the server had marked it outdated (WF-24); regression test in `goodsReceipts.test.tsx` | `08a61c3` |
 | 10.2 Security review | ⏳ | — | — |
 | 10.3 Backend test review | ⏳ | — | — |
 | 10.4 UI polish & accessibility | ⏳ | — | — |
