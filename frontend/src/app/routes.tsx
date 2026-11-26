@@ -1,76 +1,193 @@
 import type { RouteObject } from 'react-router';
 
-import { ApprovalDetailPage } from '../features/approvals/ApprovalDetailPage';
-import { ApprovalsListPage } from '../features/approvals/ApprovalsListPage';
-import { AuditPage } from '../features/audit/AuditPage';
 import { DemoEntryPage } from '../features/session/DemoEntryPage';
 import { RequireSession } from '../features/session/RequireSession';
-import { DashboardPage } from '../features/dashboard/DashboardPage';
-import { WorkspaceSettingsPage } from '../features/session/WorkspaceSettingsPage';
-import { ExceptionDetailPage } from '../features/exceptions/ExceptionDetailPage';
-import { ExceptionsListPage } from '../features/exceptions/ExceptionsListPage';
-import { AssistantPage } from '../features/assistant/AssistantPage';
-import { ExtractionDetailPage } from '../features/extractions/ExtractionDetailPage';
-import { ExtractionsPage } from '../features/extractions/ExtractionsPage';
-import { GoodsReceiptDetailPage } from '../features/goodsReceipts/GoodsReceiptDetailPage';
-import { GoodsReceiptsListPage } from '../features/goodsReceipts/GoodsReceiptsListPage';
-import { ReceiveGoodsPage } from '../features/goodsReceipts/ReceiveGoodsPage';
-import { InvoiceDetailPage } from '../features/invoices/InvoiceDetailPage';
-import { InvoiceCreatePage, InvoiceEditPage } from '../features/invoices/InvoiceFormPages';
-import { InvoicesListPage } from '../features/invoices/InvoicesListPage';
-import { PurchaseOrderDetailPage } from '../features/purchaseOrders/PurchaseOrderDetailPage';
-import {
-  PurchaseOrderCreatePage,
-  PurchaseOrderEditPage,
-} from '../features/purchaseOrders/PurchaseOrderFormPages';
-import { PurchaseOrdersListPage } from '../features/purchaseOrders/PurchaseOrdersListPage';
-import { SupplierDetailPage } from '../features/suppliers/SupplierDetailPage';
-import { SupplierCreatePage, SupplierEditPage } from '../features/suppliers/SupplierFormPages';
-import { SuppliersListPage } from '../features/suppliers/SuppliersListPage';
-import { SystemStatusPage } from '../features/system/SystemStatusPage';
 import { AppLayout } from './AppLayout';
 import { NotFoundPage } from './NotFoundPage';
 
-/** Route table, shared by the browser router and by tests (memory router). See docs/ui-design.md §2. */
+/**
+ * Route table, shared by the browser router and by tests (memory router). See docs/ui-design.md §2.
+ *
+ * The shell, the landing page and the not-found page are in the main bundle; every workspace page is loaded on first
+ * use, one chunk per feature, so a visitor downloads only what they open. Several routes of one feature share a
+ * chunk because they import the same module.
+ */
+const page =
+  <M,>(load: () => Promise<M>, pick: (module: M) => React.ComponentType) =>
+  async () => ({ Component: pick(await load()) });
+
+const suppliers = () => import('../features/suppliers/routes');
+const purchaseOrders = () => import('../features/purchaseOrders/routes');
+const goodsReceipts = () => import('../features/goodsReceipts/routes');
+const invoices = () => import('../features/invoices/routes');
+const extractions = () => import('../features/extractions/routes');
+const exceptions = () => import('../features/exceptions/routes');
+const approvals = () => import('../features/approvals/routes');
+
 export const routes: RouteObject[] = [
   {
     path: '/',
     element: <AppLayout />,
+    // Shown only while the first page's chunk loads on a fresh visit.
+    hydrateFallbackElement: (
+      <p role="status" className="p-8 text-sm text-slate-500">
+        Loading FinPilot AI…
+      </p>
+    ),
     children: [
-      { index: true, element: <DemoEntryPage /> },
-      { path: 'system-status', element: <SystemStatusPage /> },
+      { index: true, element: <DemoEntryPage />, handle: { title: 'Try the demo' } },
+      {
+        path: 'system-status',
+        handle: { title: 'System status' },
+        lazy: page(
+          () => import('../features/system/SystemStatusPage'),
+          (m) => m.SystemStatusPage,
+        ),
+      },
       {
         path: 'app',
         element: <RequireSession />,
         children: [
-          { index: true, element: <DashboardPage /> },
-          { path: 'workspace', element: <WorkspaceSettingsPage /> },
-          { path: 'suppliers', element: <SuppliersListPage /> },
-          { path: 'suppliers/new', element: <SupplierCreatePage /> },
-          { path: 'suppliers/:id', element: <SupplierDetailPage /> },
-          { path: 'suppliers/:id/edit', element: <SupplierEditPage /> },
-          { path: 'purchase-orders', element: <PurchaseOrdersListPage /> },
-          { path: 'purchase-orders/new', element: <PurchaseOrderCreatePage /> },
-          { path: 'purchase-orders/:id', element: <PurchaseOrderDetailPage /> },
-          { path: 'purchase-orders/:id/edit', element: <PurchaseOrderEditPage /> },
-          { path: 'purchase-orders/:id/receive', element: <ReceiveGoodsPage /> },
-          { path: 'goods-receipts', element: <GoodsReceiptsListPage /> },
-          { path: 'goods-receipts/:id', element: <GoodsReceiptDetailPage /> },
-          { path: 'invoices', element: <InvoicesListPage /> },
-          { path: 'invoices/new', element: <InvoiceCreatePage /> },
-          { path: 'invoices/:id', element: <InvoiceDetailPage /> },
-          { path: 'invoices/:id/edit', element: <InvoiceEditPage /> },
-          { path: 'extractions', element: <ExtractionsPage /> },
-          { path: 'extractions/:id', element: <ExtractionDetailPage /> },
-          { path: 'exceptions', element: <ExceptionsListPage /> },
-          { path: 'exceptions/:id', element: <ExceptionDetailPage /> },
-          { path: 'approvals', element: <ApprovalsListPage /> },
-          { path: 'approvals/:id', element: <ApprovalDetailPage /> },
-          { path: 'audit', element: <AuditPage /> },
-          { path: 'assistant', element: <AssistantPage /> },
+          {
+            index: true,
+            handle: { title: 'Dashboard' },
+            lazy: page(
+              () => import('../features/dashboard/DashboardPage'),
+              (m) => m.DashboardPage,
+            ),
+          },
+          {
+            path: 'workspace',
+            handle: { title: 'Workspace settings' },
+            lazy: page(
+              () => import('../features/session/WorkspaceSettingsPage'),
+              (m) => m.WorkspaceSettingsPage,
+            ),
+          },
+          {
+            path: 'suppliers',
+            handle: { title: 'Suppliers' },
+            lazy: page(suppliers, (m) => m.SuppliersListPage),
+          },
+          {
+            path: 'suppliers/new',
+            handle: { title: 'New supplier' },
+            lazy: page(suppliers, (m) => m.SupplierCreatePage),
+          },
+          {
+            path: 'suppliers/:id',
+            handle: { title: 'Supplier' },
+            lazy: page(suppliers, (m) => m.SupplierDetailPage),
+          },
+          {
+            path: 'suppliers/:id/edit',
+            handle: { title: 'Edit supplier' },
+            lazy: page(suppliers, (m) => m.SupplierEditPage),
+          },
+          {
+            path: 'purchase-orders',
+            handle: { title: 'Purchase orders' },
+            lazy: page(purchaseOrders, (m) => m.PurchaseOrdersListPage),
+          },
+          {
+            path: 'purchase-orders/new',
+            handle: { title: 'New purchase order' },
+            lazy: page(purchaseOrders, (m) => m.PurchaseOrderCreatePage),
+          },
+          {
+            path: 'purchase-orders/:id',
+            handle: { title: 'Purchase order' },
+            lazy: page(purchaseOrders, (m) => m.PurchaseOrderDetailPage),
+          },
+          {
+            path: 'purchase-orders/:id/edit',
+            handle: { title: 'Edit purchase order' },
+            lazy: page(purchaseOrders, (m) => m.PurchaseOrderEditPage),
+          },
+          {
+            path: 'purchase-orders/:id/receive',
+            handle: { title: 'Receive goods' },
+            lazy: page(goodsReceipts, (m) => m.ReceiveGoodsPage),
+          },
+          {
+            path: 'goods-receipts',
+            handle: { title: 'Goods receipts' },
+            lazy: page(goodsReceipts, (m) => m.GoodsReceiptsListPage),
+          },
+          {
+            path: 'goods-receipts/:id',
+            handle: { title: 'Goods receipt' },
+            lazy: page(goodsReceipts, (m) => m.GoodsReceiptDetailPage),
+          },
+          {
+            path: 'invoices',
+            handle: { title: 'Invoices' },
+            lazy: page(invoices, (m) => m.InvoicesListPage),
+          },
+          {
+            path: 'invoices/new',
+            handle: { title: 'New invoice' },
+            lazy: page(invoices, (m) => m.InvoiceCreatePage),
+          },
+          {
+            path: 'invoices/:id',
+            handle: { title: 'Invoice' },
+            lazy: page(invoices, (m) => m.InvoiceDetailPage),
+          },
+          {
+            path: 'invoices/:id/edit',
+            handle: { title: 'Edit invoice' },
+            lazy: page(invoices, (m) => m.InvoiceEditPage),
+          },
+          {
+            path: 'extractions',
+            handle: { title: 'Document readings' },
+            lazy: page(extractions, (m) => m.ExtractionsPage),
+          },
+          {
+            path: 'extractions/:id',
+            handle: { title: 'Document reading' },
+            lazy: page(extractions, (m) => m.ExtractionDetailPage),
+          },
+          {
+            path: 'exceptions',
+            handle: { title: 'Exceptions' },
+            lazy: page(exceptions, (m) => m.ExceptionsListPage),
+          },
+          {
+            path: 'exceptions/:id',
+            handle: { title: 'Exception' },
+            lazy: page(exceptions, (m) => m.ExceptionDetailPage),
+          },
+          {
+            path: 'approvals',
+            handle: { title: 'Approvals' },
+            lazy: page(approvals, (m) => m.ApprovalsListPage),
+          },
+          {
+            path: 'approvals/:id',
+            handle: { title: 'Approval request' },
+            lazy: page(approvals, (m) => m.ApprovalDetailPage),
+          },
+          {
+            path: 'audit',
+            handle: { title: 'Audit history' },
+            lazy: page(
+              () => import('../features/audit/AuditPage'),
+              (m) => m.AuditPage,
+            ),
+          },
+          {
+            path: 'assistant',
+            handle: { title: 'Finance assistant' },
+            lazy: page(
+              () => import('../features/assistant/AssistantPage'),
+              (m) => m.AssistantPage,
+            ),
+          },
         ],
       },
-      { path: '*', element: <NotFoundPage /> },
+      { path: '*', element: <NotFoundPage />, handle: { title: 'Page not found' } },
     ],
   },
 ];

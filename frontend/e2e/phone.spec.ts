@@ -38,3 +38,26 @@ test('the main pages fit a phone screen', async ({ page }) => {
   await expect(matchingResult(page)).toContainText('1 discrepancy');
   await expectNoSidewaysScroll(page);
 });
+
+test('on a phone the menu drawer and the assistant panel work', async ({ page }) => {
+  await startDemo(page);
+
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Invoices' })
+    .click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Invoices');
+  await expect(page.getByRole('button', { name: 'Menu' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await expectNoSidewaysScroll(page);
+
+  await page.getByRole('button', { name: 'Ask the assistant' }).click();
+  const panel = page.getByRole('dialog', { name: 'Finance assistant' });
+  await panel.getByRole('button', { name: 'What is waiting for approval?' }).click();
+  await expect(panel).toContainText('2 invoices are waiting for approval');
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+});

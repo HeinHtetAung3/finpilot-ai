@@ -164,3 +164,61 @@ describe('finance assistant', () => {
     );
   });
 });
+
+describe('assistant panel on every page', () => {
+  function setupPanel() {
+    const fetchMock = mockFetch({
+      'GET /api/v1/demo/session': { status: 200, body: demoSession() },
+      [PATH]: { status: 200, body: BLOCKED },
+    });
+    renderApp('/app/audit');
+    return fetchMock;
+  }
+
+  it('opens as a dialog with the question box focused and answers there', async () => {
+    setupPanel();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask the assistant' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Finance assistant' });
+    expect(within(dialog).getByLabelText('Your question')).toHaveFocus();
+    await userEvent.type(within(dialog).getByLabelText('Your question'), 'Blocked?{Enter}');
+    expect(await within(dialog).findByText(/2 invoices are blocked/)).toBeInTheDocument();
+  });
+
+  it('closes on Escape, gives focus back and keeps the conversation when reopened', async () => {
+    setupPanel();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask the assistant' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'What is due soon?' }),
+    );
+    await screen.findByText(/2 invoices are blocked/);
+
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ask the assistant' })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ask the assistant' }));
+    expect(
+      within(screen.getByRole('dialog')).getByText(/2 invoices are blocked/),
+    ).toBeInTheDocument();
+  });
+
+  it('follows a source link and closes itself', async () => {
+    setupPanel();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask the assistant' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'What is due soon?' }),
+    );
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Copperfield Logistics GmbH' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('is not offered on the assistant page itself', async () => {
+    setup({ status: 200, body: BLOCKED });
+    await screen.findByLabelText('Your question');
+    expect(screen.queryByRole('button', { name: 'Ask the assistant' })).not.toBeInTheDocument();
+  });
+});

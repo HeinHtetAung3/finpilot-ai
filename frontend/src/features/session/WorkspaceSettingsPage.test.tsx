@@ -87,7 +87,8 @@ describe('WorkspaceSettingsPage', () => {
   });
 
   it('shows who is acting and how long the workspace has left', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-01-15T10:18:00Z') });
+    // 30 s of slack: time keeps running while the page chunk loads, and minutes are rounded down.
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-01-15T10:17:30Z') });
     try {
       mockFetch({ 'GET /api/v1/demo/session': { status: 200, body: demoSession() } });
       renderApp('/app/workspace');

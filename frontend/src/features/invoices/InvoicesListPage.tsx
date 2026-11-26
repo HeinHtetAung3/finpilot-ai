@@ -199,7 +199,7 @@ export function InvoicesListPage() {
               className="overflow-x-auto rounded-xl border border-slate-200 bg-white"
               aria-busy={invoices.isFetching}
             >
-              <table className="w-full text-left text-sm">
+              <table className="stack-table w-full text-left text-sm">
                 <caption className="sr-only">Invoices</caption>
                 <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
                   <tr>
@@ -226,7 +226,7 @@ export function InvoicesListPage() {
                 <tbody className="divide-y divide-slate-100">
                   {data.items.map((invoice) => (
                     <tr key={invoice.id} className="hover:bg-slate-50">
-                      <td className="px-4 py-2 font-mono whitespace-nowrap">
+                      <td data-label="Reference" className="px-4 py-2 font-mono whitespace-nowrap">
                         <Link
                           to={`/app/invoices/${invoice.id}`}
                           className="font-medium text-teal-800 hover:underline"
@@ -234,20 +234,25 @@ export function InvoicesListPage() {
                           {invoice.reference}
                         </Link>
                       </td>
-                      <td className="px-4 py-2">
+                      <td data-label="Supplier / number" className="px-4 py-2">
                         {invoice.supplier.name}
                         <span className="block font-mono text-xs text-slate-500">
                           {invoice.invoiceNumber}
                         </span>
                       </td>
-                      <td className="px-4 py-2 font-mono whitespace-nowrap">
+                      <td data-label="PO" className="px-4 py-2 font-mono whitespace-nowrap">
                         {invoice.purchaseOrder?.poNumber ?? '—'}
                       </td>
-                      <td className="px-4 py-2 whitespace-nowrap">{invoice.invoiceDate}</td>
-                      <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">
+                      <td data-label="Invoice date" className="px-4 py-2 whitespace-nowrap">
+                        {invoice.invoiceDate}
+                      </td>
+                      <td
+                        data-label="Total (stated)"
+                        className="px-4 py-2 text-right whitespace-nowrap tabular-nums"
+                      >
                         {formatMoney(invoice.totalAmount, invoice.currency)}
                       </td>
-                      <td className="px-4 py-2">
+                      <td data-label="Status" className="px-4 py-2">
                         <div className="flex flex-wrap gap-1">
                           <InvoiceStatusBadge status={invoice.status} />
                           <MatchStatusBadge status={invoice.matchStatus} />

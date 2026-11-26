@@ -167,7 +167,7 @@ export function PurchaseOrdersListPage() {
               className="overflow-x-auto rounded-xl border border-slate-200 bg-white"
               aria-busy={orders.isFetching}
             >
-              <table className="w-full text-left text-sm">
+              <table className="stack-table w-full text-left text-sm">
                 <caption className="sr-only">Purchase orders</caption>
                 <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
                   <tr>
@@ -194,7 +194,7 @@ export function PurchaseOrdersListPage() {
                 <tbody className="divide-y divide-slate-100">
                   {data.items.map((order) => (
                     <tr key={order.id} className="hover:bg-slate-50">
-                      <td className="px-4 py-2 font-mono whitespace-nowrap">
+                      <td data-label="Number" className="px-4 py-2 font-mono whitespace-nowrap">
                         <Link
                           to={`/app/purchase-orders/${order.id}`}
                           className="font-medium text-teal-800 hover:underline"
@@ -202,13 +202,22 @@ export function PurchaseOrdersListPage() {
                           {order.poNumber}
                         </Link>
                       </td>
-                      <td className="px-4 py-2">{order.supplier.name}</td>
-                      <td className="px-4 py-2 whitespace-nowrap">{order.orderDate}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{order.lineCount}</td>
-                      <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">
+                      <td data-label="Supplier" className="px-4 py-2">
+                        {order.supplier.name}
+                      </td>
+                      <td data-label="Order date" className="px-4 py-2 whitespace-nowrap">
+                        {order.orderDate}
+                      </td>
+                      <td data-label="Lines" className="px-4 py-2 text-right tabular-nums">
+                        {order.lineCount}
+                      </td>
+                      <td
+                        data-label="Total (net)"
+                        className="px-4 py-2 text-right whitespace-nowrap tabular-nums"
+                      >
                         {formatMoney(order.totalAmount, order.currency)}
                       </td>
-                      <td className="px-4 py-2">
+                      <td data-label="Status" className="px-4 py-2">
                         <PoStatusBadge status={order.status} />
                       </td>
                     </tr>

@@ -109,7 +109,7 @@ export function GoodsReceiptsListPage() {
               className="overflow-x-auto rounded-xl border border-slate-200 bg-white"
               aria-busy={receipts.isFetching}
             >
-              <table className="w-full text-left text-sm">
+              <table className="stack-table w-full text-left text-sm">
                 <caption className="sr-only">Goods receipts</caption>
                 <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
                   <tr>
@@ -130,7 +130,7 @@ export function GoodsReceiptsListPage() {
                 <tbody className="divide-y divide-slate-100">
                   {data.items.map((receipt) => (
                     <tr key={receipt.id} className="hover:bg-slate-50">
-                      <td className="px-4 py-2 font-mono whitespace-nowrap">
+                      <td data-label="Receipt" className="px-4 py-2 font-mono whitespace-nowrap">
                         <Link
                           to={`/app/goods-receipts/${receipt.id}`}
                           className="font-medium text-teal-800 hover:underline"
@@ -138,7 +138,10 @@ export function GoodsReceiptsListPage() {
                           {receipt.receiptNumber}
                         </Link>
                       </td>
-                      <td className="px-4 py-2 font-mono whitespace-nowrap">
+                      <td
+                        data-label="Purchase order"
+                        className="px-4 py-2 font-mono whitespace-nowrap"
+                      >
                         <Link
                           to={`/app/purchase-orders/${receipt.purchaseOrder.id}`}
                           className="text-teal-800 hover:underline"
@@ -146,8 +149,12 @@ export function GoodsReceiptsListPage() {
                           {receipt.purchaseOrder.poNumber}
                         </Link>
                       </td>
-                      <td className="px-4 py-2 whitespace-nowrap">{receipt.receivedDate}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{receipt.lineCount}</td>
+                      <td data-label="Received" className="px-4 py-2 whitespace-nowrap">
+                        {receipt.receivedDate}
+                      </td>
+                      <td data-label="Lines" className="px-4 py-2 text-right tabular-nums">
+                        {receipt.lineCount}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

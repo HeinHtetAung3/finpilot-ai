@@ -133,7 +133,7 @@ export function SuppliersListPage() {
               className="overflow-x-auto rounded-xl border border-slate-200 bg-white"
               aria-busy={suppliers.isFetching}
             >
-              <table className="w-full text-left text-sm">
+              <table className="stack-table w-full text-left text-sm">
                 <caption className="sr-only">Suppliers</caption>
                 <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
                   <tr>
@@ -157,7 +157,7 @@ export function SuppliersListPage() {
                 <tbody className="divide-y divide-slate-100">
                   {data.items.map((supplier) => (
                     <tr key={supplier.id} className="hover:bg-slate-50">
-                      <td className="px-4 py-2 font-mono whitespace-nowrap">
+                      <td data-label="Code" className="px-4 py-2 font-mono whitespace-nowrap">
                         <Link
                           to={`/app/suppliers/${supplier.id}`}
                           className="font-medium text-teal-800 hover:underline"
@@ -165,12 +165,19 @@ export function SuppliersListPage() {
                           {supplier.supplierCode}
                         </Link>
                       </td>
-                      <td className="px-4 py-2">{supplier.name}</td>
-                      <td className="px-4 py-2">{supplier.defaultCurrency}</td>
-                      <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">
+                      <td data-label="Name" className="px-4 py-2">
+                        {supplier.name}
+                      </td>
+                      <td data-label="Currency" className="px-4 py-2">
+                        {supplier.defaultCurrency}
+                      </td>
+                      <td
+                        data-label="Terms"
+                        className="px-4 py-2 text-right whitespace-nowrap tabular-nums"
+                      >
                         {supplier.paymentTermsDays} days
                       </td>
-                      <td className="px-4 py-2">
+                      <td data-label="Status" className="px-4 py-2">
                         <StatusBadge
                           tone={supplier.status === 'ACTIVE' ? 'up' : 'pending'}
                           label={supplier.status === 'ACTIVE' ? 'Active' : 'Inactive'}

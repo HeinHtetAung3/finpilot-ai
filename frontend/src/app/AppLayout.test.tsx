@@ -1,9 +1,11 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { mockFetch } from '../test/fetchMock';
 import { renderApp } from '../test/renderApp';
-import { NO_SESSION } from '../test/sessionFixtures';
+import { APPROVER, demoSession, NO_SESSION } from '../test/sessionFixtures';
+import { page } from '../test/supplierFixtures';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -19,7 +21,8 @@ describe('application shell', () => {
     mockFetch({ '/api/v1/demo/session': NO_SESSION });
     renderApp('/system-status');
 
-    expect(screen.getByRole('banner')).toHaveTextContent('FinPilot AI');
+    // The page is loaded on demand, so the shell appears once its chunk is there.
+    expect(await screen.findByRole('banner')).toHaveTextContent('FinPilot AI');
     const banner = screen.getByRole('note', { name: 'Demo environment' });
     expect(within(banner).getByText('DEMO')).toBeInTheDocument();
     expect(banner).toHaveTextContent(/synthetic data only/i);
@@ -56,5 +59,104 @@ describe('application shell', () => {
 
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
     expect(screen.getByRole('note', { name: 'Demo environment' })).toBeInTheDocument();
+  });
+});
+
+describe('workspace navigation', () => {
+  const open = (n: number) => page(Array.from({ length: n }, (_, i) => ({ id: `x-${i}` })));
+
+  it('lists every area, marks the current one and shows open exceptions and pending approvals', async () => {
+    mockFetch({
+      '/api/v1/demo/session': { status: 200, body: demoSession(APPROVER) },
+      '/api/v1/exceptions': { status: 200, body: open(2) },
+      '/api/v1/approval-requests': { status: 200, body: open(1) },
+    });
+    renderApp('/app/audit');
+
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((l) => l.textContent?.replace(/\d+$/, '')),
+    ).toEqual([
+      'Dashboard',
+      'Suppliers',
+      'Purchase orders',
+      'Receipts',
+      'Invoices',
+      'Document readings',
+      'Exceptions',
+      'Approvals',
+      'Assistant',
+      'Audit',
+      'Settings',
+    ]);
+    expect(
+      await within(nav).findByRole('link', { name: 'Exceptions, 2 open' }),
+    ).toBeInTheDocument();
+    expect(
+      await within(nav).findByRole('link', { name: 'Approvals, 1 pending' }),
+    ).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Audit' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  it('opens as a drawer from the menu button and closes on Escape or navigation', async () => {
+    mockFetch({ '/api/v1/demo/session': { status: 200, body: demoSession() } });
+    renderApp('/app/audit');
+
+    const menu = await screen.findByRole('button', { name: 'Menu' });
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(menu);
+    expect(screen.getByRole('button', { name: 'Close menu' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    const drawer = document.getElementById('app-drawer');
+    expect(drawer).not.toBeNull();
+
+    await userEvent.keyboard('{Escape}');
+    expect(document.getElementById('app-drawer')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    await userEvent.click(
+      within(document.getElementById('app-drawer') as HTMLElement).getByRole('link', {
+        name: 'Suppliers',
+      }),
+    );
+    expect(document.getElementById('app-drawer')).toBeNull();
+  });
+
+  it('is not shown before a demo starts', () => {
+    mockFetch({ '/api/v1/demo/session': NO_SESSION });
+    renderApp('/system-status');
+
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Menu' })).not.toBeInTheDocument();
+  });
+});
+
+describe('accessibility basics', () => {
+  it('names each page in the browser title', async () => {
+    mockFetch({ '/api/v1/demo/session': NO_SESSION });
+    renderApp('/system-status');
+
+    await screen.findByRole('heading', { name: 'System status', level: 1 });
+    expect(document.title).toBe('System status · FinPilot AI (Demo)');
+  });
+
+  it('offers a skip link to the page content as the first stop', async () => {
+    mockFetch({ '/api/v1/demo/session': { status: 200, body: demoSession() } });
+    renderApp('/app/audit');
+    await screen.findByRole('navigation', { name: 'Main' });
+
+    await userEvent.tab();
+
+    const skip = screen.getByRole('link', { name: 'Skip to main content' });
+    expect(skip).toHaveFocus();
+    expect(skip).toHaveAttribute('href', '#main');
+    expect(document.getElementById('main')?.tagName).toBe('MAIN');
   });
 });

@@ -12,3 +12,41 @@
     sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+
+/*
+ * List tables become stacked cards on phones (ui-design §3): each row is a card and each cell shows its column name
+ * from data-label. Unlayered, so it wins over the Tailwind utilities on the cells without !important.
+ */
+@media (max-width: 639px) {
+  .stack-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .stack-table,
+  .stack-table tbody,
+  .stack-table tr {
+    display: block;
+    width: 100%;
+  }
+  .stack-table tr {
+    padding: 0.5rem 1rem;
+  }
+  .stack-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.25rem 0;
+    text-align: right;
+    white-space: normal;
+  }
+  .stack-table td::before {
+    content: attr(data-label);
+    color: var(--color-slate-500);
+    font-weight: 500;
+    text-align: left;
+  }
+}
