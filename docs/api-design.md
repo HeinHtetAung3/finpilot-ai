@@ -164,6 +164,11 @@ The workspace UUID is deliberately not included. The client has no use for it.
 
 Totals are grouped **by currency**, because amounts in different currencies are never added together.
 
+Implemented (Phase 10): exactly this shape. `purchaseOrders.open` counts `ISSUED` and `PARTIALLY_RECEIVED`;
+`recentActivity` holds the 8 newest audit events (each also with `action`, `actorDisplayName` and `entityLabel`;
+`entityId` is null for session and workspace events, as in the audit API). Computed on every request with aggregate
+SQL scoped to the caller's workspace; nothing is cached or stored.
+
 ### 3.3 Suppliers (BR-03) — first complete feature
 
 | Method | Path | Role | Purpose |

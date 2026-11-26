@@ -5,7 +5,7 @@ import { ApprovalsListPage } from '../features/approvals/ApprovalsListPage';
 import { AuditPage } from '../features/audit/AuditPage';
 import { DemoEntryPage } from '../features/session/DemoEntryPage';
 import { RequireSession } from '../features/session/RequireSession';
-import { WorkspaceHomePage } from '../features/session/WorkspaceHomePage';
+import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { WorkspaceSettingsPage } from '../features/session/WorkspaceSettingsPage';
 import { ExceptionDetailPage } from '../features/exceptions/ExceptionDetailPage';
 import { ExceptionsListPage } from '../features/exceptions/ExceptionsListPage';
@@ -43,7 +43,7 @@ export const routes: RouteObject[] = [
         path: 'app',
         element: <RequireSession />,
         children: [
-          { index: true, element: <WorkspaceHomePage /> },
+          { index: true, element: <DashboardPage /> },
           { path: 'workspace', element: <WorkspaceSettingsPage /> },
           { path: 'suppliers', element: <SuppliersListPage /> },
           { path: 'suppliers/new', element: <SupplierCreatePage /> },

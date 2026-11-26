@@ -9,8 +9,8 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 10 — complete testing, security & UI polish: slice 1 (Playwright end-to-end tests) implemented. |
-| **Next recommended task** | Phase 10 slice 2: security review. Carried over from Phase 9: the live test of the Claude reader (needs the key in `.env`; approved up to USD 0.25); until it passes, every AI feature runs without Claude (demo reader, fixed wording, keyword rules). |
+| **Current phase** | Phase 10 — complete testing, security & UI polish: slice 1 (end-to-end tests) done; slice 4 (UI) in progress, moved ahead of slice 2 on your request: dashboard done. |
+| **Next recommended task** | Rest of slice 4 (navigation layout, phone tables, assistant panel, code splitting, accessibility pass), then slice 2 (security review, paused after the configuration review). Carried over from Phase 9: the live test of the Claude reader (needs the key in `.env`; approved up to USD 0.25); until it passes, every AI feature runs without Claude (demo reader, fixed wording, keyword rules). |
 | **Blocked on** | Nothing for Phase 10. The Claude live test needs your API key in `.env`. Not approved for installation (2026-11-26): JaCoCo, OWASP dependency-check, axe-core, so coverage figures, a backend vulnerability scan and automated accessibility checks are not part of Phase 10 unless you approve them later. |
 
 ## Phase status
@@ -26,7 +26,7 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 7 — Matching & exceptions | ✅ Complete (signed off) | See Phase 7 table |
 | 8 — Approvals & audit history | ✅ Complete (signed off) | See Phase 8 table |
 | 9 — AI extraction & assistant | ✅ Complete (signed off; Claude live test carried over) | See Phase 9 table |
-| 10 — Testing, security & polish | 🔄 In progress (slice 1 of 5) | See Phase 10 table |
+| 10 — Testing, security & polish | 🔄 In progress (slices 1 and part of 4) | See Phase 10 table |
 | 11 | ⏳ Not started | — |
 
 ### Phase 3 tasks
@@ -126,7 +126,7 @@ pinned; the newer 1.65.1 was under two weeks old).
 | 10.1 End-to-end tests | ✅ | `frontend/e2e` with Playwright (Chromium): full AP flow incl. explanation, receipt, re-match, maker-checker approval and payment-ready; approver/clerk split; reset; two isolated visitors; assistant; phone-size check of all main pages. Own backend (8082, `finpilot_test`) and Vite (5174) started by Playwright; `tsconfig.e2e.json`; Vitest ignores `e2e/`. **Defect found and fixed:** posting a goods receipt did not refresh invoices, so an invoice kept showing its old "Exception" result for up to 30 s after the server had marked it outdated (WF-24); regression test in `goodsReceipts.test.tsx` | `08a61c3` |
 | 10.2 Security review | ⏳ | — | — |
 | 10.3 Backend test review | ⏳ | — | — |
-| 10.4 UI polish & accessibility | ⏳ | — | — |
+| 10.4 UI polish & accessibility | 🔄 dashboard done | **Dashboard** (ui-design §4, BR-12): `GET /api/v1/dashboard/summary` (`dashboard` module: aggregate SQL scoped by workspace, totals per currency, 8 newest audit events; isolation catalogue +1; `DashboardIT` 5) and the `/app` page replacing the placeholder home: figure cards linking to their lists, role-aware actions (clerk "New invoice", approver "Review approvals (n)"), "Try these scenarios" checklist linked to the seeded records with done states read from the data, recent activity; always refetched when shown. Nav entry renamed "Dashboard". E2E full flow now also checks the dashboard before and after. Also: the E2E Vite uses its own dependency cache (`node_modules/.vite-e2e`), because a dev server running at the same time rewrote the shared cache and stopped it mid-run. Still open: sidebar/drawer navigation, phone card layouts, assistant panel, code splitting, accessibility pass | this commit |
 | 10.5 Demo reliability & observability | ⏳ | — | — |
 
 Shared pieces added for every later module: `PageResponse` / `PageRequests` (paging envelope, sort allow-list),
@@ -140,8 +140,8 @@ correlation in logs and audit, per-session mutation rate limit.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend unit + web slice | `mvnw verify` (Surefire) | **274 passed**, 0 failed (after Phase 9 slice 4; incl. `ExplanationGroundingTest` 44, `ExplanationWriterTest` 20, `ClaudeExplanationProviderTest` 11, `ClaudeExtractionProviderTest` 28) |
-| Backend PostgreSQL integration | `mvnw verify` (Failsafe, `finpilot_test`) | **303 passed**, 0 failed (after Phase 9 slice 4; incl. `ExplanationIT` 13, `ExtractionIT` 19, `ExtractionProviderIT` 8, isolation +1 endpoint) |
+| Backend unit + web slice | `mvnw verify` (Surefire) | **301 passed**, 0 failed (after the Phase 10 dashboard; Phase 9 slice 5 added `QuestionRulesTest` and `ClaudeQuestionProviderTest`; earlier counts incl. `ExplanationGroundingTest` 44, `ExplanationWriterTest` 20, `ClaudeExplanationProviderTest` 11, `ClaudeExtractionProviderTest` 28) |
+| Backend PostgreSQL integration | `mvnw verify` (Failsafe, `finpilot_test`) | **334 passed**, 0 failed (after the Phase 10 dashboard, `DashboardIT` 5; Phase 9 slice 5 added `AssistantIT` 11 and `AssistantProviderIT` 13; earlier counts incl. `ExplanationIT` 13, `ExtractionIT` 19, `ExtractionProviderIT` 8, isolation +1 endpoint) |
 | Assistant acceptance (Phase 9 slice 5) | `AssistantIT`, `AssistantProviderIT`, `QuestionRulesTest` | Seeded answers with sources; declined actions and advice; finance tables unchanged and question text not stored; another workspace invisible, also by supplier name; validation and CSRF; invalid AI choices, outage, crash, time limit and quota fall back to the rules; no connection held during the call |
 | Explanation acceptance (Phase 9 slice 4) | `ExplanationIT`, `ExplanationGroundingTest`; temporary code breaks | Invented numbers and advice, outage, crash, empty answer, time limit, quota in parallel, own quota but shared budget, no connection held, finance tables unchanged, 404 for other workspaces. Confirmed that tests fail when the grounding check is skipped and when the quotas ignore the operation |
 | Extraction acceptance (Phase 9 slice 1) | `ExtractionIT`, `ExtractionProviderIT`; temporary code breaks | Timeout, refusal, truncation, outage, hostile output; quota and budget under parallel use; one winner for confirm/discard; confirmed that tests fail without the quota lock, without the review lock, and with a connection held during the call |
@@ -149,8 +149,8 @@ correlation in logs and audit, per-session mutation rate limit.
 | Supplier acceptance (Phase 4 slice 1) | `SupplierIT`, isolation catalogue | CRUD, per-workspace uniqueness, optimistic locking, audit diffs, validation field errors, filter/search/sort/paging, approver read-only, manager allowed, no hard delete; B cannot read/update/(de)activate A's suppliers |
 | Reset & cleanup acceptance (3.6) | `WorkspaceResetIT`, `WorkspaceResetFailureIT`, `WorkspaceCleanupIT`, isolation catalogue | fresh workspace + same identity + rotated tokens; old ids 404; no extension of expiry; failure leaves everything unchanged; only due workspaces expired/deleted; overlapping run skips |
 | Seed acceptance (3.5) | `WorkspaceSeedIT`, `WorkspaceSeedFailureIT` | deterministic content across workspaces; failure rolls back everything; median seed **5 ms** (budget 300 ms); no non-example e-mail domains |
-| End-to-end (Phase 10 slice 1) | `npm run e2e` (Playwright, Chromium, own backend on `finpilot_test`) | **6 passed** (5 desktop, 1 phone); repeated run `--repeat-each=2`: **12 passed**, none flaky |
-| Frontend unit/component | `npm test` | **171 passed** (18 files; after Phase 10 slice 1; earlier: after Phase 9 slice 4, `matching.test.tsx` +9 for explanations; earlier: after Phase 9 slice 2; incl. `extractions.test.tsx` 18, `approvals.test.tsx` 17, `audit.test.tsx` 6). One matching test timed out once under load before `asyncUtilTimeout` was raised to 3 s; later full runs passed |
+| End-to-end (Phase 10 slice 1) | `npm run e2e` (Playwright, Chromium, own backend on `finpilot_test`) | **6 passed** (5 desktop, 1 phone; after the dashboard, with the dev servers running at the same time); earlier repeated run `--repeat-each=2`: **12 passed**, none flaky |
+| Frontend unit/component | `npm test` | **179 passed** (19 files; after the dashboard, `dashboard.test.tsx` 8; earlier: after Phase 10 slice 1; earlier: after Phase 9 slice 4, `matching.test.tsx` +9 for explanations; earlier: after Phase 9 slice 2; incl. `extractions.test.tsx` 18, `approvals.test.tsx` 17, `audit.test.tsx` 6). One matching test timed out once under load before `asyncUtilTimeout` was raised to 3 s; later full runs passed |
 | Frontend static checks | `npm run typecheck`, `lint`, `format:check`, `build` | all OK |
 | Dependency audit (frontend runtime) | `npm audit --omit=dev` | 0 vulnerabilities (after adding TanStack Query 5.107, React Hook Form 7.92, Zod 4.6, @hookform/resolvers 7.0) |
 | Runtime (5, slice 3) | Browser against `finpilot_dev` via Vite | List shows 5 seeded POs with server totals; form lists only active suppliers; preview 3 × 0.1 = €0.30; saved as PO-000006 with server amount €0.30; 375 px: no page overflow on list and form; clean console after fresh load. Issue/cancel not clicked in the browser (native confirm dialog) — covered by component and backend tests |

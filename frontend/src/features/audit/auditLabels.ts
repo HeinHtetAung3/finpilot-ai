@@ -59,10 +59,18 @@ const ENTITY_PATHS: Record<string, string> = {
 };
 
 /** The record's page, or undefined when there is none (session events) or the event itself says it is gone. */
+export function entityPath(
+  entityType: string,
+  entityId: string | null,
+  action: string,
+): string | undefined {
+  const base = ENTITY_PATHS[entityType];
+  if (!base || !entityId || action.endsWith('_DRAFT_DISCARDED')) return undefined;
+  return `${base}/${entityId}`;
+}
+
 export function entityLink(event: AuditEvent): string | undefined {
-  const base = ENTITY_PATHS[event.entityType];
-  if (!base || !event.entityId || event.action.endsWith('_DRAFT_DISCARDED')) return undefined;
-  return `${base}/${event.entityId}`;
+  return entityPath(event.entityType, event.entityId, event.action);
 }
 
 const ROLE_LABELS: Record<string, string> = { AP_CLERK: 'AP Clerk', APPROVER: 'Approver' };

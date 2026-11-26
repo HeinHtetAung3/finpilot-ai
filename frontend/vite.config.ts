@@ -8,6 +8,9 @@ const apiOrigin = process.env.FINPILOT_API_ORIGIN ?? 'http://localhost:8081';
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // A second Vite (the end-to-end run) must not share the dependency cache with the dev server: when one
+  // re-optimises dependencies it rewrites the cache under the other.
+  cacheDir: process.env.FINPILOT_VITE_CACHE_DIR ?? 'node_modules/.vite',
   server: {
     port: 5173,
     strictPort: true,

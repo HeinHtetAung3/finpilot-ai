@@ -1,0 +1,105 @@
+package com.finpilot.dashboard.application;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
+
+import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.finpilot.audit.application.AuditTrail;
+import com.finpilot.common.money.Money;
+import com.finpilot.security.DemoPrincipal;
+
+/**
+ * The dashboard (docs/api-design.md §3.2, BR-12): counts and totals computed live from the caller's workspace on every
+ * request, never cached or stored. A read model across modules, kept to plain aggregate SQL in which the workspace
+ * condition is always present; it changes nothing.
+ *
+ * <p>Amounts are summed per currency in PostgreSQL {@code numeric} and returned as fixed-scale strings; amounts in
+ * different currencies are never added together.
+ */
+@Service
+public class DashboardService {
+
+    static final int RECENT_ACTIVITY = 8;
+
+    private final JdbcClient jdbc;
+    private final AuditTrail audit;
+
+    public DashboardService(JdbcClient jdbc, AuditTrail audit) {
+        this.jdbc = jdbc;
+        this.audit = audit;
+    }
+
+    @Transactional(readOnly = true)
+    public Summary summary(DemoPrincipal principal) {
+        UUID workspace = principal.workspaceId();
+        Map<String, Long> invoices = counts("SELECT status, count(*) FROM invoices WHERE workspace_id = :w"
+                + " GROUP BY status", workspace);
+        Map<String, Long> orders = counts("SELECT status, count(*) FROM purchase_orders WHERE workspace_id = :w"
+                + " GROUP BY status", workspace);
+        long openExceptions = jdbc.sql("SELECT count(*) FROM ap_exceptions WHERE workspace_id = :w AND status = 'OPEN'")
+                .param("w", workspace).query(Long.class).single();
+        List<CurrencyTotals> totals = jdbc.sql("""
+                SELECT currency,
+                       COALESCE(sum(total_amount) FILTER (WHERE status = 'PENDING_APPROVAL'), 0) AS pending,
+                       COALESCE(sum(total_amount) FILTER (WHERE status = 'PAYMENT_READY'), 0) AS ready
+                  FROM invoices
+                 WHERE workspace_id = :w AND status IN ('PENDING_APPROVAL', 'PAYMENT_READY')
+                 GROUP BY currency
+                 ORDER BY currency""")
+                .param("w", workspace)
+                .query((rs, n) -> new CurrencyTotals(rs.getString("currency"),
+                        Money.formatAmount(rs.getBigDecimal("pending")), Money.formatAmount(rs.getBigDecimal("ready"))))
+                .list();
+        List<Activity> recent = audit.search(workspace, new AuditTrail.Filter(null, null, null, null, null, null),
+                PageRequest.of(0, RECENT_ACTIVITY)).getContent().stream()
+                .map(e -> new Activity(e.entry().occurredAt(), e.entry().action(), e.entry().actorDisplayName(),
+                        e.entry().summary(), e.entityType(),
+                        // Workspace and session ids are never part of a response (as in the audit API).
+                        e.entityType().startsWith("DEMO_") ? null : e.entityId(), e.entityLabel()))
+                .toList();
+        return new Summary(
+                new InvoiceCounts(get(invoices, "DRAFT"), get(invoices, "PENDING_APPROVAL"), get(invoices, "APPROVED"),
+                        get(invoices, "REJECTED"), get(invoices, "PAYMENT_READY")),
+                openExceptions,
+                new OrderCounts(get(orders, "DRAFT"), get(orders, "ISSUED") + get(orders, "PARTIALLY_RECEIVED"),
+                        get(orders, "RECEIVED")),
+                totals, recent);
+    }
+
+    private Map<String, Long> counts(String sql, UUID workspace) {
+        Map<String, Long> counts = new TreeMap<>();
+        jdbc.sql(sql).param("w", workspace).query((rs, n) -> counts.put(rs.getString(1), rs.getLong(2))).list();
+        return counts;
+    }
+
+    private static long get(Map<String, Long> counts, String status) {
+        return counts.getOrDefault(status, 0L);
+    }
+
+    public record InvoiceCounts(long draft, long pendingApproval, long approved, long rejected, long paymentReady) {
+    }
+
+    /** {@code open}: issued or partially received, i.e. still expecting goods. */
+    public record OrderCounts(long draft, long open, long received) {
+    }
+
+    /** Fixed-scale amounts ("1250.00") of one currency. */
+    public record CurrencyTotals(String currency, String pendingApprovalAmount, String paymentReadyAmount) {
+    }
+
+    /** {@code entityId} is null for session and workspace events. */
+    public record Activity(Instant occurredAt, String action, String actorDisplayName, String summary,
+            String entityType, UUID entityId, String entityLabel) {
+    }
+
+    public record Summary(InvoiceCounts invoices, long openExceptions, OrderCounts purchaseOrders,
+            List<CurrencyTotals> totalsByCurrency, List<Activity> recentActivity) {
+    }
+}

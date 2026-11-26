@@ -26,7 +26,7 @@ export function AppHeader() {
           {state.status === 'active' && (
             <>
               <NavLink to="/app" end className={navClass}>
-                Workspace
+                Dashboard
               </NavLink>
               <NavLink to="/app/suppliers" className={navClass}>
                 Suppliers

@@ -48,7 +48,11 @@ export default defineConfig({
       url: `http://localhost:${FRONTEND_PORT}`,
       timeout: 60_000,
       reuseExistingServer: false,
-      env: { FINPILOT_API_ORIGIN: `http://localhost:${BACKEND_PORT}` },
+      env: {
+        FINPILOT_API_ORIGIN: `http://localhost:${BACKEND_PORT}`,
+        // Own dependency cache, so a dev server running at the same time cannot disturb this one.
+        FINPILOT_VITE_CACHE_DIR: 'node_modules/.vite-e2e',
+      },
     },
   ],
 });

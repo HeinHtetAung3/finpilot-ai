@@ -483,6 +483,11 @@ public final class IsolationEndpointCatalog {
                                 "{\"reason\":\"Rejected from another workspace\"}"),
                         404))));
 
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/dashboard/summary"), Exposure.CALLER_SESSION,
+                List.of(new Attack("B reads the dashboard (only B's figures and activity)",
+                        w -> w.api().send("GET", "/api/v1/dashboard/summary", w.attacker().token(), null, null),
+                        200))));
+
         entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/audit-events"), Exposure.CALLER_SESSION, List.of(
                 new Attack("B lists audit events (only B's appear)",
                         w -> w.api().send("GET", "/api/v1/audit-events?size=100", w.attacker().token(), null, null),

@@ -11,6 +11,12 @@ test('blocked invoice → receipt → re-match → submit → approve → paymen
 }) => {
   await startDemo(page);
 
+  // The dashboard starts from the seed: 2 waiting for approval, 2 open exceptions, nothing payment-ready.
+  const figures = page.getByRole('region', { name: 'Figures' });
+  await expect(figures.getByRole('link', { name: /Waiting for approval/ })).toContainText('2');
+  await expect(figures.getByRole('link', { name: /Open exceptions/ })).toContainText('2');
+  await expect(figures.getByRole('link', { name: /Payment-ready/ })).toContainText('0');
+
   // AP-000002 bills 10 of PO-000002, only 6 were received.
   await openInvoice(page, 'AP-000002');
   await expect(matchingResult(page)).toContainText('1 discrepancy');
@@ -66,6 +72,20 @@ test('blocked invoice → receipt → re-match → submit → approve → paymen
   ]) {
     await expect(history.getByText(label, { exact: true }).first()).toBeVisible();
   }
+
+  // So does the dashboard, computed live from the same records.
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Dashboard' })
+    .click();
+  await expect(figures.getByRole('link', { name: /Open exceptions/ })).toContainText('1');
+  await expect(figures.getByRole('link', { name: /Payment-ready/ })).toContainText('1');
+  await expect(figures.getByRole('link', { name: /Payment-ready/ })).toContainText('€');
+  const scenarios = page.getByRole('list', { name: 'Scenarios' });
+  await expect(scenarios.getByRole('listitem').nth(1)).toContainText('Done');
+  await expect(page.getByRole('list', { name: 'Recent activity' })).toContainText(
+    'Invoice payment-ready',
+  );
 });
 
 test('the approver cannot change data and the clerk cannot decide', async ({ page }) => {
