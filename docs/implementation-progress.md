@@ -244,7 +244,7 @@ correlation in logs and audit, per-session mutation rate limit.
 | `2f67ffb`, `5596cb2` | Extraction backend (Phase 9 slice 1) |
 | `8880ae4` | Extraction screens (Phase 9 slice 2) |
 | `3ccb253`, `f490f15` | Provider comparison, Claude reader (Phase 9 slice 3) |
-| this commit | Discrepancy explanations (Phase 9 slice 4) |
+| `2b92812` | Discrepancy explanations (Phase 9 slice 4) |
 
 ## Next recommended step
 
