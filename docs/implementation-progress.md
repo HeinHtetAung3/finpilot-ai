@@ -9,9 +9,9 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 9 signed off 2026-11-26. Phase 10 (complete testing, security & UI polish) not started; it needs your go-ahead. |
-| **Next recommended task** | Start Phase 10. Carried over from Phase 9: the live test of the Claude reader (needs the key in `.env`; approved up to USD 0.25); until it passes, every AI feature runs without Claude (demo reader, fixed wording, keyword rules). |
-| **Blocked on** | Nothing for Phase 10. The Claude live test needs your API key in `.env`. |
+| **Current phase** | Phase 10 — complete testing, security & UI polish: slice 1 (Playwright end-to-end tests) implemented. |
+| **Next recommended task** | Phase 10 slice 2: security review. Carried over from Phase 9: the live test of the Claude reader (needs the key in `.env`; approved up to USD 0.25); until it passes, every AI feature runs without Claude (demo reader, fixed wording, keyword rules). |
+| **Blocked on** | Nothing for Phase 10. The Claude live test needs your API key in `.env`. Not approved for installation (2026-11-26): JaCoCo, OWASP dependency-check, axe-core, so coverage figures, a backend vulnerability scan and automated accessibility checks are not part of Phase 10 unless you approve them later. |
 
 ## Phase status
 
@@ -26,7 +26,8 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 7 — Matching & exceptions | ✅ Complete (signed off) | See Phase 7 table |
 | 8 — Approvals & audit history | ✅ Complete (signed off) | See Phase 8 table |
 | 9 — AI extraction & assistant | ✅ Complete (signed off; Claude live test carried over) | See Phase 9 table |
-| 10–11 | ⏳ Not started | — |
+| 10 — Testing, security & polish | 🔄 In progress (slice 1 of 5) | See Phase 10 table |
+| 11 | ⏳ Not started | — |
 
 ### Phase 3 tasks
 
@@ -114,6 +115,20 @@ its reservation because it may still be billed; no database transaction is open 
 | 9.4 Discrepancy explanations | ✅ | `POST /matching-results/{id}/explanation` for every identity. `ExplanationWriter`: fixed sentences plus derived arithmetic (excess quantity, price difference, percent and effect on the line, total difference), always available. Optional `ClaudeExplanationProvider` (off by default) gets only that finished explanation and may reword it; `ExplanationGrounding` accepts the wording only if each item keeps to its own numbers, with no number words, markup, links, control characters or advice to approve, waive, pay or delete; otherwise the fixed wording is shown (still 200, with the reason). Shared `ClaudeMessages` (one bounded call) and `AiCalls` (time limit, parallel cap); `AiUsage` quotas per operation, shared daily budget. Audited, read-only (finance tables unchanged in the test). "Explain this result" panel under the discrepancies, labelled fixed wording or AI | this commit |
 | 9.5 Finance assistant | ✅ | `POST /assistant/questions` for every identity: understand, then answer by code. `QuestionRules` (keywords, references normalised, requests to act or judge declined first) or optional `ClaudeQuestionProvider` (off by default; sees only the question, returns one of 8 types and a reference, validated; failures fall back to the rules). `AssistantAnswers` uses the scoped read services of invoices, exceptions, purchase orders and suppliers; totals per currency; sources as links. Not stored (D-L1); audited with length and type only. `/app/assistant` page with example questions, 500-character limit, sources, how the question was understood, cleared on leaving. The slide-over panel of ui-design §10 is left for Phase 10 | this commit |
 
+### Phase 10 tasks
+
+Planned slices (approved 2026-11-26): 1 end-to-end tests, 2 security review, 3 backend test review, 4 UI polish and
+accessibility, 5 demo reliability and observability. Installs approved: Playwright only (`@playwright/test` 1.65.0,
+pinned; the newer 1.65.1 was under two weeks old).
+
+| Task | Status | Implementation | Commit |
+|---|---|---|---|
+| 10.1 End-to-end tests | ✅ | `frontend/e2e` with Playwright (Chromium): full AP flow incl. explanation, receipt, re-match, maker-checker approval and payment-ready; approver/clerk split; reset; two isolated visitors; assistant; phone-size check of all main pages. Own backend (8082, `finpilot_test`) and Vite (5174) started by Playwright; `tsconfig.e2e.json`; Vitest ignores `e2e/`. **Defect found and fixed:** posting a goods receipt did not refresh invoices, so an invoice kept showing its old "Exception" result for up to 30 s after the server had marked it outdated (WF-24); regression test in `goodsReceipts.test.tsx` | this commit |
+| 10.2 Security review | ⏳ | — | — |
+| 10.3 Backend test review | ⏳ | — | — |
+| 10.4 UI polish & accessibility | ⏳ | — | — |
+| 10.5 Demo reliability & observability | ⏳ | — | — |
+
 Shared pieces added for every later module: `PageResponse` / `PageRequests` (paging envelope, sort allow-list),
 `CurrencyCode`, `@ExampleDomainEmail`.
 
@@ -134,7 +149,8 @@ correlation in logs and audit, per-session mutation rate limit.
 | Supplier acceptance (Phase 4 slice 1) | `SupplierIT`, isolation catalogue | CRUD, per-workspace uniqueness, optimistic locking, audit diffs, validation field errors, filter/search/sort/paging, approver read-only, manager allowed, no hard delete; B cannot read/update/(de)activate A's suppliers |
 | Reset & cleanup acceptance (3.6) | `WorkspaceResetIT`, `WorkspaceResetFailureIT`, `WorkspaceCleanupIT`, isolation catalogue | fresh workspace + same identity + rotated tokens; old ids 404; no extension of expiry; failure leaves everything unchanged; only due workspaces expired/deleted; overlapping run skips |
 | Seed acceptance (3.5) | `WorkspaceSeedIT`, `WorkspaceSeedFailureIT` | deterministic content across workspaces; failure rolls back everything; median seed **5 ms** (budget 300 ms); no non-example e-mail domains |
-| Frontend unit/component | `npm test` | **159 passed** (17 files; after Phase 9 slice 4, `matching.test.tsx` +9 for explanations; earlier: after Phase 9 slice 2; incl. `extractions.test.tsx` 18, `approvals.test.tsx` 17, `audit.test.tsx` 6). One matching test timed out once under load before `asyncUtilTimeout` was raised to 3 s; later full runs passed |
+| End-to-end (Phase 10 slice 1) | `npm run e2e` (Playwright, Chromium, own backend on `finpilot_test`) | **6 passed** (5 desktop, 1 phone); repeated run `--repeat-each=2`: **12 passed**, none flaky |
+| Frontend unit/component | `npm test` | **171 passed** (18 files; after Phase 10 slice 1; earlier: after Phase 9 slice 4, `matching.test.tsx` +9 for explanations; earlier: after Phase 9 slice 2; incl. `extractions.test.tsx` 18, `approvals.test.tsx` 17, `audit.test.tsx` 6). One matching test timed out once under load before `asyncUtilTimeout` was raised to 3 s; later full runs passed |
 | Frontend static checks | `npm run typecheck`, `lint`, `format:check`, `build` | all OK |
 | Dependency audit (frontend runtime) | `npm audit --omit=dev` | 0 vulnerabilities (after adding TanStack Query 5.107, React Hook Form 7.92, Zod 4.6, @hookform/resolvers 7.0) |
 | Runtime (5, slice 3) | Browser against `finpilot_dev` via Vite | List shows 5 seeded POs with server totals; form lists only active suppliers; preview 3 × 0.1 = €0.30; saved as PO-000006 with server amount €0.30; 375 px: no page overflow on list and form; clean console after fresh load. Issue/cancel not clicked in the browser (native confirm dialog) — covered by component and backend tests |
@@ -162,7 +178,7 @@ correlation in logs and audit, per-session mutation rate limit.
 | Runtime | `GET /actuator/health` via Vite proxy | 200 UP |
 | Isolation mutation check | planted unscoped lookup (then reverted) | caught by architecture test and by 3 runtime isolation tests |
 
-*Not run:* Playwright E2E (not installed yet — Phase 10), backend dependency vulnerability scan (Phase 10).
+*Not run:* backend dependency vulnerability scan (OWASP dependency-check not approved). Frontend dev tooling: `npm audit` reports 7 moderate findings in `minimatch` (lint chain, not shipped); to be handled in the security review.
 
 ## Known defects and gaps
 

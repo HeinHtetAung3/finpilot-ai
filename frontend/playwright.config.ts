@@ -1,0 +1,54 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * End-to-end tests against a real backend and PostgreSQL. Playwright starts its own backend (port 8082) on the
+ * disposable test database `finpilot_test` and its own Vite (port 5174), so the development servers and `finpilot_dev`
+ * are never touched. Do not run this while the backend integration tests run: they wipe `finpilot_test`.
+ */
+const BACKEND_PORT = 8082;
+const FRONTEND_PORT = 5174;
+
+export default defineConfig({
+  testDir: './e2e',
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  fullyParallel: true,
+  workers: 2,
+  retries: 0,
+  reporter: [['list'], ['html', { open: 'never' }]],
+  use: {
+    baseURL: `http://localhost:${FRONTEND_PORT}`,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: /phone\.spec/ },
+    { name: 'phone', use: { ...devices['Pixel 7'] }, testMatch: /phone\.spec/ },
+  ],
+  webServer: [
+    {
+      command:
+        process.platform === 'win32'
+          ? '.\\mvnw.cmd -q spring-boot:run'
+          : './mvnw -q spring-boot:run',
+      cwd: '../backend',
+      url: `http://localhost:${BACKEND_PORT}/actuator/health`,
+      timeout: 240_000,
+      reuseExistingServer: false,
+      env: {
+        SERVER_PORT: String(BACKEND_PORT),
+        DB_NAME: 'finpilot_test',
+        // Every test starts its own demo from the same address.
+        FINPILOT_DEMO_SESSION_CREATION_LIMIT_PER_HOUR: '10000',
+        FINPILOT_DEMO_MUTATION_LIMIT_PER_MINUTE: '10000',
+      },
+    },
+    {
+      command: `npx vite --port ${FRONTEND_PORT} --strictPort`,
+      url: `http://localhost:${FRONTEND_PORT}`,
+      timeout: 60_000,
+      reuseExistingServer: false,
+      env: { FINPILOT_API_ORIGIN: `http://localhost:${BACKEND_PORT}` },
+    },
+  ],
+});

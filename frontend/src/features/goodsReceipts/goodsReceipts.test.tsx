@@ -1,13 +1,20 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createQueryClient } from '../../lib/queryClient';
 import { mockFetch } from '../../test/fetchMock';
 import { purchaseOrder } from '../../test/purchaseOrderFixtures';
 import { renderApp } from '../../test/renderApp';
 import { APPROVER, demoSession } from '../../test/sessionFixtures';
 import { page } from '../../test/supplierFixtures';
-import type { GoodsReceipt, OrderReceiving } from '../../types/goodsReceipt';
+import type {
+  GoodsReceipt,
+  OrderReceiving,
+  PostGoodsReceiptRequest,
+} from '../../types/goodsReceipt';
+import { usePostGoodsReceipt } from './goodsReceiptQueries';
 
 const SESSION = { 'GET /api/v1/demo/session': { status: 200, body: demoSession() } };
 
@@ -308,5 +315,27 @@ describe('goods receipt pages', () => {
     expect(
       await screen.findByRole('heading', { name: 'Goods receipt not found' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('after posting a receipt', () => {
+  it('refreshes the invoices, whose matching result the server just marked outdated', async () => {
+    mockFetch({
+      [`POST /api/v1/purchase-orders/${PO.id}/receipts`]: { status: 201, body: RECEIPT },
+    });
+    const queryClient = createQueryClient();
+    queryClient.setQueryData(['invoices', 'detail', 'inv-2'], { matchStatus: 'EXCEPTION' });
+    const { result } = renderHook(() => usePostGoodsReceipt(PO.id), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      ),
+    });
+
+    await result.current.mutateAsync({
+      request: { receivedDate: '2026-11-26', lines: [] } as unknown as PostGoodsReceiptRequest,
+      key: 'k-1',
+    });
+
+    expect(queryClient.getQueryState(['invoices', 'detail', 'inv-2'])?.isInvalidated).toBe(true);
   });
 });

@@ -23,5 +23,7 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     restoreMocks: true,
     css: false,
+    // Playwright end-to-end specs run with `npm run e2e`, not with Vitest.
+    exclude: ['**/node_modules/**', 'e2e/**'],
   },
 });

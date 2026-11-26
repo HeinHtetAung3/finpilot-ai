@@ -211,7 +211,15 @@ npm run lint          # ESLint
 npm run format:check  # Prettier
 npm run typecheck     # tsc
 npm run build         # production build to dist/
+npm run e2e           # Playwright end-to-end tests (see below)
 ```
+
+**End-to-end tests** (`frontend/e2e`, Playwright with Chromium): the full accounts payable flow (blocked invoice →
+receipt → re-match → submit → approve → payment-ready), the approver/clerk split, workspace reset, two visitors who
+never see each other's data, the assistant, and every main page on a phone-sized screen without sideways scrolling.
+Playwright starts its **own** backend on port 8082 against the disposable `finpilot_test` database and its own Vite on
+port 5174, so the development servers and `finpilot_dev` are not touched. Do not run it while the backend integration
+tests run (they wipe `finpilot_test`). First time only: `npx playwright install chromium`.
 
 ## Configuration
 

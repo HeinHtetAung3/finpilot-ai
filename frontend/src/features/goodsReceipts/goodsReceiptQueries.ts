@@ -39,7 +39,10 @@ export function useGoodsReceipt(id: string) {
   });
 }
 
-/** After posting: the receipt, its order's progress and status, and every list are stale. */
+/**
+ * After posting: the receipt, its order's progress and status, and every list are stale. So are the invoices billing
+ * that order: the server marks their matching result outdated (WF-24), and the invoice history records it.
+ */
 export function usePostGoodsReceipt(purchaseOrderId: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -51,6 +54,7 @@ export function usePostGoodsReceipt(purchaseOrderId: string) {
         queryClient.invalidateQueries({ queryKey: goodsReceiptKeys.all }),
         queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.detail(purchaseOrderId) }),
         queryClient.invalidateQueries({ queryKey: ['purchase-orders', 'list'] }),
+        queryClient.invalidateQueries({ queryKey: ['invoices'] }),
       ]);
     },
   });
