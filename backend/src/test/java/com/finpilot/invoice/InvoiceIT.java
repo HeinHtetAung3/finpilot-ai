@@ -208,6 +208,48 @@ class InvoiceIT {
     // --- edit, discard, history ---
 
     @Test
+    void concurrentSavesFromTheSameVersionHaveExactlyOneWinner() throws Exception {
+        String id = invoiceId("AP-000002");
+        String supplier = supplierId("COPPER-02");
+        String po = poId("PO-000002");
+        String poLine = lineId("PO-000002");
+        int writers = 8;
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(writers);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        try {
+            List<java.util.concurrent.Future<Response>> results = new java.util.ArrayList<>();
+            for (int i = 0; i < writers; i++) {
+                // Different content each, all from version 1: none of them is a no-op.
+                String quantity = String.valueOf(i + 1);
+                String amount = new java.math.BigDecimal(quantity).multiply(new java.math.BigDecimal("180"))
+                        .setScale(2).toPlainString();
+                String json = body(supplier, po, "CF-88231", "EUR", amount, "0.00", amount,
+                        line(poLine, "Pallet transport", quantity, "180"), 1L);
+                results.add(pool.submit(() -> {
+                    start.await();
+                    return send("PUT", INVOICES + "/" + id, json);
+                }));
+            }
+            start.countDown();
+            List<Response> responses = new java.util.ArrayList<>();
+            for (java.util.concurrent.Future<Response> result : results) {
+                responses.add(result.get(30, java.util.concurrent.TimeUnit.SECONDS));
+            }
+
+            assertThat(responses).filteredOn(r -> r.status() == 200).hasSize(1);
+            assertThat(responses).filteredOn(r -> r.status() == 409)
+                    .hasSize(writers - 1).allSatisfy(r -> assertThat(code(r)).isEqualTo("VERSION_CONFLICT"));
+        }
+        finally {
+            pool.shutdownNow();
+        }
+        JsonNode current = get(INVOICES + "/" + id).jsonBody();
+        assertThat(current.get("version").asLong()).isEqualTo(2);
+        assertThat(get(INVOICES + "/" + id + "/history").jsonBody().findValuesAsString("action"))
+                .containsExactly("INVOICE_UPDATED");
+    }
+
+    @Test
     void draftsAreReplacedWithVersionProtectionAndTheHistoryShowsEveryChange() {
         String id = invoiceId("AP-000002");
         String supplier = supplierId("COPPER-02");

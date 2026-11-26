@@ -32,17 +32,55 @@ import com.finpilot.support.TestSessions;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Audit completeness (BR-10): the whole manual AP flow, from creating a supplier to payment-ready, plus every other
- * state-changing endpoint. Each successful call must write exactly one audit event of its action, and a new
- * state-changing endpoint fails this test until it is exercised here.
+ * Audit and authorization completeness (BR-10, api-design §4): the whole manual AP flow, from creating a supplier to
+ * payment-ready, plus every other state-changing endpoint. Each successful call must write exactly one audit event of
+ * its action. Before it, the identity that must not do it sends the very same request (a valid one, so the role check
+ * is what stops it) and gets {@code 403 FORBIDDEN_ROLE} with no event written. A new state-changing endpoint fails this
+ * test until it is exercised here and listed in {@link #ROLES}.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+// The wrong-identity attempts and identity switches more than double the requests of one session.
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = "finpilot.demo.mutation-limit-per-minute=1000")
 @ActiveProfiles("test")
 @Import(CleanTestDatabaseConfig.class)
 class AuditCompletenessIT {
 
     private static final Set<RequestMethod> READ_ONLY = Set.of(RequestMethod.GET, RequestMethod.HEAD,
             RequestMethod.OPTIONS);
+    /** Who may call each state-changing endpoint; anything not listed here is open to every identity. */
+    private static final Map<String, String> ROLES = Map.ofEntries(
+            Map.entry("POST /api/v1/suppliers", "AP Clerk"),
+            Map.entry("PUT /api/v1/suppliers/{id}", "AP Clerk"),
+            Map.entry("POST /api/v1/suppliers/{id}/deactivate", "AP Clerk"),
+            Map.entry("POST /api/v1/suppliers/{id}/reactivate", "AP Clerk"),
+            Map.entry("POST /api/v1/purchase-orders", "AP Clerk"),
+            Map.entry("PUT /api/v1/purchase-orders/{id}", "AP Clerk"),
+            Map.entry("DELETE /api/v1/purchase-orders/{id}", "AP Clerk"),
+            Map.entry("POST /api/v1/purchase-orders/{id}/issue", "AP Clerk"),
+            Map.entry("POST /api/v1/purchase-orders/{id}/cancel", "AP Clerk"),
+            Map.entry("POST /api/v1/purchase-orders/{id}/close", "AP Clerk"),
+            Map.entry("POST /api/v1/purchase-orders/{id}/receipts", "AP Clerk"),
+            Map.entry("POST /api/v1/invoices", "AP Clerk"),
+            Map.entry("PUT /api/v1/invoices/{id}", "AP Clerk"),
+            Map.entry("DELETE /api/v1/invoices/{id}", "AP Clerk"),
+            Map.entry("POST /api/v1/invoices/{invoiceId}/documents", "AP Clerk"),
+            Map.entry("DELETE /api/v1/invoices/{invoiceId}/documents/{documentId}", "AP Clerk"),
+            Map.entry("POST /api/v1/invoices/{id}/match", "AP Clerk"),
+            Map.entry("POST /api/v1/invoices/{id}/submit", "AP Clerk"),
+            Map.entry("POST /api/v1/invoices/{id}/revise", "AP Clerk"),
+            Map.entry("POST /api/v1/invoices/{id}/payment-ready", "AP Clerk"),
+            Map.entry("POST /api/v1/exceptions/{id}/notes", "AP Clerk"),
+            Map.entry("POST /api/v1/extractions", "AP Clerk"),
+            Map.entry("POST /api/v1/extractions/samples/{sampleId}", "AP Clerk"),
+            Map.entry("POST /api/v1/extractions/{id}/confirm", "AP Clerk"),
+            Map.entry("POST /api/v1/extractions/{id}/discard", "AP Clerk"),
+            Map.entry("POST /api/v1/approval-requests/{id}/approve", "Approver"),
+            Map.entry("POST /api/v1/approval-requests/{id}/reject", "Approver"));
+    /** Open to every identity on purpose: the session itself, and read-only AI help that is audited. */
+    private static final Set<String> ANY_IDENTITY = Set.of("POST /api/v1/demo/sessions",
+            "DELETE /api/v1/demo/session", "PUT /api/v1/demo/session/actor", "POST /api/v1/demo/workspace/reset",
+            "POST /api/v1/matching-results/{id}/explanation", "POST /api/v1/assistant/questions");
+
     private static final byte[] PDF = "%PDF-1.4\n% FinPilot synthetic audit document\n%%EOF\n".getBytes();
 
     @LocalServerPort
@@ -58,7 +96,9 @@ class AuditCompletenessIT {
     private final Set<String> covered = new TreeSet<>();
     private DemoApiClient api;
     private DemoSession session;
+    private String acting = "AP Clerk";
     private UUID workspace;
+    private final Set<String> refused = new TreeSet<>();
 
     @Test
     void everyStateChangingEndpointWritesExactlyOneEventOfItsAction() {
@@ -181,6 +221,12 @@ class AuditCompletenessIT {
 
         assertThat(covered).as("state-changing endpoints exercised with their audit event")
                 .containsExactlyElementsOf(stateChangingEndpoints());
+        Set<String> classified = new TreeSet<>(ROLES.keySet());
+        classified.addAll(ANY_IDENTITY);
+        assertThat(classified).as("every state-changing endpoint has a documented role (api-design §4)")
+                .containsExactlyElementsOf(stateChangingEndpoints());
+        assertThat(refused).as("every role-restricted endpoint refused the other identity")
+                .containsExactlyElementsOf(new TreeSet<>(ROLES.keySet()));
     }
 
     // --- helpers ---
@@ -191,6 +237,19 @@ class AuditCompletenessIT {
     }
 
     private JsonNode step(String endpoint, String action, Supplier<Response> call) {
+        String allowed = ROLES.get(endpoint);
+        if (allowed != null) {
+            // The other identity sends the same valid request first: refused by role, nothing written.
+            String as = acting;
+            switchTo(allowed.equals("AP Clerk") ? "Approver" : "AP Clerk");
+            int events = count(action);
+            Response wrong = call.get();
+            assertThat(wrong.status()).as(endpoint + " as " + acting + ": " + wrong.body()).isEqualTo(403);
+            assertThat(wrong.jsonBody().get("code").asString()).as(endpoint).isEqualTo("FORBIDDEN_ROLE");
+            assertThat(count(action)).as(endpoint + " refused, but " + action + " written").isEqualTo(events);
+            refused.add(endpoint);
+            switchTo(as);
+        }
         int before = count(action);
         Response response = call.get();
         assertThat(response.status()).as(endpoint + " " + response.body()).isBetween(200, 299);
@@ -204,6 +263,7 @@ class AuditCompletenessIT {
                 "{\"actorId\":\"" + session.actorIdWithTitle(title) + "\"}");
         assertThat(switched.status()).isEqualTo(200);
         session = DemoSession.from(switched);
+        acting = title;
         String latest = jdbc.queryForObject("SELECT action FROM audit_logs WHERE workspace_id = ?"
                 + " ORDER BY occurred_at DESC, seq DESC LIMIT 1", String.class, workspace);
         assertThat(latest).isEqualTo("ACTOR_SWITCHED");
