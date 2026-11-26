@@ -9,8 +9,8 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 10 — complete testing, security & UI polish: all five slices done; awaiting the Phase 10 sign-off. |
-| **Next recommended task** | Phase 10 sign-off. Carried over from Phase 9: the live test of the Claude reader (needs the key in `.env`; approved up to USD 0.25); until it passes, every AI feature runs without Claude (demo reader, fixed wording, keyword rules). |
+| **Current phase** | Phase 10 signed off 2026-11-26. Phase 11 (cloud deployment & portfolio launch) not started; it needs your go-ahead. |
+| **Next recommended task** | Start Phase 11. Awaiting your approval: Spring Boot patch upgrade (from 2026-12-03), `npm audit fix` for the lint tooling, a backend vulnerability scanner, the Claude live test (key in `.env`), the `CLAUDE.md` milestone text. Carried over from Phase 9: the live test of the Claude reader (needs the key in `.env`; approved up to USD 0.25); until it passes, every AI feature runs without Claude (demo reader, fixed wording, keyword rules). |
 | **Blocked on** | Nothing for Phase 10. The Claude live test needs your API key in `.env`. Not approved for installation (2026-11-26): JaCoCo, OWASP dependency-check, axe-core, so coverage figures, a backend vulnerability scan and automated accessibility checks are not part of Phase 10 unless you approve them later. |
 
 ## Phase status
@@ -26,7 +26,7 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 7 — Matching & exceptions | ✅ Complete (signed off) | See Phase 7 table |
 | 8 — Approvals & audit history | ✅ Complete (signed off) | See Phase 8 table |
 | 9 — AI extraction & assistant | ✅ Complete (signed off; Claude live test carried over) | See Phase 9 table |
-| 10 — Testing, security & polish | 🔄 Slices done, sign-off open | See Phase 10 table |
+| 10 — Testing, security & polish | ✅ Complete (signed off) | See Phase 10 table |
 | 11 | ⏳ Not started | — |
 
 ### Phase 3 tasks

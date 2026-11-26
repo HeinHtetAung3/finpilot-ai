@@ -23,7 +23,7 @@ verified work. Never modify applied Flyway migrations. Never start the next majo
 | 7 | Three-way matching & exceptions | ✅ Complete (signed off) |
 | 8 | Approval workflow & audit history | ✅ Complete (signed off) |
 | 9 | AI invoice extraction & finance assistant | ✅ Complete (signed off 2026-11-26; Claude built but not switched on, live test open) |
-| 10 | Complete testing, security & UI polish | ⏳ Not started |
+| 10 | Complete testing, security & UI polish | ✅ Complete (signed off 2026-11-26) |
 | 11 | Cloud deployment & portfolio launch | ⏳ Not started |
 
 **Renumbering note:** the earlier roadmap merged demo security into "Phase 2, slices 1–6". In this numbering,
