@@ -1,6 +1,11 @@
 import { apiGet, apiPost } from '../../lib/apiClient';
 import type { PageResponse } from '../../types/api';
-import type { ApExceptionSummary, MatchingResult, MatchingRunSummary } from '../../types/matching';
+import type {
+  ApExceptionSummary,
+  Explanation,
+  MatchingResult,
+  MatchingRunSummary,
+} from '../../types/matching';
 
 const invoice = (id: string) => `/api/v1/invoices/${encodeURIComponent(id)}`;
 
@@ -15,6 +20,14 @@ export const listMatchingRuns = (invoiceId: string, signal?: AbortSignal) =>
 
 export const getMatchingResult = (runId: string, signal?: AbortSignal) =>
   apiGet<MatchingResult>(`/api/v1/matching-results/${encodeURIComponent(runId)}`, { signal });
+
+/** Any identity; audited, changes nothing. The backend gives an AI 20 s before it uses the fixed wording. */
+export const explainMatchingResult = (runId: string) =>
+  apiPost<Explanation>(
+    `/api/v1/matching-results/${encodeURIComponent(runId)}/explanation`,
+    undefined,
+    { timeoutMs: 30_000 },
+  );
 
 /** All exceptions of one invoice (open and resolved), newest first. */
 export const listInvoiceExceptions = (invoiceId: string, signal?: AbortSignal) =>

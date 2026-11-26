@@ -7,7 +7,12 @@ import { renderApp } from '../../test/renderApp';
 import { APPROVER, demoSession } from '../../test/sessionFixtures';
 import { page, supplier } from '../../test/supplierFixtures';
 import type { Invoice } from '../../types/invoice';
-import type { ApExceptionSummary, MatchingResult, MatchingRunSummary } from '../../types/matching';
+import type {
+  ApExceptionSummary,
+  Explanation,
+  MatchingResult,
+  MatchingRunSummary,
+} from '../../types/matching';
 
 const HARBOR = supplier();
 const SESSION = { 'GET /api/v1/demo/session': { status: 200, body: demoSession() } };
@@ -287,5 +292,117 @@ describe('matching on the invoice', () => {
 
     expect(await screen.findByText(/Matching has not run yet/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Run matching' })).not.toBeInTheDocument();
+  });
+});
+
+describe('explaining a result', () => {
+  const PATH = `POST /api/v1/matching-results/${EXCEPTION_RUN.id}/explanation`;
+  const EXPLANATION: Explanation = {
+    matchingResultId: EXCEPTION_RUN.id,
+    source: 'RULES',
+    model: null,
+    fallback: null,
+    summary: 'Matching run 1 of AP-000002 found 1 blocking issue.',
+    items: [
+      {
+        code: 'QUANTITY_EXCEEDS_RECEIPTS',
+        invoiceLine: 1,
+        cause: 'Only 6 can be billed, so 4 are too many.',
+        nextStep: 'Record the receipt of the missing 4.',
+      },
+    ],
+  };
+  const explain = async (body: unknown, status = 200) => {
+    const fetchMock = mockFetch({
+      'GET /api/v1/demo/session': { status: 200, body: demoSession(APPROVER) },
+      ...routes(invoice(), [EXCEPTION_RUN]),
+      [`GET /api/v1/invoices/${ID}/history`]: {
+        status: 200,
+        body: [
+          {
+            action: 'DISCREPANCIES_EXPLAINED',
+            actorDisplayName: 'Sam Rivera',
+            occurredAt: '2026-01-12T11:00:00Z',
+            summary: 'Matching run 1 of AP-000002 explained (fixed wording, no AI)',
+            changes: {},
+          },
+        ],
+      },
+      [PATH]: {
+        status,
+        body,
+        contentType: status === 200 ? undefined : 'application/problem+json',
+      },
+    });
+    renderApp(`/app/invoices/${ID}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Explain this result' }));
+    return fetchMock;
+  };
+
+  it('is requested only on click, by any identity, and says that no AI was used', async () => {
+    const fetchMock = await explain(EXPLANATION);
+
+    const list = await screen.findByRole('list', { name: 'Explanations' });
+    expect(list).toHaveTextContent('Billed more than received · invoice line 1');
+    expect(list).toHaveTextContent('Only 6 can be billed, so 4 are too many.');
+    expect(list).toHaveTextContent('What you can do: Record the receipt of the missing 4.');
+    expect(
+      screen.getByText(/with fixed sentences, without AI\. An explanation changes nothing/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Explain this result' })).not.toBeInTheDocument();
+    // The stored values stay next to it.
+    expect(screen.getByRole('list', { name: 'Discrepancies' })).toBeInTheDocument();
+    // The request is audited, so the invoice history is read again and names it.
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.filter(([url]) => url === `/api/v1/invoices/${ID}/history`),
+      ).toHaveLength(2),
+    );
+    expect(screen.getByText('Discrepancies explained')).toBeInTheDocument();
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
+    expect(posts).toHaveLength(1);
+    expect(posts[0][0]).toBe(`/api/v1/matching-results/${EXCEPTION_RUN.id}/explanation`);
+  });
+
+  it('labels AI wording with its model', async () => {
+    await explain({ ...EXPLANATION, source: 'AI', model: 'claude-haiku-5-5' });
+
+    expect(await screen.findByText(/Worded by AI \(claude-haiku-5-5\)/)).toHaveTextContent(
+      'the result itself is what counts',
+    );
+  });
+
+  it.each([
+    ['QUOTA', 'The AI limit of the demo is used up'],
+    ['BUSY', 'The AI is busy right now'],
+    ['UNAVAILABLE', 'The AI did not answer'],
+    ['NOT_GROUNDED', 'The AI text did not pass the check'],
+  ])('says why the fixed wording is shown after %s', async (fallback, text) => {
+    await explain({ ...EXPLANATION, fallback });
+
+    const note = await screen.findByText(new RegExp(text));
+    expect(note).toHaveTextContent('so this is the fixed wording');
+  });
+
+  it('shows AI text as text, never as markup', async () => {
+    await explain({ ...EXPLANATION, source: 'AI', model: 'm', summary: '<img src=x alt=evil>' });
+
+    expect(await screen.findByText('<img src=x alt=evil>')).toBeInTheDocument();
+    expect(screen.queryByAltText('evil')).not.toBeInTheDocument();
+  });
+
+  it('reports a failed request and can be tried again', async () => {
+    await explain({ status: 404, code: 'NOT_FOUND' }, 404);
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Explain this result' })).toBeEnabled();
+  });
+
+  it('is not offered for a matched result', async () => {
+    mockFetch({ ...SESSION, ...routes(invoice({ matchStatus: 'MATCHED' }), [MATCHED_RUN]) });
+    renderApp(`/app/invoices/${ID}`);
+
+    await screen.findByRole('status', { name: 'Matching result' });
+    expect(screen.queryByRole('button', { name: 'Explain this result' })).not.toBeInTheDocument();
   });
 });

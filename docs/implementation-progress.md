@@ -1,6 +1,6 @@
 # FinPilot AI — Implementation Progress
 
-**Last verified:** 2026-11-25, against the repository after Phase 9 slice 3 (Claude reader, not switched on). Status here is derived from the code, Git history and **test runs actually executed**; when this file
+**Last verified:** 2026-11-26, against the repository after Phase 9 slice 4 (discrepancy explanations). Status here is derived from the code, Git history and **test runs actually executed**; when this file
 and the repository disagree, the repository wins.
 
 Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritative, Phase 1–11).
@@ -9,7 +9,7 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 9 — AI extraction and finance assistant: slices 1 (extraction backend), 2 (screens) and 3 (Claude reader) implemented; the Claude reader is tested against simulated answers only and **not switched on**. |
+| **Current phase** | Phase 9 — AI extraction and finance assistant: slices 1 (extraction backend), 2 (screens), 3 (Claude reader) and 4 (discrepancy explanations) implemented; Claude is tested against simulated answers only and **switched on nowhere**. |
 | **Next recommended task** | Live test of the Claude reader (about 30 paid calls, stops at USD 0.25), then slice 4: discrepancy explanations. |
 | **Blocked on** | Your API key in `.env` and approval for the live test. |
 
@@ -25,7 +25,7 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 6 — Invoice management | ✅ Complete (signed off) | See Phase 6 table |
 | 7 — Matching & exceptions | ✅ Complete (signed off) | See Phase 7 table |
 | 8 — Approvals & audit history | ✅ Complete (signed off) | See Phase 8 table |
-| 9 — AI extraction & assistant | 🔄 In progress (slice 3 of 5) | See Phase 9 table |
+| 9 — AI extraction & assistant | 🔄 In progress (slice 4 of 5) | See Phase 9 table |
 | 10–11 | ⏳ Not started | — |
 
 ### Phase 3 tasks
@@ -111,7 +111,7 @@ its reservation because it may still be billed; no database transaction is open 
 | 9.1 Extraction backend | ✅ | `V12__ai_extraction.sql`; `ai` module: `ExtractionProvider` (BD-19) with `DemoExtractionProvider`, strict `ExtractionSchema` v1, `AiUsage` quotas and daily budget, `ExtractionService` (reserve → call → record; confirm → draft through `InvoiceService`, discard), per-field review by comparison, sandboxed preview; samples from `scripts/generate_ai_samples.py`; isolation +8 endpoints | `2f67ffb` |
 | 9.2 Extraction screens | ✅ | `/app/extractions` (samples, upload, quota, unavailable and refused states, readings); `/app/extractions/:id` (document beside the invoice form filled with what was read, notes per field, Confirm disabled until every low/unknown value is ticked, discard, results after review, read-only for approvers); exact-match linking of supplier, order and lines; demo reader labelled as not AI; source on the invoice, audit labels and links; shared `DocumentPreview` (PDF without sidebar, fitted to width) and upload rules; Prettier `endOfLine: auto` (Windows checkouts are CRLF) | this commit |
 | 9.3 Claude reader | ✅ built, live test open | Chosen: Claude Haiku 5.5 (`docs/ai-provider-comparison.md`); `ClaudeExtractionProvider` with the official SDK (`anthropic-java` 3.8.0, approved): document measured before the paid call (max 40,000 tokens in, 8,000 out, so USD 0.008 worst case), no retries, no logging, fixed service URL, own schema without union types; `ConsistencyChecks` lower confidence on contradictions and unknown records; 90-day cleanup of `ai_usage_records`; `ClaudeLiveEvaluation` (manual, opt-in). Also `V13__audit_sequence.sql`: audit events of one clock tick were ordered by random id | this commit |
-| 9.4 Discrepancy explanations | ⏳ | — | — |
+| 9.4 Discrepancy explanations | ✅ | `POST /matching-results/{id}/explanation` for every identity. `ExplanationWriter`: fixed sentences plus derived arithmetic (excess quantity, price difference, percent and effect on the line, total difference), always available. Optional `ClaudeExplanationProvider` (off by default) gets only that finished explanation and may reword it; `ExplanationGrounding` accepts the wording only if each item keeps to its own numbers, with no number words, markup, links, control characters or advice to approve, waive, pay or delete; otherwise the fixed wording is shown (still 200, with the reason). Shared `ClaudeMessages` (one bounded call) and `AiCalls` (time limit, parallel cap); `AiUsage` quotas per operation, shared daily budget. Audited, read-only (finance tables unchanged in the test). "Explain this result" panel under the discrepancies, labelled fixed wording or AI | this commit |
 | 9.5 Finance assistant | ⏳ | — | — |
 
 Shared pieces added for every later module: `PageResponse` / `PageRequests` (paging envelope, sort allow-list),
@@ -125,14 +125,15 @@ correlation in logs and audit, per-session mutation rate limit.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend unit + web slice | `mvnw verify` (Surefire) | **199 passed**, 0 failed (after Phase 9 slice 3; incl. `ClaudeExtractionProviderTest` 28, `ExtractionSchemaTest` 32, `MatchingEngineTest` 15) |
-| Backend PostgreSQL integration | `mvnw verify` (Failsafe, `finpilot_test`) | **289 passed**, 0 failed (after Phase 9 slice 3; incl. `ExtractionIT` 19, `ExtractionProviderIT` 8, `ApprovalIT` 20, isolation 85) |
+| Backend unit + web slice | `mvnw verify` (Surefire) | **274 passed**, 0 failed (after Phase 9 slice 4; incl. `ExplanationGroundingTest` 44, `ExplanationWriterTest` 20, `ClaudeExplanationProviderTest` 11, `ClaudeExtractionProviderTest` 28) |
+| Backend PostgreSQL integration | `mvnw verify` (Failsafe, `finpilot_test`) | **303 passed**, 0 failed (after Phase 9 slice 4; incl. `ExplanationIT` 13, `ExtractionIT` 19, `ExtractionProviderIT` 8, isolation +1 endpoint) |
+| Explanation acceptance (Phase 9 slice 4) | `ExplanationIT`, `ExplanationGroundingTest`; temporary code breaks | Invented numbers and advice, outage, crash, empty answer, time limit, quota in parallel, own quota but shared budget, no connection held, finance tables unchanged, 404 for other workspaces. Confirmed that tests fail when the grounding check is skipped and when the quotas ignore the operation |
 | Extraction acceptance (Phase 9 slice 1) | `ExtractionIT`, `ExtractionProviderIT`; temporary code breaks | Timeout, refusal, truncation, outage, hostile output; quota and budget under parallel use; one winner for confirm/discard; confirmed that tests fail without the quota lock, without the review lock, and with a connection held during the call |
 | Approval acceptance (Phase 8 slice 1) | `ApprovalIT`; temporary code breaks | Maker-checker in service and database, blocked submissions, routing, roles, reject → revise → resubmit, payment-ready, four races. Confirmed that tests fail without the self-approval check, without the invoice/request locks and without the PO lock |
 | Supplier acceptance (Phase 4 slice 1) | `SupplierIT`, isolation catalogue | CRUD, per-workspace uniqueness, optimistic locking, audit diffs, validation field errors, filter/search/sort/paging, approver read-only, manager allowed, no hard delete; B cannot read/update/(de)activate A's suppliers |
 | Reset & cleanup acceptance (3.6) | `WorkspaceResetIT`, `WorkspaceResetFailureIT`, `WorkspaceCleanupIT`, isolation catalogue | fresh workspace + same identity + rotated tokens; old ids 404; no extension of expiry; failure leaves everything unchanged; only due workspaces expired/deleted; overlapping run skips |
 | Seed acceptance (3.5) | `WorkspaceSeedIT`, `WorkspaceSeedFailureIT` | deterministic content across workspaces; failure rolls back everything; median seed **5 ms** (budget 300 ms); no non-example e-mail domains |
-| Frontend unit/component | `npm test` | **150 passed** (17 files; after Phase 9 slice 2; incl. `extractions.test.tsx` 18, `approvals.test.tsx` 17, `audit.test.tsx` 6). One matching test timed out once under load before `asyncUtilTimeout` was raised to 3 s; later full runs passed |
+| Frontend unit/component | `npm test` | **159 passed** (17 files; after Phase 9 slice 4, `matching.test.tsx` +9 for explanations; earlier: after Phase 9 slice 2; incl. `extractions.test.tsx` 18, `approvals.test.tsx` 17, `audit.test.tsx` 6). One matching test timed out once under load before `asyncUtilTimeout` was raised to 3 s; later full runs passed |
 | Frontend static checks | `npm run typecheck`, `lint`, `format:check`, `build` | all OK |
 | Dependency audit (frontend runtime) | `npm audit --omit=dev` | 0 vulnerabilities (after adding TanStack Query 5.107, React Hook Form 7.92, Zod 4.6, @hookform/resolvers 7.0) |
 | Runtime (5, slice 3) | Browser against `finpilot_dev` via Vite | List shows 5 seeded POs with server totals; form lists only active suppliers; preview 3 × 0.1 = €0.30; saved as PO-000006 with server amount €0.30; 375 px: no page overflow on list and form; clean console after fresh load. Issue/cancel not clicked in the browser (native confirm dialog) — covered by component and backend tests |
@@ -243,10 +244,11 @@ correlation in logs and audit, per-session mutation rate limit.
 | `2f67ffb`, `5596cb2` | Extraction backend (Phase 9 slice 1) |
 | `8880ae4` | Extraction screens (Phase 9 slice 2) |
 | `3ccb253`, `f490f15` | Provider comparison, Claude reader (Phase 9 slice 3) |
+| this commit | Discrepancy explanations (Phase 9 slice 4) |
 
 ## Next recommended step
 
-**Live test of the Claude reader** (needs your key and approval), then **Phase 9 slice 4** — discrepancy explanations.
+**Live test of the Claude reader** (needs your key and approval), then **Phase 9 slice 5** — the read-only finance assistant.
 
 Open item: the SDK grew the packaged backend to 114 MB; watch start-up time and image size in Phase 11.
 

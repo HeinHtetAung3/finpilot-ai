@@ -84,6 +84,10 @@ finpilot:
     max-concurrent: 4
     max-extractions-per-workspace: 10
     max-extractions-per-day: 300
+    # rules: fixed wording, no AI (default). claude: may reword it; checked against the same facts, costs money.
+    explanation-provider: ${AI_EXPLANATION_PROVIDER:rules}
+    max-explanations-per-workspace: 20
+    max-explanations-per-day: 500
     # Hard global limit for paid calls per UTC day; the worst-case cost is reserved before each call.
     daily-budget-usd: 1.00
 

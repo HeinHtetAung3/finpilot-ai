@@ -73,6 +73,18 @@ export interface MatchingResult {
   exceptionsResolved: number | null;
 }
 
+export type ExplanationFallback = 'QUOTA' | 'BUSY' | 'UNAVAILABLE' | 'NOT_GROUNDED';
+
+/** Mirrors backend `ExplanationResponse`: RULES = fixed wording, AI = reworded and checked against the same facts. */
+export interface Explanation {
+  matchingResultId: string;
+  source: 'RULES' | 'AI';
+  model: string | null;
+  fallback: ExplanationFallback | null;
+  summary: string;
+  items: { code: DiscrepancyCode; invoiceLine: number | null; cause: string; nextStep: string }[];
+}
+
 /** Mirrors backend `ExceptionSummaryResponse`. */
 export interface ApExceptionSummary {
   id: string;

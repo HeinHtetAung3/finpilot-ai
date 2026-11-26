@@ -14,11 +14,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import org.slf4j.Logger;
@@ -65,8 +60,6 @@ import com.finpilot.security.DemoPrincipal;
 import com.finpilot.security.Roles;
 import com.finpilot.supplier.application.SupplierDirectory;
 
-import jakarta.annotation.PreDestroy;
-
 /**
  * Reading an uploaded invoice (BR-13, security-design §13): upload → read → <b>human review</b> → draft.
  *
@@ -90,6 +83,7 @@ public class ExtractionService {
     private final SampleDocuments samples;
     private final ExtractionStore store;
     private final AiUsage usage;
+    private final AiCalls calls;
     private final DocumentStorage storage;
     private final InvoiceService invoices;
     private final InvoiceMatching invoiceRefs;
@@ -101,11 +95,9 @@ public class ExtractionService {
     private final DocumentProperties documentProperties;
     private final TransactionTemplate tx;
     private final Clock clock;
-    private final Semaphore slots;
-    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     public ExtractionService(ObjectProvider<ExtractionProvider> provider, SampleDocuments samples,
-            ExtractionStore store, AiUsage usage, DocumentStorage storage, InvoiceService invoices,
+            ExtractionStore store, AiUsage usage, AiCalls calls, DocumentStorage storage, InvoiceService invoices,
             InvoiceMatching invoiceRefs, SupplierDirectory suppliers, PurchaseOrderDirectory orders,
             ActorDirectory actors, AuditService audit, AiProperties properties,
             DocumentProperties documentProperties, TransactionTemplate tx, Clock clock) {
@@ -113,6 +105,7 @@ public class ExtractionService {
         this.samples = samples;
         this.store = store;
         this.usage = usage;
+        this.calls = calls;
         this.storage = storage;
         this.invoices = invoices;
         this.invoiceRefs = invoiceRefs;
@@ -124,12 +117,6 @@ public class ExtractionService {
         this.documentProperties = documentProperties;
         this.tx = tx;
         this.clock = clock;
-        this.slots = new Semaphore(properties.maxConcurrent());
-    }
-
-    @PreDestroy
-    void shutDown() {
-        executor.shutdownNow();
     }
 
     // --- reading ---
@@ -156,7 +143,7 @@ public class ExtractionService {
         String mediaType = InvoiceDocumentService.requireAcceptable(content, documentProperties.maxBytes());
         ExtractionProvider reader = provider.orElseThrow(() -> new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
                 "AI_UNAVAILABLE", "Document reading is not available. Enter the invoice manually."));
-        if (!slots.tryAcquire()) {
+        if (!calls.tryAcquire()) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "AI_BUSY",
                     "Too many documents are being read right now. Try again in a moment or enter the invoice manually.");
         }
@@ -173,15 +160,15 @@ public class ExtractionService {
             return get(principal, runId);
         }
         finally {
-            slots.release();
+            calls.release();
         }
     }
 
     private Started begin(DemoPrincipal principal, ExtractionProvider reader, UUID runId, String originalFilename,
             String mediaType, byte[] content) {
         UUID workspace = principal.workspaceId();
-        AiUsage.Reservation reservation = usage.reserveExtraction(workspace, reader.name(), reader.model(),
-                reader.maxCostUsd());
+        AiUsage.Reservation reservation = usage.reserve(AiUsage.Operation.EXTRACTION, workspace, reader.name(),
+                reader.model(), reader.maxCostUsd());
         if (reservation.rejected() != null) {
             return new Started(null, null, null, reservation.rejected());
         }
@@ -204,18 +191,14 @@ public class ExtractionService {
 
     private Result call(ExtractionProvider reader, byte[] content, String mediaType) {
         long start = System.nanoTime();
-        Future<Answer> future = executor.submit(() -> reader.extract(content.clone(), mediaType));
         try {
-            Answer answer = future.get(properties.timeout().toMillis(), TimeUnit.MILLISECONDS);
-            return read(answer, elapsedMs(start));
+            return read(calls.run(() -> reader.extract(content.clone(), mediaType)), elapsedMs(start));
         }
         catch (TimeoutException ex) {
-            future.cancel(true);
             return Result.failure("TIMED_OUT", "TIMEOUT",
                     "Reading took too long. Enter the invoice manually or try again.", null, elapsedMs(start));
         }
         catch (InterruptedException ex) {
-            future.cancel(true);
             Thread.currentThread().interrupt();
             return Result.failure("TIMED_OUT", "INTERRUPTED",
                     "Reading was interrupted. Enter the invoice manually or try again.", null, elapsedMs(start));

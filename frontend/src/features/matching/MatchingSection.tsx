@@ -8,6 +8,7 @@ import { describeApiError, problemCode } from '../../lib/problems';
 import type { Invoice } from '../../types/invoice';
 import type { Discrepancy, MatchingLine, MatchingResult } from '../../types/matching';
 import { DISCREPANCY_INFO } from './discrepancyLabels';
+import { ExplanationPanel } from './ExplanationPanel';
 import {
   useInvoiceExceptions,
   useMatchingResult,
@@ -231,6 +232,8 @@ export function RunResult({ result, currency, isLatest, effect }: RunResultProps
           )}
         </ul>
       )}
+
+      {result.discrepancies.length > 0 && <ExplanationPanel key={result.id} result={result} />}
 
       {result.lines.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">

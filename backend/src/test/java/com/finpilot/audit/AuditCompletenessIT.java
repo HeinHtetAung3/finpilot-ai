@@ -112,7 +112,11 @@ class AuditCompletenessIT {
                         "application/pdf", PDF));
         step("DELETE /api/v1/invoices/{invoiceId}/documents/{documentId}", "INVOICE_DOCUMENT_REMOVED",
                 invoicePath + "/documents/" + id(document), null);
-        step("POST /api/v1/invoices/{id}/match", "INVOICE_MATCHED", invoicePath + "/match", null);
+        JsonNode run = step("POST /api/v1/invoices/{id}/match", "INVOICE_MATCHED", invoicePath + "/match", null);
+        JsonNode explained = step("POST /api/v1/matching-results/{id}/explanation", "DISCREPANCIES_EXPLAINED",
+                "/api/v1/matching-results/" + id(run) + "/explanation", null);
+        assertThat(explained.get("source").asString()).as("no AI by default").isEqualTo("RULES");
+        assertThat(explained.get("fallback").isNull()).isTrue();
         step("DELETE /api/v1/invoices/{id}", "INVOICE_DRAFT_DISCARDED",
                 "/api/v1/invoices/" + id(createInvoice(id(supplier), null, null, "AUD-2", "100.00")), null);
         step("POST /api/v1/exceptions/{id}/notes", "EXCEPTION_NOTE_ADDED", "/api/v1/exceptions/"
@@ -159,8 +163,8 @@ class AuditCompletenessIT {
         assertThat(api.send("GET", "/api/v1/audit-events?entityType=INVOICE&entityId=" + id(invoice),
                 session.token(), null, null).jsonBody().get("items").findValuesAsString("action"))
                 .containsExactly("INVOICE_PAYMENT_READY", "INVOICE_APPROVED", "INVOICE_SUBMITTED", "INVOICE_REVISED",
-                        "INVOICE_REJECTED", "INVOICE_SUBMITTED", "INVOICE_MATCHED", "INVOICE_DOCUMENT_REMOVED",
-                        "INVOICE_DOCUMENT_ATTACHED", "INVOICE_UPDATED", "INVOICE_CREATED");
+                        "INVOICE_REJECTED", "INVOICE_SUBMITTED", "DISCREPANCIES_EXPLAINED",
+                        "INVOICE_MATCHED", "INVOICE_DOCUMENT_REMOVED", "INVOICE_DOCUMENT_ATTACHED", "INVOICE_UPDATED", "INVOICE_CREATED");
 
         // Reset moves the session to a new workspace; ending the demo is the last event.
         Response reset = post("/api/v1/demo/workspace/reset", "{\"confirmation\":\"RESET\"}");

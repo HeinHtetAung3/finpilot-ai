@@ -33,11 +33,25 @@ public class AiConfig {
     @ConditionalOnProperty(prefix = "finpilot.ai", name = "extraction-provider", havingValue = "claude")
     ExtractionProvider claudeExtractionProvider(@Value("${finpilot.ai.anthropic-api-key:}") String apiKey,
             AiProperties properties) {
+        return new ClaudeExtractionProvider(client(requireKey("extraction-provider", apiKey), properties.timeout(),
+                API_URL));
+    }
+
+    /** Without it, explanations use the fixed wording only. */
+    @Bean
+    @ConditionalOnProperty(prefix = "finpilot.ai", name = "explanation-provider", havingValue = "claude")
+    ExplanationProvider claudeExplanationProvider(@Value("${finpilot.ai.anthropic-api-key:}") String apiKey,
+            AiProperties properties) {
+        return new ClaudeExplanationProvider(client(requireKey("explanation-provider", apiKey), properties.timeout(),
+                API_URL));
+    }
+
+    private static String requireKey(String property, String apiKey) {
         if (apiKey.isBlank() || apiKey.startsWith("replace_me") || apiKey.equals("configure_later")) {
-            throw new IllegalStateException("finpilot.ai.extraction-provider=claude needs "
+            throw new IllegalStateException("finpilot.ai." + property + "=claude needs "
                     + "finpilot.ai.anthropic-api-key (env ANTHROPIC_API_KEY)");
         }
-        return new ClaudeExtractionProvider(client(apiKey.strip(), properties.timeout(), API_URL));
+        return apiKey.strip();
     }
 
     /**

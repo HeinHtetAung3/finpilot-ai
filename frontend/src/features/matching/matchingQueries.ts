@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { invoiceKeys } from '../invoices/invoiceQueries';
+import type { MatchingResult } from '../../types/matching';
 import {
+  explainMatchingResult,
   getMatchingResult,
   listInvoiceExceptions,
   listMatchingRuns,
@@ -26,6 +28,16 @@ export function useMatchingResult(runId: string | undefined) {
     queryKey: matchingKeys.result(runId ?? ''),
     queryFn: ({ signal }) => getMatchingResult(runId ?? '', signal),
     enabled: runId !== undefined,
+  });
+}
+
+/** Explains a stored run; only the invoice's history changes (the request is audited). */
+export function useExplainResult(result: MatchingResult) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => explainMatchingResult(result.id),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: invoiceKeys.history(result.invoiceId) }),
   });
 }
 

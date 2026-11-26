@@ -380,7 +380,7 @@ the draft (business-workflows §3.4).
 | GET | `/extractions/{id}/preview` | Any | The document while it waits for review (inline, `CSP: sandbox`) |
 | POST | `/extractions/{id}/confirm` | C | The complete reviewed invoice (same request and rules as `POST /invoices`) → `DRAFT` with the document attached |
 | POST | `/extractions/{id}/discard` | C | Reject the reading; its file is deleted |
-| POST | `/matching-results/{id}/explanation` | Any | Plain-language explanation of existing discrepancies (read-only; outcome unchanged) |
+| POST | `/matching-results/{id}/explanation` | Any | Plain-language explanation of existing discrepancies (read-only; outcome unchanged). Always **200**; see below |
 | POST | `/assistant/questions` | Any | `{ "question": "<= 500 chars" }` returns `{ answer, sources: [{ entityType, entityId, label }] }`, answered only from workspace data |
 
 Confidence values are informational and never skip validation.
@@ -390,6 +390,16 @@ Implemented (Phase 9 slice 1, demo reader only): a failed reading is a normal `2
 `NOT_A_SAMPLE`, `INTERRUPTED`) and a safe message. Too many parallel readings → `503 AI_BUSY`. Reviewing twice → `409
 INVALID_STATE`. Each read value is recorded as `ACCEPTED`, `CORRECTED` or `REJECTED` by comparing it with the confirmed
 invoice. `simulated: true` marks fixed example results that are not AI.
+
+Implemented (Phase 9 slice 4), **explanations**: unlike the other AI endpoints they never answer `503` or `429`, because a
+fixed wording is always available. Response: `{ matchingResultId, source, model, fallback, summary, items: [{ code,
+invoiceLine, cause, nextStep }] }`, one item per stored discrepancy in the same order. `source` is `RULES` (fixed sentences
+and `BigDecimal` arithmetic on the stored values, no AI) or `AI` (the same explanation reworded, accepted only if it
+passes the grounding check). `fallback` says why AI wording was tried but not used: `QUOTA`, `BUSY`, `UNAVAILABLE`,
+`NOT_GROUNDED`. A matched run is explained without a provider call. Every request is audited
+(`DISCREPANCIES_EXPLAINED` on the invoice); nothing else changes. Configuration: `finpilot.ai.explanation-provider`
+`rules` (default) or `claude`; 20 AI-worded explanations per workspace and 500 per day, sharing the daily budget with
+readings.
 
 ---
 

@@ -19,6 +19,7 @@ export const ACTION_LABELS: Record<string, string> = {
   INVOICE_DOCUMENT_ATTACHED: 'Document attached',
   INVOICE_DOCUMENT_REMOVED: 'Document removed',
   INVOICE_MATCHED: 'Matching run',
+  DISCREPANCIES_EXPLAINED: 'Discrepancies explained',
   INVOICE_SUBMITTED: 'Invoice submitted',
   INVOICE_SUBMISSION_BLOCKED: 'Submission blocked',
   INVOICE_APPROVED: 'Invoice approved',

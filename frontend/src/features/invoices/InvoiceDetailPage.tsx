@@ -315,6 +315,7 @@ const ACTION_LABELS: Record<string, string> = {
   INVOICE_CREATED: 'Created',
   INVOICE_UPDATED: 'Updated',
   INVOICE_MATCHED: 'Matching run',
+  DISCREPANCIES_EXPLAINED: 'Discrepancies explained',
   INVOICE_DOCUMENT_ATTACHED: 'Document attached',
   INVOICE_DOCUMENT_REMOVED: 'Document removed',
   INVOICE_SUBMITTED: 'Submitted',

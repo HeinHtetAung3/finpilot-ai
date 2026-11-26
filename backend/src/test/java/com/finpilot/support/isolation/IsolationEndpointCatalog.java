@@ -389,6 +389,12 @@ public final class IsolationEndpointCatalog {
                                 w.attacker().token(), null, null),
                         404))));
 
+        entries.add(new Entry(new ApiEndpoint("POST", "/api/v1/matching-results/{id}/explanation"),
+                Exposure.WORKSPACE_REFERENCE, List.of(new Attack("B has A's matching result explained",
+                        w -> w.api().send("POST", "/api/v1/matching-results/" + w.victimMatchingRunId()
+                                + "/explanation", w.attacker().token(), w.attacker().csrfToken(), null),
+                        404))));
+
         entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/exceptions"), Exposure.CALLER_SESSION, List.of(
                 new Attack("B lists exceptions (only B's appear)",
                         w -> w.api().send("GET", "/api/v1/exceptions?status=ALL&size=100", w.attacker().token(),
