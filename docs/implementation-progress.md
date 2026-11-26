@@ -10,7 +10,7 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | | |
 |---|---|
 | **Current phase** | Phase 9 — AI extraction and finance assistant: slices 1 (extraction backend), 2 (screens), 3 (Claude reader), 4 (discrepancy explanations) and 5 (finance assistant) implemented; Claude is tested against simulated answers only and **switched on nowhere**. Awaiting the Phase 9 sign-off. |
-| **Next recommended task** | Live test of the Claude reader (about 30 paid calls, stops at USD 0.25), then slice 4: discrepancy explanations. |
+| **Next recommended task** | Phase 9 sign-off. Still open inside Phase 9: the live test of the Claude reader (needs the key in `.env`; approved up to USD 0.25). |
 | **Blocked on** | Your API key in `.env` and approval for the live test. |
 
 ## Phase status
@@ -246,7 +246,7 @@ correlation in logs and audit, per-session mutation rate limit.
 | `8880ae4` | Extraction screens (Phase 9 slice 2) |
 | `3ccb253`, `f490f15` | Provider comparison, Claude reader (Phase 9 slice 3) |
 | `2b92812` | Discrepancy explanations (Phase 9 slice 4) |
-| this commit | Finance assistant (Phase 9 slice 5) |
+| `f1feacd` | Finance assistant (Phase 9 slice 5) |
 
 ## Next recommended step
 
