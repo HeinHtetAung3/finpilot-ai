@@ -17,6 +17,8 @@ import org.springframework.security.web.authentication.AnonymousAuthenticationFi
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.security.web.header.writers.frameoptions.XFrameOptionsHeaderWriter;
 import org.springframework.security.web.header.writers.frameoptions.XFrameOptionsHeaderWriter.XFrameOptionsMode;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -48,6 +50,7 @@ import com.finpilot.config.DemoProperties;
 public class SecurityConfig {
 
     static final String START_DEMO_PATH = "/api/v1/demo/sessions";
+    static final String API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
     static final RequestMatcher DOCUMENT_PREVIEW = new OrRequestMatcher(
             PathPatternRequestMatcher.withDefaults()
                     .matcher(HttpMethod.GET, "/api/v1/invoices/*/documents/*/preview"),
@@ -96,7 +99,17 @@ public class SecurityConfig {
                                 new XFrameOptionsHeaderWriter(XFrameOptionsMode.SAMEORIGIN)))
                         .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
                                 new NegatedRequestMatcher(DOCUMENT_PREVIEW),
-                                new XFrameOptionsHeaderWriter(XFrameOptionsMode.DENY))));
+                                new XFrameOptionsHeaderWriter(XFrameOptionsMode.DENY)))
+                        // Defence in depth for an API that only returns JSON (security review, Phase 10): nothing it
+                        // returns may run scripts, load anything or be framed. Previews set their own sandbox policy.
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+                                new NegatedRequestMatcher(DOCUMENT_PREVIEW),
+                                new StaticHeadersWriter("Content-Security-Policy", API_CSP)))
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
+                        .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy",
+                                "camera=(), microphone=(), geolocation=(), payment=(), usb=()"))
+                        .addHeaderWriter(new StaticHeadersWriter("Cross-Origin-Opener-Policy", "same-origin"))
+                        .addHeaderWriter(new StaticHeadersWriter("Cross-Origin-Resource-Policy", "same-origin")));
         return http.build();
     }
 }

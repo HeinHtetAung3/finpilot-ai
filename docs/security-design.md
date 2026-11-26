@@ -383,6 +383,10 @@ with a NULL workspace.
 
 ---
 
+**Phase 10 review:** see [security-review.md](security-review.md). Added from it: a 256 kB limit on request bodies
+that are not uploads, and defensive headers on every API response (CSP `default-src 'none'`, `no-referrer`,
+permissions policy, same-origin COOP/CORP).
+
 ## 13. AI security boundaries (designed now, built in Phase 9)
 
 | Risk | Control |

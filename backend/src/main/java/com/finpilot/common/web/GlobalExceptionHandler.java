@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * Single place that turns exceptions into consistent RFC 9457 {@link ProblemDetail} JSON
@@ -56,9 +58,35 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected @Nullable ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof RequestSizeLimitFilter.RequestTooLargeException) {
+                // A body of unknown length passed the limit while it was read.
+                return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(enrich(ProblemDetail
+                        .forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, "The request body is too large."),
+                        "REQUEST_TOO_LARGE"));
+            }
+        }
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
                 "The request body is malformed or contains unsupported fields.");
         return ResponseEntity.badRequest().body(enrich(problem, "MALFORMED_REQUEST"));
+    }
+
+    /** An unknown path: no word about how the server looks things up (it said "No static resource ..."). */
+    @Override
+    protected @Nullable ResponseEntity<Object> handleNoResourceFoundException(NoResourceFoundException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(enrich(ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Not found."), "NOT_FOUND"));
+    }
+
+    /** A path or query value of the wrong type, e.g. an id that is not a UUID. The value itself is not echoed. */
+    @Override
+    protected @Nullable ResponseEntity<Object> handleTypeMismatch(TypeMismatchException ex, HttpHeaders headers,
+            HttpStatusCode status, WebRequest request) {
+        String name = ex.getPropertyName() == null ? "a parameter" : "'" + ex.getPropertyName() + "'";
+        return ResponseEntity.badRequest().body(enrich(
+                ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid value for " + name + "."),
+                "BAD_REQUEST"));
     }
 
     /** A multipart upload above {@code spring.servlet.multipart.max-file-size} (5 MB, BD-11). */
