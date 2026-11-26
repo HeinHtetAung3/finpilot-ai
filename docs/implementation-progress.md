@@ -9,9 +9,9 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 9 — AI extraction and finance assistant: slices 1 (extraction backend), 2 (screens), 3 (Claude reader), 4 (discrepancy explanations) and 5 (finance assistant) implemented; Claude is tested against simulated answers only and **switched on nowhere**. Awaiting the Phase 9 sign-off. |
-| **Next recommended task** | Phase 9 sign-off. Still open inside Phase 9: the live test of the Claude reader (needs the key in `.env`; approved up to USD 0.25). |
-| **Blocked on** | Your API key in `.env` and approval for the live test. |
+| **Current phase** | Phase 9 signed off 2026-11-26. Phase 10 (complete testing, security & UI polish) not started; it needs your go-ahead. |
+| **Next recommended task** | Start Phase 10. Carried over from Phase 9: the live test of the Claude reader (needs the key in `.env`; approved up to USD 0.25); until it passes, every AI feature runs without Claude (demo reader, fixed wording, keyword rules). |
+| **Blocked on** | Nothing for Phase 10. The Claude live test needs your API key in `.env`. |
 
 ## Phase status
 
@@ -25,7 +25,7 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 6 — Invoice management | ✅ Complete (signed off) | See Phase 6 table |
 | 7 — Matching & exceptions | ✅ Complete (signed off) | See Phase 7 table |
 | 8 — Approvals & audit history | ✅ Complete (signed off) | See Phase 8 table |
-| 9 — AI extraction & assistant | 🔄 Slices done, sign-off open | See Phase 9 table |
+| 9 — AI extraction & assistant | ✅ Complete (signed off; Claude live test carried over) | See Phase 9 table |
 | 10–11 | ⏳ Not started | — |
 
 ### Phase 3 tasks
@@ -250,7 +250,7 @@ correlation in logs and audit, per-session mutation rate limit.
 
 ## Next recommended step
 
-**Phase 9 sign-off.** Still open inside Phase 9: the live test of the Claude reader (needs your key in `.env`; approved up to USD 0.25).
+**Phase 10** — complete testing, security and UI polish (needs your go-ahead). Carried over from Phase 9: the live test of the Claude reader (needs your key in `.env`; approved up to USD 0.25), and the assistant slide-over panel (ui-design §10).
 
 Open item: the SDK grew the packaged backend to 114 MB; watch start-up time and image size in Phase 11.
 

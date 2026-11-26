@@ -17,12 +17,12 @@ verified work. Never modify applied Flyway migrations. Never start the next majo
 | 1 | Project foundation | ✅ Complete (verified) |
 | 2 | System & business design | ✅ Complete (approved; refreshed for the master roadmap) |
 | 3 | Demo authentication, workspace isolation & security | ✅ Complete (signed off) |
-| 4 | Supplier management | ✅ Implemented and verified — awaiting sign-off |
-| 5 | Purchase orders & goods receipts | ⏳ Not started |
-| 6 | Invoice management | ⏳ Not started |
-| 7 | Three-way matching & exceptions | ⏳ Not started |
-| 8 | Approval workflow & audit history | ⏳ Not started (audit *foundation* already exists from Phase 3) |
-| 9 | AI invoice extraction & finance assistant | ⏳ Not started |
+| 4 | Supplier management | ✅ Complete (signed off) |
+| 5 | Purchase orders & goods receipts | ✅ Complete (signed off) |
+| 6 | Invoice management | ✅ Complete (signed off) |
+| 7 | Three-way matching & exceptions | ✅ Complete (signed off) |
+| 8 | Approval workflow & audit history | ✅ Complete (signed off) |
+| 9 | AI invoice extraction & finance assistant | ✅ Complete (signed off 2026-11-26; Claude built but not switched on, live test open) |
 | 10 | Complete testing, security & UI polish | ⏳ Not started |
 | 11 | Cloud deployment & portfolio launch | ⏳ Not started |
 
