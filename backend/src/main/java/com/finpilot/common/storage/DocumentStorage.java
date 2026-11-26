@@ -1,5 +1,7 @@
 package com.finpilot.common.storage;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -39,4 +41,10 @@ public interface DocumentStorage {
 
     /** Removes every object of a workspace (cleanup); returns how many were removed. */
     int deleteWorkspace(UUID workspaceId);
+
+    /** Every stored object with its last change, for the orphan sweep. Anything without a valid key is skipped. */
+    List<StoredObject> list();
+
+    record StoredObject(String key, UUID workspaceId, Instant modifiedAt) {
+    }
 }

@@ -8,6 +8,8 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -106,6 +108,28 @@ public class LocalDiskDocumentStorage implements DocumentStorage {
             throw new UncheckedIOException("Could not delete workspace documents", ex);
         }
         return removed;
+    }
+
+    @Override
+    public List<StoredObject> list() {
+        List<StoredObject> objects = new ArrayList<>();
+        try (DirectoryStream<Path> workspaces = Files.newDirectoryStream(root, Files::isDirectory)) {
+            for (Path workspace : workspaces) {
+                try (DirectoryStream<Path> files = Files.newDirectoryStream(workspace, Files::isRegularFile)) {
+                    for (Path file : files) {
+                        String key = workspace.getFileName() + "/" + file.getFileName();
+                        if (DocumentStorage.KEY.matcher(key).matches()) {
+                            objects.add(new StoredObject(key, UUID.fromString(workspace.getFileName().toString()),
+                                    Files.getLastModifiedTime(file).toInstant()));
+                        }
+                    }
+                }
+            }
+        }
+        catch (IOException ex) {
+            throw new UncheckedIOException("Could not list the stored documents", ex);
+        }
+        return objects;
     }
 
     /** Validated key → path that is guaranteed to lie inside {@link #root}. */

@@ -105,3 +105,39 @@ describe('demo session flow', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/demo is busy/i);
   });
 });
+
+describe('a demo that ends while it is used', () => {
+  it('returns to the start page with a notice when any request is answered with 401', async () => {
+    mockFetch({
+      'GET /api/v1/demo/session': { status: 200, body: demoSession() },
+      'GET /api/v1/dashboard/summary': {
+        status: 401,
+        contentType: 'application/problem+json',
+        body: { status: 401, code: 'SESSION_REQUIRED' },
+      },
+    });
+    renderApp('/app');
+
+    expect(
+      await screen.findByText('Your demo session has ended. Start a new one to continue.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try the demo' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the demo open when a request fails for another reason', async () => {
+    mockFetch({
+      'GET /api/v1/demo/session': { status: 200, body: demoSession() },
+      'GET /api/v1/dashboard/summary': {
+        status: 500,
+        contentType: 'application/problem+json',
+        body: { status: 500, code: 'INTERNAL_ERROR' },
+      },
+    });
+    renderApp('/app');
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+    expect(screen.queryByText(/Your demo session has ended/)).not.toBeInTheDocument();
+  });
+});

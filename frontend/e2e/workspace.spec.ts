@@ -68,3 +68,24 @@ test('the assistant answers from the visitor’s own data and declines actions',
   await page.getByLabel('Your question').press('Enter');
   await expect(page.getByText(/Not answered\./)).toBeVisible();
 });
+
+test('a demo that ends while it is used returns the visitor to the start', async ({ page }) => {
+  await startDemo(page);
+  await openInvoice(page, 'AP-000002');
+
+  // The session is gone on the server side as far as the browser can tell (expired, cleaned up, ended elsewhere).
+  await page.context().clearCookies();
+  // Whichever request comes first ends the demo: this click, or a background refresh such as the sidebar counts,
+  // which may already have done it before the click.
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Exceptions' })
+    .click({ timeout: 3_000 })
+    .catch(() => undefined);
+
+  await expect(
+    page.getByText('Your demo session has ended. Start a new one to continue.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try the demo' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
+});

@@ -48,6 +48,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => controller.abort();
   }, [activate, clear]);
 
+  // A demo can end while it is used (expiry, cleanup, ended in another tab). Any request answered with 401 then
+  // returns the visitor to the start page with a notice, instead of error boxes inside a workspace that is gone.
+  const active = state.status === 'active';
+  useEffect(() => {
+    if (!active) return;
+    const ended = (error: unknown) => error instanceof ApiError && error.status === 401;
+    const notice = 'Your demo session has ended. Start a new one to continue.';
+    const unsubscribeQueries = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'error' && ended(event.action.error)) {
+        clear(notice);
+      }
+    });
+    const unsubscribeMutations = queryClient.getMutationCache().subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'error' && ended(event.action.error)) {
+        clear(notice);
+      }
+    });
+    return () => {
+      unsubscribeQueries();
+      unsubscribeMutations();
+    };
+  }, [active, queryClient, clear]);
+
   const handleSessionError = useCallback(
     (error: unknown): never => {
       if (error instanceof ApiError && error.status === 401) {

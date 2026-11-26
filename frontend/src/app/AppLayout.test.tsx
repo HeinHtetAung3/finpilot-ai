@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -144,7 +144,8 @@ describe('accessibility basics', () => {
     renderApp('/system-status');
 
     await screen.findByRole('heading', { name: 'System status', level: 1 });
-    expect(document.title).toBe('System status · FinPilot AI (Demo)');
+    // Set in an effect after the page renders.
+    await waitFor(() => expect(document.title).toBe('System status · FinPilot AI (Demo)'));
   });
 
   it('offers a skip link to the page content as the first stop', async () => {

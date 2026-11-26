@@ -124,3 +124,7 @@ management:
       show-details: never
       probes:
         enabled: true
+      group:
+        readiness:
+          # Ready only when the database and the document folder work (observability, Phase 10).
+          include: readinessState,db,documentStorage

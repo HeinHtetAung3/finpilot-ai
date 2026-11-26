@@ -20,9 +20,11 @@ public class WorkspaceCleanupJob {
     private static final Logger log = LoggerFactory.getLogger(WorkspaceCleanupJob.class);
 
     private final WorkspaceCleanupService cleanup;
+    private final OrphanDocumentSweep sweep;
 
-    public WorkspaceCleanupJob(WorkspaceCleanupService cleanup) {
+    public WorkspaceCleanupJob(WorkspaceCleanupService cleanup, OrphanDocumentSweep sweep) {
         this.cleanup = cleanup;
+        this.sweep = sweep;
     }
 
     @Scheduled(initialDelayString = "PT1M", fixedDelayString = "${finpilot.demo.cleanup.interval:PT10M}")
@@ -33,6 +35,12 @@ public class WorkspaceCleanupJob {
         catch (RuntimeException ex) {
             // Never let one failed run stop future runs; the next run retries the same work.
             log.error("demo.cleanup.failed", ex);
+        }
+        try {
+            sweep.sweep();
+        }
+        catch (RuntimeException ex) {
+            log.error("documents.sweep.failed", ex);
         }
     }
 }
