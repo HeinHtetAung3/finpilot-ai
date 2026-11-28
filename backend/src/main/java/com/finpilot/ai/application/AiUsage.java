@@ -124,11 +124,17 @@ public class AiUsage {
     /** Readings this workspace may still start (display only; the reservation enforces it). */
     @Transactional(readOnly = true)
     public int remainingExtractions(UUID workspaceId) {
-        return (int) Math.max(0, workspaceLimit(Operation.EXTRACTION)
-                - usedByWorkspace(Operation.EXTRACTION, workspaceId));
+        return remaining(Operation.EXTRACTION, workspaceId);
     }
 
-    private int workspaceLimit(Operation operation) {
+    /** Calls of {@code operation} this workspace may still make (display only; the reservation enforces it). */
+    @Transactional(readOnly = true)
+    public int remaining(Operation operation, UUID workspaceId) {
+        return (int) Math.max(0, workspaceLimit(operation) - usedByWorkspace(operation, workspaceId));
+    }
+
+    /** The per-workspace limit of {@code operation}. */
+    public int workspaceLimit(Operation operation) {
         return switch (operation) {
             case EXTRACTION -> properties.maxExtractionsPerWorkspace();
             case EXPLANATION -> properties.maxExplanationsPerWorkspace();

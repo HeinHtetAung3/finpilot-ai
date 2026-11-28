@@ -436,6 +436,23 @@ text; conversations are not stored (D-L1).
 
 ---
 
+### 3.12 AI usage (UI slice U8, ui-design §12.6 D4)
+
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| GET | `/ai/usage` | Any | What the AI features of the caller's workspace can still do (display only) |
+
+```json
+{ "documentReading": { "mode": "DEMO", "limit": 10, "remaining": 8 },
+  "explanations":    { "mode": "RULES", "limit": null, "remaining": null },
+  "assistant":       { "mode": "AI", "limit": 30, "remaining": 27 } }
+```
+
+`mode`: `AI` when a provider is configured; for document reading `DEMO` (the demo reader, same per-workspace quota)
+or `OFF`; for explanations and questions `RULES` (fixed rules answer, no quota, so `limit` and `remaining` are null).
+Counts only the caller's own workspace (`AiUsageIT` checks that another workspace's readings do not change it). No
+cost, budget or daily figures. The reservation in `AiUsage` still enforces the limits; this endpoint only reports.
+
 ## 4. Authorization matrix
 
 | Capability | AP_CLERK | APPROVER |

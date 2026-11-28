@@ -501,6 +501,11 @@ public final class IsolationEndpointCatalog {
                                 + w.victim().actorIdWithTitle("AP Clerk"), w.attacker().token(), null, null),
                         200))));
 
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/ai/usage"), Exposure.CALLER_SESSION,
+                List.of(new Attack("B reads AI usage (only B's workspace is counted, see AiUsageIT)",
+                        w -> w.api().send("GET", "/api/v1/ai/usage", w.attacker().token(), null, null),
+                        200))));
+
         entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/extractions/options"), Exposure.CALLER_SESSION,
                 List.of(new Attack("B reads its own extraction options",
                         w -> w.api().send("GET", "/api/v1/extractions/options", w.attacker().token(), null, null),
