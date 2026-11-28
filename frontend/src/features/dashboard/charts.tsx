@@ -21,6 +21,8 @@ export function BarChart({ bars, summary }: { bars: Bar[]; summary: string }) {
   const plotH = height - bottom - 8;
   const slot = (width - left) / bars.length;
   const barW = Math.min(26, slot * 0.6);
+  // Long periods label only every few weeks so the axis stays readable; every value is in the list below anyway.
+  const labelEvery = bars.length <= 10 ? 1 : Math.ceil(bars.length / 8);
 
   return (
     <figure>
@@ -62,14 +64,16 @@ export function BarChart({ bars, summary }: { bars: Bar[]; summary: string }) {
                 rx={3}
                 className="fill-brand-600"
               />
-              <text
-                x={x + barW / 2}
-                y={height - 6}
-                textAnchor="middle"
-                className="fill-slate-500 text-[9px]"
-              >
-                {b.label}
-              </text>
+              {i % labelEvery === 0 && (
+                <text
+                  x={x + barW / 2}
+                  y={height - 6}
+                  textAnchor="middle"
+                  className="fill-slate-500 text-[9px]"
+                >
+                  {b.label}
+                </text>
+              )}
             </g>
           );
         })}

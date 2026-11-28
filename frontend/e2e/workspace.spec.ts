@@ -93,3 +93,27 @@ test('a demo that ends while it is used returns the visitor to the start', async
   await expect(page.getByRole('button', { name: 'Try Interactive Demo' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
 });
+
+test('the dashboard period changes the invoice-date figures, not the status counts', async ({
+  page,
+}) => {
+  await startDemo(page);
+  const figures = page.getByRole('region', { name: 'Figures' });
+  await expect(figures.getByRole('link', { name: /Open exceptions/ })).toHaveText(
+    /^Open exceptions2/,
+  );
+  // The seed dates its 7 invoices within the last 8 weeks (the default period).
+  await expect(page.getByLabel('This period')).toContainText('Invoices dated in the period7');
+
+  await page.getByRole('button', { name: '26 weeks' }).click();
+  await expect(page).toHaveURL(/\?period=26w$/);
+  await expect(page.getByRole('button', { name: '26 weeks' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByLabel('This period')).toContainText('Invoices dated in the period7');
+  await expect(page.getByRole('img', { name: /^7 invoices dated/ })).toBeVisible();
+  await expect(figures.getByRole('link', { name: /Open exceptions/ })).toHaveText(
+    /^Open exceptions2/,
+  );
+});

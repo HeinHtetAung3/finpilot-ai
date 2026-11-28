@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { mockFetch } from '../../test/fetchMock';
@@ -7,11 +8,21 @@ import { APPROVER, demoSession } from '../../test/sessionFixtures';
 import { page } from '../../test/supplierFixtures';
 import type { DashboardSummary } from '../../types/dashboard';
 import type { InvoiceSummary } from '../../types/invoice';
+import { periodQuery } from './period';
 
 const SUMMARY: DashboardSummary = {
   invoices: { draft: 3, pendingApproval: 2, approved: 1, rejected: 0, paymentReady: 1 },
   openExceptions: 2,
   purchaseOrders: { draft: 1, open: 2, received: 2 },
+  period: {
+    from: '2026-10-05',
+    to: '2026-11-28',
+    invoiceCount: 7,
+    totalsByCurrency: [
+      { currency: 'EUR', amount: '2142.00' },
+      { currency: 'GBP', amount: '1330.80' },
+    ],
+  },
   invoiceVolume: [
     { weekStart: '2026-10-05', invoices: 0 },
     { weekStart: '2026-10-12', invoices: 1 },
@@ -123,6 +134,19 @@ describe('dashboard', () => {
       '/app/invoices/new',
     );
     expect(screen.queryByRole('link', { name: /Review approvals/ })).not.toBeInTheDocument();
+    const actions = screen.getByRole('list', { name: 'Quick actions' });
+    // Links are named by their action; the hint underneath is decoration.
+    for (const name of [
+      'New invoice',
+      'Read a document',
+      'New purchase order',
+      'Fix exceptions (2)',
+      'Open the assistant',
+      'Audit history',
+    ]) {
+      expect(await within(actions).findByRole('link', { name })).toBeInTheDocument();
+    }
+    expect(within(actions).getAllByRole('link')).toHaveLength(6);
   });
 
   it('gives the approver the review button instead', async () => {
@@ -197,6 +221,50 @@ describe('dashboard', () => {
   });
 });
 
+describe('dashboard period', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the figures of the default period and asks for another one with from and to', async () => {
+    // Which dates "4 weeks" means is worked out in period.test.ts; here only that they are asked for.
+    const fourWeeksQuery = periodQuery('4w', new Date());
+    const fourWeeks: DashboardSummary = {
+      ...SUMMARY,
+      period: { from: '2026-11-02', to: '2026-11-28', invoiceCount: 4, totalsByCurrency: [] },
+      invoiceVolume: SUMMARY.invoiceVolume.slice(4),
+    };
+    const fetchMock = mockFetch({
+      'GET /api/v1/demo/session': { status: 200, body: demoSession() },
+      'GET /api/v1/dashboard/summary': { status: 200, body: SUMMARY },
+      [`GET /api/v1/dashboard/summary${fourWeeksQuery}`]: { status: 200, body: fourWeeks },
+      'GET /api/v1/invoices?size=100': { status: 200, body: page(SEEDED) },
+    });
+    const { router } = renderApp('/app');
+
+    const period = await screen.findByLabelText('This period');
+    expect(period).toHaveTextContent('Invoices dated in the period7');
+    expect(period).toHaveTextContent('€2,142.00 · £1,330.80');
+    expect(screen.getByRole('button', { name: '8 weeks' })).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.click(screen.getByRole('button', { name: '4 weeks' }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('This period')).toHaveTextContent(
+        'Invoices dated in the period4',
+      ),
+    );
+    expect(screen.getByLabelText('This period')).toHaveTextContent('None');
+    expect(screen.getByTestId('period-range')).toHaveTextContent('Nov 2, 2026 – Nov 28, 2026');
+    expect(router.state.location.search).toBe('?period=4w');
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+      `/api/v1/dashboard/summary${fourWeeksQuery}`,
+    );
+    // Status figures stay "as of now".
+    expect(screen.getByRole('region', { name: 'Figures' })).toHaveTextContent('Status right now');
+  });
+});
+
 describe('dashboard charts', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -210,9 +278,9 @@ describe('dashboard charts', () => {
     });
     renderApp('/app');
 
-    const volume = await screen.findByRole('img', { name: /7 invoices dated in the last 8 weeks/ });
+    const volume = await screen.findByRole('img', { name: /^7 invoices dated/ });
     expect(volume).toHaveAccessibleName(
-      '7 invoices dated in the last 8 weeks, weeks of 5 Oct to 23 Nov.',
+      '7 invoices dated Oct 5, 2026 – Nov 28, 2026, weeks of 5 Oct to 23 Nov.',
     );
     expect(screen.getByText('Week of 2026-11-16: 3')).toBeInTheDocument();
 

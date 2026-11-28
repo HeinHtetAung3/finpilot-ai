@@ -15,7 +15,17 @@ export interface DashboardSummary {
     pendingApprovalAmount: string;
     paymentReadyAmount: string;
   }[];
-  /** The last 8 weeks, oldest first; `weekStart` is a Monday (ISO date). Weeks without invoices count 0. */
+  /**
+   * Invoices dated in `from`..`to` (ISO dates, inclusive), whatever their status: how many and their totals per
+   * currency. Everything above is "as of now"; only this and `invoiceVolume` follow the period.
+   */
+  period: {
+    from: string;
+    to: string;
+    invoiceCount: number;
+    totalsByCurrency: { currency: string; amount: string }[];
+  };
+  /** The weeks of the period, oldest first; `weekStart` is a Monday (ISO date). Weeks without invoices count 0. */
   invoiceVolume: { weekStart: string; invoices: number }[];
   /** Newest first; `entityId` is null for session and workspace events. */
   recentActivity: {
