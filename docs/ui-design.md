@@ -344,7 +344,7 @@ Sidebar groups (desktop; the drawer on phones shows the same groups):
 |---|---|---|
 | U1 ✅ | Tokens from §12.2, typography, `components/ui` (PageHeader, Breadcrumbs, StatCard, DataTable, SearchInput, FilterBar, Pagination, skeletons, ConfirmDialog, Toasts, Currency/DateDisplay, ActivityTimeline), collapsible sidebar, workspace indicator | — |
 | U2 ✅ | Landing page (D1 wording, workflow visual, technology section, footer) | — |
-| U3 | Dashboard (quick actions, timeline; date range if D3 approved) | D3 |
+| U3 ✅ | Dashboard (quick actions, timeline; date range if D3 approved) | D3 |
 | U4 | Suppliers, purchase orders, receipts on the shared components; supplier currency filter | small `currency` filter |
 | U5 | Invoices list and detail (Exceptions and Audit trail tabs) | — |
 | U6 | Matching and exceptions (table, fix-and-rematch panel) | — |
@@ -366,6 +366,13 @@ approves", AI only when enabled, every screen says which answered) and the CTA "
 six ordered steps (purchase order → goods receipt → invoice → matching → approval → payment-ready); six features, each
 marked "Rule-based · always on" or "Uses AI when enabled"; a "How it is built" section; an in-page link list before the
 shared footer. No figures or claims beyond what the demo does.
+
+**U3 as built:** `PageHeader`; status cards labelled "Status right now"; a period selector (4, 8, 13 or 26 weeks, in
+the URL as `?period=`; 8 weeks sends no dates and uses the server default) that changes only the invoice-volume chart
+and the new period figures (invoices dated in the period and their totals per currency); the status donut stays
+current; a "Quick actions" panel per identity (approver: review approvals; clerk: new invoice, read a document, new
+purchase order, fix exceptions; both: assistant, audit history), replacing the header buttons; recent activity as an
+`ActivityTimeline` with colour by outcome. Backend: `from`/`to` on `/dashboard/summary` (api-design §3.2).
 
 Every slice keeps all existing tests passing and adds tests for what it adds. No new dependencies are planned beyond the
 two already approved.
