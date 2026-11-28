@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.finpilot.audit.application.AuditActor;
 import com.finpilot.audit.application.AuditEvent;
 import com.finpilot.audit.application.AuditService;
+import com.finpilot.common.money.CurrencyCode;
 import com.finpilot.common.web.ApiException;
 import com.finpilot.security.DemoPrincipal;
 import com.finpilot.security.Roles;
@@ -45,11 +46,18 @@ public class SupplierService {
         this.clock = clock;
     }
 
-    /** @param status {@code null} for all statuses; @param query optional text matched against name and code */
+    /**
+     * @param status {@code null} for all statuses
+     * @param currency {@code null} for every default currency
+     * @param query optional text matched against name and code
+     */
     @Transactional(readOnly = true)
-    public Page<SupplierView> list(DemoPrincipal principal, SupplierStatus status, String query, Pageable pageable) {
+    public Page<SupplierView> list(DemoPrincipal principal, SupplierStatus status, CurrencyCode currency, String query,
+            Pageable pageable) {
         Set<SupplierStatus> statuses = status == null ? EnumSet.allOf(SupplierStatus.class) : EnumSet.of(status);
-        return suppliers.findByWorkspaceIdFiltered(principal.workspaceId(), statuses, likePattern(query), pageable)
+        Set<CurrencyCode> currencies = currency == null ? EnumSet.allOf(CurrencyCode.class) : EnumSet.of(currency);
+        return suppliers.findByWorkspaceIdFiltered(principal.workspaceId(), statuses, currencies, likePattern(query),
+                pageable)
                 .map(SupplierView::of);
     }
 

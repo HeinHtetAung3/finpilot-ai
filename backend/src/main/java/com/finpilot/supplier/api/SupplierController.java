@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import com.finpilot.common.money.CurrencyCode;
 import com.finpilot.common.web.ApiException;
 import com.finpilot.common.web.PageRequests;
 import com.finpilot.common.web.PageResponse;
@@ -55,6 +56,7 @@ public class SupplierController {
     @GetMapping
     public PageResponse<SupplierResponse> list(@AuthenticationPrincipal DemoPrincipal principal,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String currency,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size,
@@ -64,7 +66,7 @@ public class SupplierController {
                     "q must be at most " + MAX_QUERY_LENGTH + " characters.");
         }
         Pageable pageable = PageRequests.of(page, size, sort, SORTABLE, Sort.by("name"), "id");
-        return PageResponse.from(suppliers.list(principal, parseStatus(status), q, pageable),
+        return PageResponse.from(suppliers.list(principal, parseStatus(status), parseCurrency(currency), q, pageable),
                 SupplierResponse::from);
     }
 
@@ -96,6 +98,19 @@ public class SupplierController {
     @PostMapping("/{id}/reactivate")
     public SupplierResponse reactivate(@AuthenticationPrincipal DemoPrincipal principal, @PathVariable UUID id) {
         return SupplierResponse.from(suppliers.reactivate(principal, id));
+    }
+
+    private static CurrencyCode parseCurrency(String currency) {
+        if (currency == null || currency.isBlank()) {
+            return null;
+        }
+        try {
+            return CurrencyCode.valueOf(currency);
+        }
+        catch (IllegalArgumentException ex) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_FILTER",
+                    "currency must be one of " + java.util.Arrays.toString(CurrencyCode.values()) + ".");
+        }
     }
 
     private static SupplierStatus parseStatus(String status) {

@@ -70,6 +70,10 @@ class SupplierIT {
         assertThat(codes("?q=logist")).containsExactly("COPPER-02");
         assertThat(codes("?q=harbor-0")).containsExactly("HARBOR-01");
         assertThat(codes("?q=%25")).as("a typed %% is a literal, not a wildcard").isEmpty();
+        assertThat(codes("?currency=USD")).containsExactly("BLUEPEAK-03", "ORBIT-04");
+        assertThat(codes("?currency=USD&status=ACTIVE")).containsExactly("BLUEPEAK-03");
+        assertThat(codes("?currency=EUR&q=copper")).containsExactly("COPPER-02");
+        assertThat(codes("?currency=GBP&q=copper")).isEmpty();
         assertThat(codes("?sort=supplierCode,desc")).containsExactly("ORBIT-04", "HARBOR-01", "COPPER-02",
                 "BLUEPEAK-03");
 
@@ -85,6 +89,10 @@ class SupplierIT {
         assertThat(code(api.send("GET", SUPPLIERS + "?size=101", clerk.token(), null, null)))
                 .isEqualTo("INVALID_PAGE");
         assertThat(code(api.send("GET", SUPPLIERS + "?status=DELETED", clerk.token(), null, null)))
+                .isEqualTo("INVALID_FILTER");
+        assertThat(code(api.send("GET", SUPPLIERS + "?currency=JPY", clerk.token(), null, null)))
+                .isEqualTo("INVALID_FILTER");
+        assertThat(code(api.send("GET", SUPPLIERS + "?currency=usd", clerk.token(), null, null)))
                 .isEqualTo("INVALID_FILTER");
     }
 

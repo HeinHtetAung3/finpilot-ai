@@ -188,7 +188,7 @@ now":
 
 | Method | Path | Role | Purpose |
 |---|---|---|---|
-| GET | `/suppliers?status=&q=&page=&size=&sort=` | Any | List; `q` searches code/name; sort `name`, `supplierCode`, `createdAt` |
+| GET | `/suppliers?status=&currency=&q=&page=&size=&sort=` | Any | List; `q` searches code/name; `currency` (`USD`, `EUR`, `GBP`, exact) filters by default currency, anything else is `400 INVALID_FILTER` (UI slice U4); sort `name`, `supplierCode`, `createdAt` |
 | POST | `/suppliers` | C | Create (status `ACTIVE`). **201** + `Location` |
 | GET | `/suppliers/{id}` | Any | Detail |
 | PUT | `/suppliers/{id}` | C | Update editable fields (requires `version`) |

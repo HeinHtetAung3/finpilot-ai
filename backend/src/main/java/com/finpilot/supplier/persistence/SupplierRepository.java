@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
+import com.finpilot.common.money.CurrencyCode;
 import com.finpilot.supplier.domain.SupplierStatus;
 
 /**
@@ -41,9 +42,11 @@ public interface SupplierRepository extends Repository<SupplierEntity, UUID> {
             SELECT s FROM SupplierEntity s
              WHERE s.workspaceId = :workspaceId
                AND s.status IN :statuses
+               AND s.defaultCurrency IN :currencies
                AND (LOWER(s.name) LIKE :pattern ESCAPE '!' OR LOWER(s.supplierCode) LIKE :pattern ESCAPE '!')
             """)
     Page<SupplierEntity> findByWorkspaceIdFiltered(@Param("workspaceId") UUID workspaceId,
-            @Param("statuses") Collection<SupplierStatus> statuses, @Param("pattern") String pattern,
+            @Param("statuses") Collection<SupplierStatus> statuses,
+            @Param("currencies") Collection<CurrencyCode> currencies, @Param("pattern") String pattern,
             Pageable pageable);
 }

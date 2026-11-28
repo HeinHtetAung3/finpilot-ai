@@ -105,7 +105,7 @@ class AssistantAnswers {
      */
     Optional<SupplierView> supplierIn(DemoPrincipal principal, String text) {
         String t = text.strip().toLowerCase(Locale.ROOT);
-        List<SupplierView> hits = suppliers.list(principal, null, null, FIRST).getContent().stream()
+        List<SupplierView> hits = suppliers.list(principal, null, null, null, FIRST).getContent().stream()
                 .filter(s -> t.contains(s.name().toLowerCase(Locale.ROOT))
                         || java.util.regex.Pattern.compile("\\b" + java.util.regex.Pattern.quote(
                                 s.supplierCode().toLowerCase(Locale.ROOT)) + "\\b").matcher(t).find()
