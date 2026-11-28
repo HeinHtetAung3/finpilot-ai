@@ -345,7 +345,7 @@ Sidebar groups (desktop; the drawer on phones shows the same groups):
 | U1 ✅ | Tokens from §12.2, typography, `components/ui` (PageHeader, Breadcrumbs, StatCard, DataTable, SearchInput, FilterBar, Pagination, skeletons, ConfirmDialog, Toasts, Currency/DateDisplay, ActivityTimeline), collapsible sidebar, workspace indicator | — |
 | U2 ✅ | Landing page (D1 wording, workflow visual, technology section, footer) | — |
 | U3 ✅ | Dashboard (quick actions, timeline; date range if D3 approved) | D3 |
-| U4 | Suppliers, purchase orders, receipts on the shared components; supplier currency filter | small `currency` filter |
+| U4 ✅ | Suppliers, purchase orders, receipts on the shared components; supplier currency filter | small `currency` filter |
 | U5 | Invoices list and detail (Exceptions and Audit trail tabs) | — |
 | U6 | Matching and exceptions (table, fix-and-rematch panel) | — |
 | U7 | Approvals (tabs, dialogs, approver indicator) and audit (table/timeline) | — |
@@ -373,6 +373,14 @@ and the new period figures (invoices dated in the period and their totals per cu
 current; a "Quick actions" panel per identity (approver: review approvals; clerk: new invoice, read a document, new
 purchase order, fix exceptions; both: assistant, audit history), replacing the header buttons; recent activity as an
 `ActivityTimeline` with colour by outcome. Backend: `from`/`to` on `/dashboard/summary` (api-design §3.2).
+
+**U4 as built:** supplier, purchase order and goods receipt lists use `PageHeader` (main action as `PrimaryLink`),
+`FilterBar` with `SearchInput`/`FilterSelect`/`FilterInput` (one "Clear filters" in the bar while a filter is set),
+`DataTable`, `TableSkeleton` and `Pagination`; dates through `DateDisplay`, amounts through `CurrencyDisplay`. New
+supplier currency filter (`?currency=`, backend `currency` parameter). Detail pages have breadcrumbs instead of
+"← Back" links; successes (create, save, issue, deactivate, post receipt, …) are toasts, failures stay on the page. The
+order's receipts are a "Receiving history" timeline. Not done: partial-receipt badges in the receipt list (a receipt
+summary does not say whether its order is complete; the order's own status does).
 
 Every slice keeps all existing tests passing and adds tests for what it adds. No new dependencies are planned beyond the
 two already approved.
