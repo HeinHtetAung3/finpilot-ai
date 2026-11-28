@@ -348,7 +348,7 @@ Sidebar groups (desktop; the drawer on phones shows the same groups):
 | U4 ✅ | Suppliers, purchase orders, receipts on the shared components; supplier currency filter | small `currency` filter |
 | U5 ✅ | Invoices list and detail (Exceptions and Audit trail tabs) | — |
 | U6 ✅ | Matching and exceptions (table, fix-and-rematch panel) | — |
-| U7 | Approvals (tabs, dialogs, approver indicator) and audit (table/timeline) | — |
+| U7 ✅ | Approvals (tabs, dialogs, approver indicator) and audit (table/timeline) | — |
 | U8 | AI extraction steps, assistant quota (D4) | D4 |
 | U9 | Reports & analytics (D2), workspace settings (usage, limitations) | D2, D4 |
 | U10 | Responsive and accessibility pass across all screens, Playwright updates | — |
@@ -396,6 +396,16 @@ severity, status, opened/resolved, notes) with `FilterBar` filters and one "Clea
 breadcrumbs, a "How to clear it" panel for open exceptions (1. correct the data, link to the invoice; 2. run matching
 again, link to the invoice's Matching tab; no close or waive button, D6), the timeline as `ActivityTimeline`, and a
 toast after a note is added. Severity is shown as the data says: every current finding blocks submission.
+
+**U7 as built:** the approval queue is in tabs (Pending with its count for every identity, Approved, Rejected,
+All; `?status=`) with a table (invoice, supplier, amount, submitted, status, decision or what blocks the current
+identity). The review page has breadcrumbs; Approve and Reject each ask in a confirmation dialog that names the invoice
+and amount (D8); the reject reason stays in the page's text box, checked there (10–500 characters) and quoted in the
+dialog, because the shared dialog has no input; success is a toast. For a clerk or an approver the request is not
+assigned to, Approve and Reject are shown disabled and described by the reason; an own submission can still be tried
+so the server's maker-checker refusal is visible. The audit page uses the shared filters and offers a Timeline (default)
+or Table view (`?view=table`, kept when filters are cleared). Not done: a free-text search on the audit page, because
+the audit API has no text filter.
 
 Every slice keeps all existing tests passing and adds tests for what it adds. No new dependencies are planned beyond the
 two already approved.
