@@ -11,11 +11,17 @@ test('blocked invoice → receipt → re-match → submit → approve → paymen
 }) => {
   await startDemo(page);
 
-  // The dashboard starts from the seed: 2 waiting for approval, 2 open exceptions, nothing payment-ready.
+  // The dashboard starts from the seed (v8): 2 waiting for approval, 2 open exceptions, 1 payment-ready (USD).
   const figures = page.getByRole('region', { name: 'Figures' });
-  await expect(figures.getByRole('link', { name: /Waiting for approval/ })).toContainText('2');
-  await expect(figures.getByRole('link', { name: /Open exceptions/ })).toContainText('2');
-  await expect(figures.getByRole('link', { name: /Payment-ready/ })).toContainText('0');
+  await expect(figures.getByRole('link', { name: /Waiting for approval/ })).toHaveText(
+    /^Waiting for approval2/,
+  );
+  await expect(figures.getByRole('link', { name: /Open exceptions/ })).toHaveText(
+    /^Open exceptions2/,
+  );
+  await expect(figures.getByRole('link', { name: /Payment-ready/ })).toHaveText(
+    /^Payment-ready1\$583\.20/,
+  );
 
   // AP-000002 bills 10 of PO-000002, only 6 were received.
   await openInvoice(page, 'AP-000002');
@@ -78,9 +84,13 @@ test('blocked invoice → receipt → re-match → submit → approve → paymen
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Dashboard' })
     .click();
-  await expect(figures.getByRole('link', { name: /Open exceptions/ })).toContainText('1');
-  await expect(figures.getByRole('link', { name: /Payment-ready/ })).toContainText('1');
-  await expect(figures.getByRole('link', { name: /Payment-ready/ })).toContainText('€');
+  await expect(figures.getByRole('link', { name: /Open exceptions/ })).toHaveText(
+    /^Open exceptions1/,
+  );
+  // AP-000002 (EUR) joins the seeded AP-000006 (USD); currencies are listed alphabetically, never added.
+  await expect(figures.getByRole('link', { name: /Payment-ready/ })).toHaveText(
+    /^Payment-ready2€2,142\.00 · \$583\.20/,
+  );
   const scenarios = page.getByRole('list', { name: 'Scenarios' });
   await expect(scenarios.getByRole('listitem').nth(1)).toContainText('Done');
   await expect(page.getByRole('list', { name: 'Recent activity' })).toContainText(

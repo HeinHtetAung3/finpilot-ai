@@ -104,7 +104,11 @@ class ApprovalIT {
         assertThat(asApprover.get(1).get("canDecide").asBoolean()).isTrue();
 
         assertThat(code(get("/api/v1/approval-requests?status=WAITING"))).isEqualTo("INVALID_FILTER");
-        assertThat(get("/api/v1/approval-requests?status=APPROVED").jsonBody().get("items")).isEmpty();
+        // Seed v8: AP-000006 was approved (and is payment-ready), AP-000007 rejected.
+        assertThat(references(get("/api/v1/approval-requests?status=APPROVED").jsonBody().get("items")))
+                .containsExactly("AP-000006");
+        assertThat(references(get("/api/v1/approval-requests?status=REJECTED").jsonBody().get("items")))
+                .containsExactly("AP-000007");
         assertThat(references(get("/api/v1/approval-requests?invoiceId=" + invoiceId("AP-000005")).jsonBody()
                 .get("items"))).containsExactly("AP-000005");
     }

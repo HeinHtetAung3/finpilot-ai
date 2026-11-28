@@ -22,7 +22,7 @@ import com.finpilot.purchaseorder.seed.SeededPurchaseOrders;
  *   <li>PO-000001, PO-000003, PO-000004: fully received → {@code RECEIVED};</li>
  *   <li>PO-000002: 6 of 10 received → {@code PARTIALLY_RECEIVED} (quantity-exceeds-receipts scenario).</li>
  * </ul>
- * Receipt numbers come from the workspace sequence, so the visitor's first own receipt is GR-000005.
+ * Receipt numbers come from the workspace sequence, so the visitor's first own receipt is GR-000006 (seed v8).
  */
 @Component
 public class GoodsReceiptSeeder implements WorkspaceSeeder {
@@ -34,7 +34,8 @@ public class GoodsReceiptSeeder implements WorkspaceSeeder {
             new SeedReceipt("PO-000001", 25, List.of("20", "10")),
             new SeedReceipt("PO-000002", 20, List.of("6")),
             new SeedReceipt("PO-000003", 16, List.of("5")),
-            new SeedReceipt("PO-000004", 10, List.of("8")));
+            new SeedReceipt("PO-000004", 10, List.of("8")),
+            new SeedReceipt("PO-000006", 35, List.of("12", "4")));
 
     private final GoodsReceiptPosting posting;
 

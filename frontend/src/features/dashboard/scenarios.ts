@@ -69,6 +69,15 @@ export function scenarios(invoices: InvoiceSummary[]): Scenario[] {
       as: 'Approver',
     },
     {
+      id: 'revise',
+      title: 'Revise a rejected invoice',
+      description:
+        'Sam rejected AP-000007 with a reason. Revise it, match it again and resubmit. AP-000006 shows the end of the road: approved and payment-ready.',
+      to: link('AP-000007'),
+      done: byRef.has('AP-000007') && byRef.get('AP-000007')?.status !== 'REJECTED',
+      as: 'AP Clerk',
+    },
+    {
       id: 'reading',
       title: 'Let a reader fill an invoice',
       description: 'Pick a sample document, check what was read and confirm it as a draft.',

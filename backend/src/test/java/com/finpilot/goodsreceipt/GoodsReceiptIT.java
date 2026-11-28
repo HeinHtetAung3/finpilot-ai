@@ -92,7 +92,7 @@ class GoodsReceiptIT {
         Response first = post(po, receipt(today(), line(po, 1, "3")), "key-partial-1");
         assertThat(first.status()).isEqualTo(201);
         JsonNode receipt = first.jsonBody();
-        assertThat(receipt.get("receiptNumber").asString()).isEqualTo("GR-000005");
+        assertThat(receipt.get("receiptNumber").asString()).isEqualTo("GR-000006"); // seed v8: GR-000001..5
         assertThat(receipt.get("lines").get(0).get("quantityReceived").asString()).isEqualTo("3.000");
         assertThat(status("PO-000002")).isEqualTo("PARTIALLY_RECEIVED");
 
@@ -106,7 +106,7 @@ class GoodsReceiptIT {
                 .hasSize(2)
                 .first().asString().startsWith("GOODS_RECEIVED:").doesNotContain("purchaseOrderStatus");
         assertThat(jdbc.queryForObject("""
-                SELECT changes::text FROM audit_logs WHERE workspace_id = ? AND entity_label = 'GR-000006'""",
+                SELECT changes::text FROM audit_logs WHERE workspace_id = ? AND entity_label = 'GR-000007'""",
                 String.class, workspace))
                 .contains("purchaseOrderStatus").contains("PARTIALLY_RECEIVED").contains("RECEIVED");
     }
@@ -237,7 +237,7 @@ class GoodsReceiptIT {
     void listAndDetail() {
         JsonNode all = get("/api/v1/goods-receipts").jsonBody();
         assertThat(all.get("items").findValuesAsString("receiptNumber"))
-                .containsExactly("GR-000004", "GR-000003", "GR-000002", "GR-000001");
+                .containsExactly("GR-000004", "GR-000003", "GR-000002", "GR-000001", "GR-000005");
 
         String po1 = poId("PO-000001");
         JsonNode forPo1 = get("/api/v1/goods-receipts?purchaseOrderId=" + po1).jsonBody();

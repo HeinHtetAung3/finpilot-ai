@@ -145,7 +145,7 @@ describe('dashboard', () => {
     expect(items[1]).toHaveTextContent('Clear a partial receiptDone');
     expect(items[2]).not.toHaveTextContent('Done');
     expect(items[3]).not.toHaveTextContent('Done'); // AP-000005 still waits
-    expect(screen.getByText('2 of 4 done')).toBeInTheDocument();
+    expect(screen.getByText('2 of 5 done')).toBeInTheDocument();
   });
 
   it('says when a scenario’s record was discarded', async () => {

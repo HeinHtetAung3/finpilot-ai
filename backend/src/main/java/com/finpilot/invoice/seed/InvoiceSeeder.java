@@ -30,7 +30,7 @@ import com.finpilot.supplier.seed.SeededSuppliers;
  * </ul>
  * Seed version 7 adds AP-000004 and AP-000005, one per line of PO-000001 (fully received); the approval seeder
  * submits them, so the approval queue has two waiting requests (scenario 6).
- * Header totals are stated as a supplier would print them (net + tax). The visitor's first own invoice is AP-000006.
+ * Header totals are stated as a supplier would print them (net + tax). The visitor's first own invoice is AP-000008 (seed v8).
  */
 @Component
 public class InvoiceSeeder implements WorkspaceSeeder {
@@ -51,7 +51,12 @@ public class InvoiceSeeder implements WorkspaceSeeder {
             new SeedInvoice("HARBOR-01", "PO-000001", 0, "HS-55102", 7, CurrencyCode.GBP,
                     "A4 copy paper, 80 gsm (box of 5 reams)", "20", "24.50", "490.00", "98.00", "588.00"),
             new SeedInvoice("HARBOR-01", "PO-000001", 1, "HS-55117", 6, CurrencyCode.GBP,
-                    "Ballpoint pens, blue (pack of 50)", "10", "12.90", "129.00", "25.80", "154.80"));
+                    "Ballpoint pens, blue (pack of 50)", "10", "12.90", "129.00", "25.80", "154.80"),
+            // Seed v8: AP-000006 ends approved and payment-ready, AP-000007 rejected (ApprovalSeeder).
+            new SeedInvoice("BLUEPEAK-03", "PO-000006", 0, "BP-2026-0352", 30, CurrencyCode.USD,
+                    "Wireless keyboard and mouse set", "12", "45.00", "540.00", "43.20", "583.20"),
+            new SeedInvoice("BLUEPEAK-03", "PO-000006", 1, "BP-2026-0360", 28, CurrencyCode.USD,
+                    "27-inch monitor, QHD", "4", "210.00", "840.00", "67.20", "907.20"));
 
     private final InvoiceRepository invoices;
     private final WorkspaceSequenceService sequences;

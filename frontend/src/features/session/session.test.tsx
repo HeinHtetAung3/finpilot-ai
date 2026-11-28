@@ -56,7 +56,11 @@ describe('demo session flow', () => {
     renderApp('/app');
 
     const select = await screen.findByLabelText('Acting as');
+    const confirmSwitch = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await userEvent.selectOptions(select, APPROVER.id);
+    expect(confirmSwitch).toHaveBeenCalledWith(
+      "Switch to Sam Rivera (Approver)? You'll see approval actions instead of clerk actions.",
+    );
 
     expect(await screen.findByRole('heading', { name: 'Welcome, Sam Rivera' })).toBeInTheDocument();
     const putCall = fetchMock.mock.calls.findIndex(([, init]) => init?.method === 'PUT');
@@ -66,7 +70,6 @@ describe('demo session flow', () => {
     });
 
     // The next state-changing request uses the NEW token returned by the switch.
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     await userEvent.click(screen.getByRole('button', { name: 'End demo' }));
     await waitFor(() =>
       expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true),
@@ -139,5 +142,35 @@ describe('a demo that ends while it is used', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
     expect(screen.queryByText(/Your demo session has ended/)).not.toBeInTheDocument();
+  });
+});
+
+describe('identity switcher', () => {
+  it('shows the identity colour next to the title and switches nothing when the confirmation is cancelled', async () => {
+    const fetchMock = mockFetch({
+      'GET /api/v1/demo/session': { status: 200, body: demoSession() },
+      'PUT /api/v1/demo/session/actor': {
+        status: 200,
+        body: demoSession(APPROVER, 'csrf-approver'),
+      },
+    });
+    renderApp('/app');
+    const select = await screen.findByLabelText('Acting as');
+    expect(screen.getByTestId('identity-colour')).toHaveClass('bg-teal-600');
+    expect(screen.getByTestId('identity-colour')).toHaveAttribute('title', 'clerk');
+
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await userEvent.selectOptions(select, APPROVER.id);
+
+    expect(select).toHaveDisplayValue('Jordan Lee — AP Clerk');
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+  });
+
+  it('turns violet for the approver', async () => {
+    mockFetch({ 'GET /api/v1/demo/session': { status: 200, body: demoSession(APPROVER) } });
+    renderApp('/app');
+
+    await screen.findByLabelText('Acting as');
+    expect(screen.getByTestId('identity-colour')).toHaveClass('bg-violet-600');
   });
 });

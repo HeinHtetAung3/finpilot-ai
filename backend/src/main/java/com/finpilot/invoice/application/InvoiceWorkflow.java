@@ -84,6 +84,18 @@ public class InvoiceWorkflow {
         return view(invoice, suppliers.find(workspaceId, invoice.getSupplierId()).orElse(null));
     }
 
+    /**
+     * Seed data only: marks an approved seeded invoice payment-ready as a seeded identity, through the same entity rule
+     * as {@code InvoiceService#markPaymentReady} and without an audit event (the seed is audited as a whole).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public WorkflowInvoice markPaymentReadyForSeed(UUID workspaceId, UUID invoiceId, UUID actorId) {
+        InvoiceEntity invoice = lock(workspaceId, invoiceId);
+        invoice.markPaymentReady(actorId, clock.instant());
+        invoice = invoices.saveAndFlush(invoice);
+        return view(invoice, suppliers.find(workspaceId, invoice.getSupplierId()).orElse(null));
+    }
+
     /** Invoice summaries for the approval queue; ids of other workspaces are silently absent. */
     @Transactional(readOnly = true)
     public Map<UUID, WorkflowInvoice> summaries(UUID workspaceId, Collection<UUID> invoiceIds) {

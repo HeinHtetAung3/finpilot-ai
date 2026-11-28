@@ -41,6 +41,8 @@ export default defineConfig({
         // Every test starts its own demo from the same address.
         FINPILOT_DEMO_SESSION_CREATION_LIMIT_PER_HOUR: '10000',
         FINPILOT_DEMO_MUTATION_LIMIT_PER_MINUTE: '10000',
+        // finpilot_test keeps the workspaces of earlier test runs; the cap of 300 is for the real demo only.
+        FINPILOT_DEMO_MAX_ACTIVE_WORKSPACES: '100000',
       },
     },
     {

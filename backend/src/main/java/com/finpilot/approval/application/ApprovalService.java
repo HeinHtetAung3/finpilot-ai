@@ -154,6 +154,26 @@ public class ApprovalService {
         return createRequest(workspaceId, invoiceId, executed, submitterActorId, null).request().getId();
     }
 
+    /**
+     * Seed data (seed v8): decides a seeded request as a seeded identity, through the same state and maker-checker
+     * rules as {@link #approve} and {@link #reject}, without an audit event. Fails loudly on a seed mistake.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void decideForSeed(UUID workspaceId, UUID requestId, UUID deciderActorId, boolean approved,
+            String reason) {
+        ApprovalRequestEntity request = requests.findForUpdateByWorkspaceIdAndId(workspaceId, requestId)
+                .orElseThrow();
+        if (request.getSubmittedByActorId().equals(deciderActorId)) {
+            throw new IllegalStateException("A seeded decision must come from someone other than the submitter");
+        }
+        invoices.lockForDecision(workspaceId, request.getInvoiceId());
+        Instant now = clock.instant();
+        request.decide(approved, now);
+        requests.saveAndFlush(request);
+        decisions.saveAndFlush(ApprovalDecisionEntity.of(request, deciderActorId, approved, reason, now));
+        invoices.recordDecision(workspaceId, request.getInvoiceId(), approved, deciderActorId);
+    }
+
     private Submitted createRequest(UUID workspace, UUID invoiceId, MatchingService.Executed executed,
             UUID submitterId, UUID assignedApproverId) {
         WorkflowInvoice invoice = invoices.submit(workspace, invoiceId, submitterId);

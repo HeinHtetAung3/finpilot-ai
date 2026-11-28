@@ -41,7 +41,7 @@ public class WorkspaceSeedService {
      * </ul>
      * Every version must have a row in {@code demo_seed_versions} (Flyway V6+): bump both together.
      */
-    public static final int SEED_VERSION = 7;
+    public static final int SEED_VERSION = 8;
 
     private static final Logger log = LoggerFactory.getLogger(WorkspaceSeedService.class);
 

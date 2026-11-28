@@ -325,6 +325,7 @@ bumps `WorkspaceSeedService.SEED_VERSION`, which is stored on every workspace.
 | 2 | + `suppliers` (200) | HARBOR-01 (GBP), COPPER-02 (EUR), BLUEPEAK-03 (USD), ORBIT-04 (USD, inactive) | ✅ implemented |
 | 3–6 | + POs/receipts (300), invoices (400), matching/exceptions (500) | Rows below | ✅ implemented (Phases 5–7) |
 | 7 | + `approvals` (600) | AP-000004 (submitted by Jordan Lee) and AP-000005 (submitted by Morgan Diaz) on PO-000001, both `PENDING_APPROVAL` | ✅ implemented (Phase 8) |
+| 8 | + full lifecycle | PO-000006 (Bluepeak, USD) fully received (GR-000005); AP-000006 approved by Sam Rivera and payment-ready, AP-000007 rejected by Sam Rivera with a reason, ready to revise. Visitor numbering starts at PO-000007, GR-000006, AP-000008 | ✅ implemented (Phase 10, `V14`) |
 
 **Target content** once all modules exist (**ASSUMPTION**), so every BRD §8 scenario can be run immediately:
 
@@ -336,7 +337,7 @@ bumps `WorkspaceSeedService.SEED_VERSION`, which is stored on every workspace.
 | Invoice `PENDING_APPROVAL` submitted by Morgan Diaz | Morgan cannot approve it, Sam can (scenario 6) |
 | PO-000002 qty 10, received 6 + draft invoice qty 10 with an open `QUANTITY_EXCEEDS_RECEIPTS` exception | Scenario 2 |
 | PO-000003 + draft invoice with price 105.00 vs 100.00 and an open `UNIT_PRICE_MISMATCH` exception | Scenario 3 |
-| A `PAYMENT_READY` invoice and a `REJECTED` invoice (**not seeded yet**) | Full history and the audit timeline |
+| A `PAYMENT_READY` invoice and a `REJECTED` invoice (seed v8: AP-000006, AP-000007) | Every status from the start; revising a rejection |
 | A draft PO | Issue flow |
 
 All names are invented, all e-mails use `example.com`, and all amounts are synthetic.

@@ -61,7 +61,8 @@ export function AppLayout() {
       </div>
       {inDemo && <AssistantPanel />}
       <footer className="border-t border-slate-200 py-4 text-center text-xs text-slate-500">
-        FinPilot AI — software-engineering portfolio project. Phase 1: foundation.
+        FinPilot AI — a software-engineering portfolio project. Synthetic data only; every demo
+        workspace is temporary.
       </footer>
     </div>
   );

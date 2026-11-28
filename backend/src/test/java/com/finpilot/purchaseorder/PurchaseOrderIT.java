@@ -60,7 +60,7 @@ class PurchaseOrderIT {
         JsonNode page = get(POS).jsonBody();
 
         assertThat(page.get("items").findValuesAsString("poNumber"))
-                .containsExactly("PO-000005", "PO-000004", "PO-000003", "PO-000002", "PO-000001");
+                .containsExactly("PO-000005", "PO-000004", "PO-000003", "PO-000002", "PO-000001", "PO-000006");
         JsonNode po1 = page.get("items").get(4);
         assertThat(po1.get("status").asString()).isEqualTo("RECEIVED"); // seed v4 receipts
         assertThat(po1.get("totalAmount").isString()).isTrue();
@@ -73,7 +73,8 @@ class PurchaseOrderIT {
     @Test
     void listFiltersByStatusSupplierAndNumber() {
         assertThat(numbers("?status=DRAFT")).containsExactly("PO-000005");
-        assertThat(numbers("?supplierId=" + supplierId("BLUEPEAK-03"))).containsExactly("PO-000004", "PO-000003");
+        assertThat(numbers("?supplierId=" + supplierId("BLUEPEAK-03")))
+                .containsExactly("PO-000004", "PO-000003", "PO-000006");
         assertThat(numbers("?q=000002")).containsExactly("PO-000002");
         assertThat(numbers("?sort=poNumber,asc&size=2")).containsExactly("PO-000001", "PO-000002");
         assertThat(code(get(POS + "?status=OPEN"))).isEqualTo("INVALID_FILTER");
@@ -103,7 +104,7 @@ class PurchaseOrderIT {
 
         assertThat(created.status()).isEqualTo(201);
         JsonNode po = created.jsonBody();
-        assertThat(po.get("poNumber").asString()).as("after the five seeded orders").isEqualTo("PO-000006");
+        assertThat(po.get("poNumber").asString()).as("after the six seeded orders").isEqualTo("PO-000007");
         assertThat(po.get("status").asString()).isEqualTo("DRAFT");
         assertThat(po.get("lines").findValuesAsString("lineAmount")).containsExactly("1.00", "10.25");
         assertThat(po.get("lines").get(0).get("unitOfMeasure").asString()).isEqualTo("EA");

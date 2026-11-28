@@ -75,11 +75,12 @@ test('a demo that ends while it is used returns the visitor to the start', async
 
   // The session is gone on the server side as far as the browser can tell (expired, cleaned up, ended elsewhere).
   await page.context().clearCookies();
-  // Whichever request comes first ends the demo: this click, or a background refresh such as the sidebar counts,
-  // which may already have done it before the click.
+  // Whichever request comes first ends the demo: a background refresh such as the sidebar counts, or this click.
+  // The dashboard always fetches fresh figures, so it is sure to make a request; a page whose data is still cached
+  // would not (no request, nothing to notice).
   await page
     .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Exceptions' })
+    .getByRole('link', { name: 'Dashboard' })
     .click({ timeout: 3_000 })
     .catch(() => undefined);
 

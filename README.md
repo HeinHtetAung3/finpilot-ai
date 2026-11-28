@@ -219,7 +219,8 @@ receipt → re-match → submit → approve → payment-ready), the approver/cle
 never see each other's data, the assistant, and every main page on a phone-sized screen without sideways scrolling.
 Playwright starts its **own** backend on port 8082 against the disposable `finpilot_test` database and its own Vite on
 port 5174, so the development servers and `finpilot_dev` are not touched. Do not run it while the backend integration
-tests run (they wipe `finpilot_test`). First time only: `npx playwright install chromium`.
+tests run (they wipe `finpilot_test`), and run only one end-to-end run at a time (two runs fight over the same ports
+and database). First time only: `npx playwright install chromium`.
 
 ## Configuration
 

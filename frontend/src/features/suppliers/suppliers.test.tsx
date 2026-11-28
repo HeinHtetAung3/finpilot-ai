@@ -84,6 +84,7 @@ describe('supplier list', () => {
     await screen.findByRole('table', { name: 'Suppliers' });
     expect(screen.getByRole('link', { name: 'New supplier' })).toBeInTheDocument();
 
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
     await userEvent.selectOptions(screen.getByLabelText('Acting as'), APPROVER.id);
 
     await waitFor(() =>

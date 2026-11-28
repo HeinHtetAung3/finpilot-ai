@@ -50,13 +50,14 @@ class DashboardIT {
         JsonNode s = summary();
 
         assertThat(s.get("invoices").toString()).isEqualTo(
-                "{\"draft\":3,\"pendingApproval\":2,\"approved\":0,\"rejected\":0,\"paymentReady\":0}");
+                "{\"draft\":3,\"pendingApproval\":2,\"approved\":0,\"rejected\":1,\"paymentReady\":1}");
         assertThat(s.get("openExceptions").asLong()).isEqualTo(2);
         assertThat(s.get("purchaseOrders").get("draft").asLong()).isEqualTo(1);
         assertThat(s.get("purchaseOrders").get("open").asLong() + s.get("purchaseOrders").get("received").asLong())
-                .isEqualTo(4);
+                .isEqualTo(5);
         assertThat(s.get("totalsByCurrency").toString()).isEqualTo(
-                "[{\"currency\":\"GBP\",\"pendingApprovalAmount\":\"742.80\",\"paymentReadyAmount\":\"0.00\"}]");
+                "[{\"currency\":\"GBP\",\"pendingApprovalAmount\":\"742.80\",\"paymentReadyAmount\":\"0.00\"},"
+                        + "{\"currency\":\"USD\",\"pendingApprovalAmount\":\"0.00\",\"paymentReadyAmount\":\"583.20\"}]");
     }
 
     @Test
@@ -76,9 +77,10 @@ class DashboardIT {
         switchTo("AP Clerk");
         assertThat(post("/api/v1/invoices/" + ap4 + "/payment-ready").status()).isEqualTo(200);
         JsonNode ready = summary();
-        assertThat(ready.get("invoices").get("paymentReady").asLong()).isEqualTo(1);
+        assertThat(ready.get("invoices").get("paymentReady").asLong()).isEqualTo(2); // AP-000006 from the seed
         assertThat(ready.get("totalsByCurrency").toString()).isEqualTo(
-                "[{\"currency\":\"GBP\",\"pendingApprovalAmount\":\"154.80\",\"paymentReadyAmount\":\"588.00\"}]");
+                "[{\"currency\":\"GBP\",\"pendingApprovalAmount\":\"154.80\",\"paymentReadyAmount\":\"588.00\"},"
+                        + "{\"currency\":\"USD\",\"pendingApprovalAmount\":\"0.00\",\"paymentReadyAmount\":\"583.20\"}]");
         assertThat(ready.get("recentActivity").get(0).get("action").asString()).isEqualTo("INVOICE_PAYMENT_READY");
         assertThat(ready.get("recentActivity").get(0).get("entityLabel").asString()).isEqualTo("AP-000004");
         assertThat(ready.get("recentActivity").get(0).get("entityId").asString()).isEqualTo(ap4);

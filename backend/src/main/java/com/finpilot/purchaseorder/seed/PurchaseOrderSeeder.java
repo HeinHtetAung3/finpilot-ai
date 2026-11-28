@@ -21,7 +21,7 @@ import com.finpilot.supplier.seed.SeededSuppliers;
 /**
  * Seed version 3: five fictional purchase orders shaped for the BRD §8 demo scenarios (business-workflows §5.1).
  * Receipts (seed v4, {@code GoodsReceiptSeeder}) and invoices for PO-000001..PO-000004 are added by later seeders; PO-000005 stays a draft to demonstrate
- * issuing. Numbers come from the workspace sequence, so the visitor's first own PO is PO-000006.
+ * issuing. Numbers come from the workspace sequence, so the visitor's first own PO is PO-000007 (seed v8).
  */
 @Component
 public class PurchaseOrderSeeder implements WorkspaceSeeder {
@@ -50,7 +50,11 @@ public class PurchaseOrderSeeder implements WorkspaceSeeder {
                     line("SUP-ONSITE", "On-site IT support", "8", "HR", "95.0000"))),
             // PO-000005 — draft, to demonstrate editing and issuing
             new SeedOrder("HARBOR-01", CurrencyCode.GBP, 3, false, List.of(
-                    line("ORG-DESK", "Desk organiser, recycled plastic", "15", "EA", "8.7500"))));
+                    line("ORG-DESK", "Desk organiser, recycled plastic", "15", "EA", "8.7500"))),
+            // PO-000006 — fully received; its invoices end payment-ready and rejected (seed v8)
+            new SeedOrder("BLUEPEAK-03", CurrencyCode.USD, 40, true, List.of(
+                    line("KBD-WL-SET", "Wireless keyboard and mouse set", "12", "EA", "45.0000"),
+                    line("MON-27-QHD", "27-inch monitor, QHD", "4", "EA", "210.0000"))));
 
     private final PurchaseOrderRepository orders;
     private final WorkspaceSequenceService sequences;

@@ -353,6 +353,7 @@ describe('approval request', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     await screen.findByRole('alert');
     routes[URL] = ok(detail({ submittedBy: actorRef(MANAGER) }));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
     await userEvent.selectOptions(screen.getByLabelText('Acting as'), APPROVER.id);
 
     await waitFor(() =>
