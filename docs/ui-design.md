@@ -347,7 +347,7 @@ Sidebar groups (desktop; the drawer on phones shows the same groups):
 | U3 ✅ | Dashboard (quick actions, timeline; date range if D3 approved) | D3 |
 | U4 ✅ | Suppliers, purchase orders, receipts on the shared components; supplier currency filter | small `currency` filter |
 | U5 ✅ | Invoices list and detail (Exceptions and Audit trail tabs) | — |
-| U6 | Matching and exceptions (table, fix-and-rematch panel) | — |
+| U6 ✅ | Matching and exceptions (table, fix-and-rematch panel) | — |
 | U7 | Approvals (tabs, dialogs, approver indicator) and audit (table/timeline) | — |
 | U8 | AI extraction steps, assistant quota (D4) | D4 |
 | U9 | Reports & analytics (D2), workspace settings (usage, limitations) | D2, D4 |
@@ -389,6 +389,13 @@ clear only by correcting the data and matching again, with "Go to matching") and
 timeline with field changes and a link to the filtered audit history; `?tab=history` still opens it). The open count
 moved from the Matching tab to the Exceptions tab. Breadcrumbs; toasts after create, save and discard. `Tabs` now names
 a counted tab as one phrase ("Exceptions, 1 open"); before, the computed name ran together ("Exceptions,1open").
+
+**U6 as built:** the matching overview has `PageHeader`, `StatCard` figures with icons and the result table on
+`DataTable` (filter buttons unchanged). The exception queue is a table (finding with its message, invoice and line,
+severity, status, opened/resolved, notes) with `FilterBar` filters and one "Clear filters". The exception page has
+breadcrumbs, a "How to clear it" panel for open exceptions (1. correct the data, link to the invoice; 2. run matching
+again, link to the invoice's Matching tab; no close or waive button, D6), the timeline as `ActivityTimeline`, and a
+toast after a note is added. Severity is shown as the data says: every current finding blocks submission.
 
 Every slice keeps all existing tests passing and adds tests for what it adds. No new dependencies are planned beyond the
 two already approved.
