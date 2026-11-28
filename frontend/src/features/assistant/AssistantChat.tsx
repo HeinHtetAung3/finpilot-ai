@@ -1,3 +1,4 @@
+import { Send, Sparkles } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
@@ -94,7 +95,15 @@ export function AssistantChat({ onNavigate }: { onNavigate?: () => void }) {
                 {turn.question}
               </p>
               {turn.answer ? (
-                <AnswerBubble answer={turn.answer} onNavigate={onNavigate} />
+                <div className="flex items-start gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                  </span>
+                  <AnswerBubble answer={turn.answer} onNavigate={onNavigate} />
+                </div>
               ) : turn.error ? (
                 <p role="alert" className="rounded-xl bg-rose-50 px-4 py-2 text-sm text-rose-800">
                   {turn.error}
@@ -146,9 +155,10 @@ export function AssistantChat({ onNavigate }: { onNavigate?: () => void }) {
             <button
               type="submit"
               disabled={ask.isPending || question.trim() === ''}
-              className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-brand-800 disabled:opacity-60"
             >
               {ask.isPending ? 'Asking…' : 'Ask'}
+              {!ask.isPending && <Send aria-hidden="true" className="h-4 w-4" />}
             </button>
           </div>
         </div>

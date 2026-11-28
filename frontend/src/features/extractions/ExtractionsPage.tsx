@@ -1,3 +1,4 @@
+import { Upload } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
@@ -225,14 +226,26 @@ function StartReading({ options }: { options: ExtractionOptions }) {
         </ul>
       )}
 
-      <form
-        onSubmit={onUpload}
-        className="flex flex-wrap items-end gap-3 rounded-xl border border-dashed border-slate-300 p-4"
-      >
-        <div className="min-w-60 flex-1">
-          <label htmlFor={inputId} className="block text-sm font-medium text-slate-800">
+      <form onSubmit={onUpload} className="space-y-3">
+        <div
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => {
+            event.preventDefault();
+            setFile(event.dataTransfer.files?.[0]);
+            setError(undefined);
+          }}
+          className="flex flex-col items-center rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/40 px-6 py-8 text-center focus-within:border-brand-500"
+        >
+          <span
+            aria-hidden="true"
+            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-100 text-brand-700"
+          >
+            <Upload className="h-6 w-6" />
+          </span>
+          <label htmlFor={inputId} className="mt-3 font-semibold text-slate-900">
             Upload a document
           </label>
+          <p className="text-sm text-slate-600">Drop a file here or choose one.</p>
           <input
             id={inputId}
             type="file"
@@ -241,9 +254,10 @@ function StartReading({ options }: { options: ExtractionOptions }) {
               setFile(event.target.files?.[0]);
               setError(undefined);
             }}
-            className="mt-1 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium"
+            className="mt-3 block max-w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:shadow-sm"
           />
-          <p className="mt-1 text-xs text-slate-500">
+          {file && <p className="mt-2 text-sm text-slate-700">Selected: {file.name}</p>}
+          <p className="mt-2 text-xs text-slate-500">
             PDF, PNG or JPEG up to 5 MB. Synthetic files only — never upload a real invoice or
             personal data.
           </p>
@@ -251,7 +265,7 @@ function StartReading({ options }: { options: ExtractionOptions }) {
         <button
           type="submit"
           disabled={start.isPending || exhausted}
-          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+          className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-brand-800 disabled:opacity-60"
         >
           Upload and read
         </button>
