@@ -351,7 +351,7 @@ Sidebar groups (desktop; the drawer on phones shows the same groups):
 | U7 ✅ | Approvals (tabs, dialogs, approver indicator) and audit (table/timeline) | — |
 | U8 ✅ | AI extraction steps, assistant quota (D4) | D4 |
 | U9 ✅ | Reports & analytics (D2), workspace settings (usage, limitations) | D2, D4 |
-| U10 | Responsive and accessibility pass across all screens, Playwright updates | — |
+| U10 ✅ | Responsive and accessibility pass across all screens, Playwright updates | — |
 
 **U1 as built:** tokens in `index.css`; `src/components/ui/` with `PageHeader`, `Breadcrumbs`, `StatCard`,
 `DataTable`, `SearchInput`, `FilterBar`, `Pagination`, `Skeleton`/`TableSkeleton`/`CardSkeleton`, `ConfirmProvider` +
@@ -421,6 +421,20 @@ horizontal bars (`Bars`: text first, bars decorative) with the matching rate of 
 exceptions by reason (raised, still open), approval time (decided, waiting, average, longest) and the amount invoiced
 per supplier and currency (rejected left out). No export. Workspace settings gained "AI in this workspace" (from
 `/ai/usage`) and "What this demo does not do".
+
+**U10 as built:** `e2e/accessibility.spec.ts` visits every screen (23 pages and states, including every invoice tab
+and the landing page) on desktop and at tablet width (820 px, sidebar as icon rail) and checks: exactly one visible
+`h1`, a main landmark, no skipped heading levels, every link, button, field and tab named, images with alt text, unique
+ids, no sideways scrolling. A keyboard-only test starts the demo with Tab and Enter, uses the skip link, checks that 25
+consecutive focus stops all show a focus indicator, and answers a confirmation with Escape (focus starts on Cancel and
+returns to the button). The phone test covers the reports page too. Contrast of the tokens was computed: text tokens
+pass AA (ink 15.4:1, ink-muted 4.7:1 on page, white on brand-600 5.2:1, brand-700 links 6.9:1); two failures were fixed
+(sidebar group labels slate-500 → slate-400, 3.6 → 6.7:1; landing hero eyebrow and footnote brand-100 → white, 4.2 →
+5.2:1 or better). Not automated: a full contrast scan of every element and a screen reader pass (axe-core would need a
+new dependency; not added).
+
+E2E now runs against a production build served by `vite preview` (`dist-e2e`): the dev server sometimes stopped
+silently under two test browsers on Windows; with the build, 5 of 5 full runs passed.
 
 Every slice keeps all existing tests passing and adds tests for what it adds. No new dependencies are planned beyond the
 two already approved.
