@@ -1,3 +1,4 @@
+import { Search } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -77,21 +78,27 @@ export function PurchaseOrdersListPage() {
       <form
         role="search"
         onSubmit={onSearch}
-        className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4"
+        className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-4"
       >
         <div className="min-w-40 flex-1">
           <label htmlFor="po-search" className="block text-sm font-medium text-slate-800">
             PO number
           </label>
-          <input
-            id="po-search"
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            maxLength={50}
-            placeholder="e.g. PO-000001"
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
+          <div className="relative">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 mt-0.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              id="po-search"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              maxLength={50}
+              placeholder="e.g. PO-000001"
+              className="mt-1 w-full rounded-lg border border-slate-300 py-2 pr-3 pl-9 text-sm"
+            />
+          </div>
         </div>
         <div>
           <label htmlFor="po-status" className="block text-sm font-medium text-slate-800">
@@ -164,12 +171,12 @@ export function PurchaseOrdersListPage() {
         data && (
           <>
             <div
-              className="overflow-x-auto rounded-xl border border-slate-200 bg-white"
+              className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm"
               aria-busy={orders.isFetching}
             >
               <table className="stack-table w-full text-left text-sm">
                 <caption className="sr-only">Purchase orders</caption>
-                <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th scope="col" className="px-4 py-2 font-medium">
                       Number

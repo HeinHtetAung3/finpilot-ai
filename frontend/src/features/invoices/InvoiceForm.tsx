@@ -178,7 +178,7 @@ export function InvoiceForm({
         </div>
       )}
 
-      <fieldset className="grid gap-5 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-2">
+      <fieldset className="grid gap-5 rounded-2xl border border-slate-200 bg-white shadow-sm p-5 sm:grid-cols-2">
         <legend className="px-1 font-semibold text-slate-900">Invoice as printed</legend>
         <Field label="Supplier" error={errors.supplierId?.message} hint={fieldNotes.supplierId}>
           {(props) => (
@@ -288,7 +288,7 @@ export function InvoiceForm({
         )}
       </fieldset>
 
-      <fieldset className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+      <fieldset className="space-y-4 rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
         <legend className="px-1 font-semibold text-slate-900">Lines</legend>
         {errors.lines?.root?.message && (
           <p role="alert" className="text-sm font-medium text-rose-700">
@@ -415,7 +415,7 @@ export function InvoiceForm({
         </button>
       </fieldset>
 
-      <fieldset className="grid gap-5 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-3">
+      <fieldset className="grid gap-5 rounded-2xl border border-slate-200 bg-white shadow-sm p-5 sm:grid-cols-3">
         <legend className="px-1 font-semibold text-slate-900">Totals as printed</legend>
         <Field
           label="Subtotal (net)"

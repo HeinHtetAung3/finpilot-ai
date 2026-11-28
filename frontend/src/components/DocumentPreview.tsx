@@ -11,7 +11,7 @@ const PDF_VIEW = '#navpanes=0&view=FitH';
 /** An uploaded document shown inline (PDF in a frame, images directly). */
 export function DocumentPreview({ filename, mediaType, url }: DocumentPreviewProps) {
   return (
-    <figure className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+    <figure className="space-y-2 rounded-2xl border border-slate-200 bg-white shadow-sm p-3">
       {mediaType === 'application/pdf' ? (
         <iframe
           title={`Preview of ${filename}`}

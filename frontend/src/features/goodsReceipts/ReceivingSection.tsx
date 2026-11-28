@@ -29,7 +29,7 @@ export function ReceivingSection({
         <ErrorBlock error={receiving.error} onRetry={() => void receiving.refetch()} />
       ) : (
         <>
-          <ul className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+          <ul className="space-y-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-4">
             {receiving.data.lines.map((line) => {
               const percent = percentOf(line.quantityReceived, line.quantityOrdered);
               const label = `Line ${line.lineNumber} received`;
@@ -70,10 +70,10 @@ export function ReceivingSection({
           {receiving.data.receipts.length === 0 ? (
             <p className="text-sm text-slate-600">No goods have been received yet.</p>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
               <table className="w-full text-left text-sm">
                 <caption className="sr-only">Goods receipts for this order</caption>
-                <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th scope="col" className="px-4 py-2 font-medium">
                       Receipt

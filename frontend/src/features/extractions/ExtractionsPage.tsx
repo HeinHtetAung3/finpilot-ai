@@ -90,7 +90,7 @@ export function ExtractionsPage() {
             <>
               <ul
                 aria-label="Readings"
-                className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white"
+                className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white shadow-sm"
               >
                 {data.items.map((e) => {
                   const status = readingStatus(e);
@@ -207,7 +207,7 @@ function StartReading({ options }: { options: ExtractionOptions }) {
           {options.samples.map((sample) => (
             <li
               key={sample.id}
-              className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm"
+              className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm"
             >
               <p className="font-medium text-slate-900">{sample.title}</p>
               <p className="flex-1 text-slate-600">{sample.description}</p>

@@ -62,7 +62,7 @@ export function ApprovalDetailPage() {
         </p>
       </div>
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-xl border border-slate-200 bg-white p-5 text-sm">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-2xl border border-slate-200 bg-white shadow-sm p-5 text-sm">
         <dt className="text-slate-500">Supplier</dt>
         <dd>{a.invoice.supplierName ?? '—'}</dd>
         <dt className="text-slate-500">Invoice no.</dt>
@@ -135,7 +135,7 @@ function DecisionPanel({ approval: a }: { approval: ApprovalRequest }) {
   return (
     <section
       aria-labelledby="approval-decision"
-      className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 text-sm"
+      className="space-y-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-5 text-sm"
     >
       <h2 id="approval-decision" className="font-semibold text-slate-900">
         Decision

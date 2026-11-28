@@ -55,7 +55,7 @@ export function ExceptionsListPage() {
         </p>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-4">
         <div>
           <label htmlFor="exception-status" className="block text-sm font-medium text-slate-800">
             Status
@@ -110,7 +110,7 @@ export function ExceptionsListPage() {
               {data.items.map((e) => (
                 <li
                   key={e.id}
-                  className="rounded-xl border border-slate-200 bg-white p-4 text-sm hover:border-slate-300"
+                  className="rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm hover:border-slate-300"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Link

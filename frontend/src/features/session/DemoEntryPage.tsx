@@ -98,7 +98,7 @@ export function DemoEntryPage() {
         {SCENARIOS.map((scenario) => (
           <article
             key={scenario.title}
-            className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+            className="rounded-2xl border border-slate-200 bg-white shadow-sm p-4 shadow-sm"
           >
             <h2 className="font-semibold text-slate-900">{scenario.title}</h2>
             <p className="mt-1 text-sm text-slate-600">{scenario.text}</p>

@@ -342,10 +342,10 @@ const ALREADY_REVIEWED = 'This reading was already reviewed. The current state i
 function FieldTable({ extraction: e }: { extraction: Extraction }) {
   const reviewed = e.reviewStatus === 'CONFIRMED';
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+    <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
       <table className="w-full text-left text-sm">
         <caption className="sr-only">Values read from the document</caption>
-        <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
           <tr>
             <th scope="col" className="px-3 py-2 font-medium">
               Field

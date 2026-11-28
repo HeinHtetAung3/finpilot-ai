@@ -102,7 +102,7 @@ export function ExceptionDetailPage() {
         )}
       </section>
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-xl border border-slate-200 bg-white p-5 text-sm">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-2xl border border-slate-200 bg-white shadow-sm p-5 text-sm">
         <dt className="text-slate-500">Opened</dt>
         <dd>
           {new Date(e.openedAt).toLocaleString()} by matching run {e.openedByRun}
@@ -152,7 +152,7 @@ function Timeline({ exception }: { exception: ApException }) {
       <h2 id="exception-timeline" className="font-semibold text-slate-900">
         Timeline
       </h2>
-      <ol className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-sm">
+      <ol className="space-y-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm">
         {exception.events.map((event, index) => (
           <li key={`${event.occurredAt}-${index}`} className="border-l-2 border-slate-200 pl-3">
             <p>
@@ -198,7 +198,7 @@ function NoteForm({ exceptionId }: { exceptionId: string }) {
     <form
       onSubmit={(event) => void submit(event)}
       noValidate
-      className="space-y-2 rounded-xl border border-slate-200 bg-white p-4"
+      className="space-y-2 rounded-2xl border border-slate-200 bg-white shadow-sm p-4"
     >
       <label htmlFor="exception-note" className="block text-sm font-medium text-slate-800">
         Add an investigation note

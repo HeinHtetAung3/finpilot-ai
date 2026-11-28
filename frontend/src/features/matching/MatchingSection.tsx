@@ -116,7 +116,7 @@ export function MatchingSection({ invoice, canManage }: MatchingSectionProps) {
       <InvoiceExceptions invoiceId={invoice.id} />
 
       {runs.data && runs.data.items.length > 0 && (
-        <details className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
+        <details className="rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm">
           <summary className="cursor-pointer font-medium text-slate-900">
             Run history ({runs.data.items.length})
           </summary>
@@ -236,10 +236,10 @@ export function RunResult({ result, currency, isLatest, effect }: RunResultProps
       {result.discrepancies.length > 0 && <ExplanationPanel key={result.id} result={result} />}
 
       {result.lines.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Three-way comparison per line</caption>
-            <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th scope="col" className="px-3 py-2 font-medium">
                   Line
@@ -381,7 +381,7 @@ function InvoiceExceptions({ invoiceId }: { invoiceId: string }) {
   const resolved = exceptions.data.items.filter((e) => e.status === 'RESOLVED');
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
+    <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm">
       <h3 className="font-medium text-slate-900">
         Exceptions of this invoice: {open.length} open, {resolved.length} resolved
       </h3>

@@ -102,7 +102,7 @@ export function InvoiceDetailPage() {
 
       <section
         aria-labelledby="invoice-details"
-        className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+        className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5 shadow-sm"
       >
         <h2 id="invoice-details" className="font-semibold text-slate-900">
           Details
@@ -163,10 +163,10 @@ function LinesAndTotals({ invoice: inv }: { invoice: Invoice }) {
       <h2 id="invoice-lines" className="font-semibold text-slate-900">
         Lines
       </h2>
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Invoice lines</caption>
-          <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>
               <th scope="col" className="px-4 py-2 font-medium">
                 #
@@ -225,7 +225,7 @@ function LinesAndTotals({ invoice: inv }: { invoice: Invoice }) {
         </table>
       </div>
 
-      <div className="ml-auto max-w-sm rounded-xl border border-slate-200 bg-white p-4 text-sm">
+      <div className="ml-auto max-w-sm rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm">
         <h3 className="sr-only">Totals</h3>
         <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 tabular-nums">
           <dt className="text-slate-500">Lines total (computed)</dt>
@@ -343,7 +343,7 @@ function History({ invoiceId }: { invoiceId: string }) {
           Created with the demo data (no actions by a demo identity yet).
         </p>
       ) : (
-        <ol className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-sm">
+        <ol className="space-y-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm">
           {history.data.map((entry, index) => (
             <li key={`${entry.occurredAt}-${index}`}>
               <p>

@@ -222,7 +222,7 @@ function ReceiveForm({ purchaseOrderId, orderDate, lines, onReload }: ReceiveFor
         </div>
       </div>
 
-      <fieldset className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+      <fieldset className="space-y-4 rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
         <legend className="px-1 font-semibold text-slate-900">Quantities received</legend>
         <ol className="space-y-4">
           {lines.map((line) => {

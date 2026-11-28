@@ -54,7 +54,7 @@ export function AuditPage() {
       <div
         role="group"
         aria-label="Filters"
-        className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5"
+        className="grid gap-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-4 sm:grid-cols-2 lg:grid-cols-5"
       >
         <div>
           <label htmlFor="audit-entity" className={LABEL}>
@@ -203,7 +203,7 @@ function AuditItem({ event }: { event: AuditEvent }) {
   const link = entityLink(event);
   const changes = Object.entries(event.changes);
   return (
-    <li className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
+    <li className="rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="font-medium text-slate-900">
           {ACTION_LABELS[event.action] ?? event.action}

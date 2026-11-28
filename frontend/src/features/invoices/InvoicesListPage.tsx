@@ -1,3 +1,4 @@
+import { Search } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -91,21 +92,27 @@ export function InvoicesListPage() {
       <form
         role="search"
         onSubmit={onSearch}
-        className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto] lg:items-end"
+        className="grid gap-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto] lg:items-end"
       >
         <div>
           <label htmlFor="invoice-search" className="block text-sm font-medium text-slate-800">
             Reference or invoice number
           </label>
-          <input
-            id="invoice-search"
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            maxLength={50}
-            placeholder="e.g. AP-000001 or CF-88231"
-            className={select}
-          />
+          <div className="relative">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 mt-0.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              id="invoice-search"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              maxLength={50}
+              placeholder="e.g. AP-000001 or CF-88231"
+              className={`${select} pl-9`}
+            />
+          </div>
         </div>
         <div>
           <label htmlFor="invoice-status" className="block text-sm font-medium text-slate-800">
@@ -196,12 +203,12 @@ export function InvoicesListPage() {
         data && (
           <>
             <div
-              className="overflow-x-auto rounded-xl border border-slate-200 bg-white"
+              className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm"
               aria-busy={invoices.isFetching}
             >
               <table className="stack-table w-full text-left text-sm">
                 <caption className="sr-only">Invoices</caption>
-                <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th scope="col" className="px-4 py-2 font-medium">
                       Reference

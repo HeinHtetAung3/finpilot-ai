@@ -83,7 +83,7 @@ export function WorkspaceSettingsPage() {
 
       <section
         aria-labelledby="workspace-facts"
-        className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+        className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5 shadow-sm"
       >
         <h2 id="workspace-facts" className="font-semibold text-slate-900">
           This workspace
