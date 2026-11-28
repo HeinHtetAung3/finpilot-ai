@@ -216,9 +216,14 @@ npm run e2e           # Playwright end-to-end tests (see below)
 
 **End-to-end tests** (`frontend/e2e`, Playwright with Chromium): the full accounts payable flow (blocked invoice →
 receipt → re-match → submit → approve → payment-ready), the approver/clerk split, workspace reset, two visitors who
-never see each other's data, the assistant, and every main page on a phone-sized screen without sideways scrolling.
-Playwright starts its **own** backend on port 8082 against the disposable `finpilot_test` database and its own Vite on
-port 5174, so the development servers and `finpilot_dev` are not touched. Do not run it while the backend integration
+never see each other's data, the assistant, the dashboard period, the reports, every main page on a phone-sized
+screen without sideways scrolling, and a structural accessibility check of every screen on desktop and tablet (one
+`h1`, a main landmark, no skipped heading levels, named controls, alt text, unique ids, no sideways scrolling) plus a
+keyboard-only walk with a visible focus on every stop.
+Playwright starts its **own** backend on port 8082 against the disposable `finpilot_test` database and serves a
+**production build** of the frontend (`vite build` into `frontend/dist-e2e`, then `vite preview`) on port 5174, so the
+development servers, `dist` and `finpilot_dev` are not touched. (The Vite dev server, which transforms modules on
+request, occasionally stopped without any message under two test browsers on Windows.) Do not run it while the backend integration
 tests run (they wipe `finpilot_test`), and run only one end-to-end run at a time (two runs fight over the same ports
 and database). First time only: `npx playwright install chromium`.
 

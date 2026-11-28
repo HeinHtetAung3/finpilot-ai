@@ -49,10 +49,13 @@ export default defineConfig({
       },
     },
     {
-      command: `npx vite --port ${FRONTEND_PORT} --strictPort`,
+      // The built app, served as it will be in production: the dev server transforms modules on request, and under
+      // two test browsers on Windows it stopped without any message now and then. Its own output folder, so the
+      // developer's `dist` is untouched; `vite preview` uses the same /api proxy as the dev server.
+      command: `npx vite build --outDir dist-e2e --emptyOutDir --logLevel warn && npx vite preview --outDir dist-e2e --port ${FRONTEND_PORT} --strictPort`,
       stdout: 'pipe',
       url: `http://localhost:${FRONTEND_PORT}`,
-      timeout: 60_000,
+      timeout: 120_000,
       reuseExistingServer: false,
       env: {
         FINPILOT_API_ORIGIN: `http://localhost:${BACKEND_PORT}`,
