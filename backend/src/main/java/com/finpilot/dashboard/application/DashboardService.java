@@ -3,24 +3,18 @@ package com.finpilot.dashboard.application;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.DayOfWeek;
-import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
-import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 
 import org.springframework.data.domain.PageRequest;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.finpilot.audit.application.AuditTrail;
 import com.finpilot.common.money.Money;
-import com.finpilot.common.web.ApiException;
 import com.finpilot.security.DemoPrincipal;
 
 /**
@@ -38,9 +32,7 @@ import com.finpilot.security.DemoPrincipal;
 public class DashboardService {
 
     static final int RECENT_ACTIVITY = 8;
-    static final int VOLUME_WEEKS = 8;
-    /** Longest period a caller may ask for, so the weekly series stays small. */
-    static final int MAX_PERIOD_DAYS = 366;
+    static final int VOLUME_WEEKS = InvoicePeriod.DEFAULT_WEEKS;
 
     private final JdbcClient jdbc;
     private final AuditTrail audit;
@@ -66,17 +58,9 @@ public class DashboardService {
     @Transactional(readOnly = true)
     public Summary summary(DemoPrincipal principal, LocalDate from, LocalDate to) {
         UUID workspace = principal.workspaceId();
-        LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
-        LocalDate end = to != null ? to : today;
-        LocalDate start = from != null ? from
-                : end.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(VOLUME_WEEKS - 1);
-        if (start.isAfter(end)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PERIOD", "from must not be after to.");
-        }
-        if (ChronoUnit.DAYS.between(start, end) + 1 > MAX_PERIOD_DAYS) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PERIOD",
-                    "The period may be at most " + MAX_PERIOD_DAYS + " days.");
-        }
+        InvoicePeriod period = InvoicePeriod.resolve(from, to, clock);
+        LocalDate start = period.from();
+        LocalDate end = period.to();
         Map<String, Long> invoices = counts("SELECT status, count(*) FROM invoices WHERE workspace_id = :w"
                 + " GROUP BY status", workspace);
         Map<String, Long> orders = counts("SELECT status, count(*) FROM purchase_orders WHERE workspace_id = :w"

@@ -453,6 +453,32 @@ or `OFF`; for explanations and questions `RULES` (fixed rules answer, no quota, 
 Counts only the caller's own workspace (`AiUsageIT` checks that another workspace's readings do not change it). No
 cost, budget or daily figures. The reservation in `AiUsage` still enforces the limits; this endpoint only reports.
 
+### 3.13 Reports (UI slice U9, ui-design §12.6 D2)
+
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| GET | `/reports?from=&to=` | Any | Figures about the invoices dated in the period, live from the caller's workspace |
+
+The period is the same as the dashboard's (`InvoicePeriod`: optional ISO dates, inclusive; default the last 8 weeks;
+at most 366 days; `400 INVALID_PERIOD`). Every query has the workspace condition; statuses are current; amounts are
+fixed-scale strings per currency, never added across currencies. Read-only; there is no export.
+
+```json
+{ "from": "2026-10-05", "to": "2026-11-28",
+  "totalsByCurrency": [ { "currency": "EUR", "invoices": 1, "totalAmount": "2142.00" } ],
+  "status": { "draft": 3, "pendingApproval": 2, "approved": 0, "rejected": 1, "paymentReady": 1 },
+  "matching": { "matched": 5, "exception": 2, "notMatched": 0 },
+  "exceptionsByReason": [ { "code": "QUANTITY_EXCEEDS_RECEIPTS", "raised": 1, "open": 1 } ],
+  "suppliers": [ { "supplierId": "…", "supplierCode": "COPPER-02", "supplierName": "…", "currency": "EUR",
+                   "invoices": 1, "totalAmount": "2142.00" } ],
+  "approvals": { "decided": 2, "pending": 2, "averageMinutes": 0, "longestMinutes": 0 } }
+```
+
+`suppliers`: per supplier and currency, rejected invoices left out, largest first, at most 10 rows. `approvals`: the
+period's invoices' requests, submission to decision in whole minutes (null when none was decided). `ReportIT` checks
+the seeded figures against plain sums, a period with one moved invoice while another workspace's invoice has the same
+date, invalid periods and access.
+
 ## 4. Authorization matrix
 
 | Capability | AP_CLERK | APPROVER |
