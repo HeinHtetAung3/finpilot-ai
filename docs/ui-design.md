@@ -82,6 +82,10 @@ A `RequireSession` layout route calls `GET /demo/session` once. A `401` sends th
 
 ---
 
+**Visual design (Phase 10, from the supplied mockup):** violet brand colour (`brand-*` tokens on Tailwind violet), Inter,
+a navy sidebar with icons (`lucide-react`), white cards with soft shadows, soft status pills, an invoice detail in tabs and
+a Matching overview page. Only real data is shown: no trend percentages, notifications or bulk selection.
+
 ## 4. Screens
 
 | Screen | Content | Primary actions |
