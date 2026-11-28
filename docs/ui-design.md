@@ -349,7 +349,7 @@ Sidebar groups (desktop; the drawer on phones shows the same groups):
 | U5 ✅ | Invoices list and detail (Exceptions and Audit trail tabs) | — |
 | U6 ✅ | Matching and exceptions (table, fix-and-rematch panel) | — |
 | U7 ✅ | Approvals (tabs, dialogs, approver indicator) and audit (table/timeline) | — |
-| U8 | AI extraction steps, assistant quota (D4) | D4 |
+| U8 ✅ | AI extraction steps, assistant quota (D4) | D4 |
 | U9 | Reports & analytics (D2), workspace settings (usage, limitations) | D2, D4 |
 | U10 | Responsive and accessibility pass across all screens, Playwright updates | — |
 
@@ -406,6 +406,13 @@ assigned to, Approve and Reject are shown disabled and described by the reason; 
 so the server's maker-checker refusal is visible. The audit page uses the shared filters and offers a Timeline (default)
 or Table view (`?view=table`, kept when filters are cleared). Not done: a free-text search on the audit page, because
 the audit API has no text filter.
+
+**U8 as built:** `GET /api/v1/ai/usage` (D4, api-design §3.12). The assistant (page and panel) has one line under
+the question box: with AI, the questions left of this workspace and that keyword rules answer after that; without AI,
+that keyword rules answer every question without a limit; it is read again after each question. Document reading has
+a four-step indicator (choose a document → read it → check the fields → confirm as a draft) on the start page (step 2
+while the request runs) and on the reading (check, or all done once confirmed), with no percentage (D7), plus
+breadcrumbs. The usage summary for workspace settings comes in U9.
 
 Every slice keeps all existing tests passing and adds tests for what it adds. No new dependencies are planned beyond the
 two already approved.
