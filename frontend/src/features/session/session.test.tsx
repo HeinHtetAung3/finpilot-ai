@@ -156,7 +156,7 @@ describe('identity switcher', () => {
     });
     renderApp('/app');
     const select = await screen.findByLabelText('Acting as');
-    expect(screen.getByTestId('identity-colour')).toHaveClass('bg-teal-600');
+    expect(screen.getByTestId('identity-colour')).toHaveClass('bg-teal-500');
     expect(screen.getByTestId('identity-colour')).toHaveAttribute('title', 'clerk');
 
     vi.spyOn(window, 'confirm').mockReturnValue(false);

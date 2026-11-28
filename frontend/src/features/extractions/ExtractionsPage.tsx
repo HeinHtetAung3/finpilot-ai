@@ -50,7 +50,7 @@ export function ExtractionsPage() {
 
   return (
     <div className="max-w-5xl space-y-6">
-      <Link to="/app/invoices" className="text-sm font-medium text-teal-700 hover:underline">
+      <Link to="/app/invoices" className="text-sm font-medium text-brand-700 hover:underline">
         ← Invoices
       </Link>
       <div>
@@ -102,7 +102,7 @@ export function ExtractionsPage() {
                       <div className="min-w-0">
                         <Link
                           to={`/app/extractions/${e.id}`}
-                          className="font-medium break-words text-teal-800 hover:underline"
+                          className="font-medium break-words text-brand-800 hover:underline"
                         >
                           {e.filename}
                         </Link>
@@ -171,7 +171,7 @@ function StartReading({ options }: { options: ExtractionOptions }) {
   };
 
   const manual = (
-    <Link to="/app/invoices/new" className="font-medium text-teal-700 hover:underline">
+    <Link to="/app/invoices/new" className="font-medium text-brand-700 hover:underline">
       Enter the invoice manually
     </Link>
   );
@@ -216,7 +216,7 @@ function StartReading({ options }: { options: ExtractionOptions }) {
                 onClick={() => void read({ sampleId: sample.id })}
                 disabled={start.isPending || exhausted}
                 aria-label={`Read sample: ${sample.title}`}
-                className="self-start rounded-lg bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800 disabled:opacity-60"
+                className="self-start rounded-lg bg-brand-700 px-4 py-2 font-medium text-white hover:bg-brand-800 disabled:opacity-60"
               >
                 Read this sample
               </button>

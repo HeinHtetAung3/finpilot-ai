@@ -3,6 +3,7 @@ import { Outlet, useLocation, useMatches } from 'react-router';
 
 import { AppHeader } from '../components/AppHeader';
 import { AppNav } from '../components/AppNav';
+import { Brand } from '../components/Brand';
 import { DemoBanner } from '../components/DemoBanner';
 import { AssistantPanel } from '../features/assistant/AssistantPanel';
 import { useSession } from '../features/session/SessionContext';
@@ -33,37 +34,47 @@ export function AppLayout() {
       <DocumentTitle />
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-teal-800 focus:shadow"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-brand-800 focus:shadow"
       >
         Skip to main content
       </a>
       <DemoBanner />
-      <AppHeader menuOpen={menuOpen} onToggleMenu={() => setMenuOpen(!menuOpen)} />
-      {inDemo && menuOpen && (
-        <div id="app-drawer" className="border-b border-slate-200 bg-white px-4 py-3 md:hidden">
-          <AppNav onNavigate={() => setMenuOpen(false)} />
-        </div>
-      )}
       <div className="flex flex-1">
         {inDemo && (
-          <aside className="hidden w-56 shrink-0 border-r border-slate-200 bg-white px-3 py-6 md:block">
+          <aside className="hidden w-60 shrink-0 flex-col bg-sidebar px-3 py-5 md:flex">
+            <div className="mb-6 px-2">
+              <Brand dark />
+            </div>
             <AppNav />
+            <p className="mt-auto px-2 pt-6 text-xs leading-relaxed text-slate-400">
+              Synthetic data only. No real payments.
+            </p>
           </aside>
         )}
-        {/* Bottom room so the floating assistant button never covers the end of a page. */}
-        <main
-          id="main"
-          tabIndex={-1}
-          className={`mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 pt-8 ${inDemo ? 'pb-24' : 'pb-8'}`}
-        >
-          <Outlet />
-        </main>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <AppHeader menuOpen={menuOpen} onToggleMenu={() => setMenuOpen(!menuOpen)} />
+          {inDemo && menuOpen && (
+            <div id="app-drawer" className="bg-sidebar px-4 py-3 md:hidden">
+              <AppNav onNavigate={() => setMenuOpen(false)} />
+            </div>
+          )}
+          {/* Bottom room so the floating assistant button never covers the end of a page. */}
+          <main
+            id="main"
+            tabIndex={-1}
+            className={`mx-auto w-full max-w-7xl min-w-0 flex-1 px-4 pt-8 md:px-8 ${
+              inDemo ? 'pb-24' : 'pb-8'
+            }`}
+          >
+            <Outlet />
+          </main>
+          <footer className="border-t border-slate-200 py-4 text-center text-xs text-slate-500">
+            FinPilot AI — a software-engineering portfolio project. Synthetic data only; every demo
+            workspace is temporary.
+          </footer>
+        </div>
       </div>
       {inDemo && <AssistantPanel />}
-      <footer className="border-t border-slate-200 py-4 text-center text-xs text-slate-500">
-        FinPilot AI — a software-engineering portfolio project. Synthetic data only; every demo
-        workspace is temporary.
-      </footer>
     </div>
   );
 }

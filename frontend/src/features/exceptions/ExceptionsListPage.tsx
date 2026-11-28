@@ -115,7 +115,7 @@ export function ExceptionsListPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Link
                       to={`/app/exceptions/${e.id}`}
-                      className="font-medium text-teal-800 hover:underline"
+                      className="font-medium text-brand-800 hover:underline"
                     >
                       {DISCREPANCY_INFO[e.code].title}
                     </Link>
@@ -135,7 +135,7 @@ export function ExceptionsListPage() {
                   <p className="mt-1 text-xs text-slate-500">
                     <Link
                       to={`/app/invoices/${e.invoice.id}`}
-                      className="font-mono text-teal-800 hover:underline"
+                      className="font-mono text-brand-800 hover:underline"
                     >
                       {e.invoice.reference ?? 'Invoice'}
                     </Link>

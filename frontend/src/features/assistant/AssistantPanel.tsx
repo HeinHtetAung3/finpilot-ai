@@ -47,7 +47,7 @@ export function AssistantPanel() {
             setOpen(true);
           }}
           aria-haspopup="dialog"
-          className="fixed right-4 bottom-4 z-30 rounded-full bg-teal-700 px-4 py-3 text-sm font-medium text-white shadow-lg hover:bg-teal-800"
+          className="fixed right-4 bottom-4 z-30 rounded-full bg-brand-700 px-4 py-3 text-sm font-medium text-white shadow-lg hover:bg-brand-800"
         >
           Ask the assistant
         </button>

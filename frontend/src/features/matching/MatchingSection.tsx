@@ -70,7 +70,7 @@ export function MatchingSection({ invoice, canManage }: MatchingSectionProps) {
             type="button"
             onClick={() => void onRun()}
             disabled={run.isPending}
-            className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60"
+            className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 disabled:opacity-60"
           >
             {run.isPending ? 'Matching…' : 'Run matching'}
           </button>
@@ -156,7 +156,7 @@ export function MatchingSection({ invoice, canManage }: MatchingSectionProps) {
                       onClick={() => setSelectedId(r.id)}
                       aria-pressed={r.id === shownId}
                       aria-label={`View run ${r.runNumber}`}
-                      className="font-medium text-teal-700 hover:underline aria-pressed:text-slate-500 aria-pressed:no-underline"
+                      className="font-medium text-brand-700 hover:underline aria-pressed:text-slate-500 aria-pressed:no-underline"
                     >
                       {r.id === shownId ? 'Shown' : 'View'}
                     </button>
@@ -392,7 +392,7 @@ function InvoiceExceptions({ invoiceId }: { invoiceId: string }) {
               tone={e.status === 'OPEN' ? 'down' : 'neutral'}
               label={e.status === 'OPEN' ? 'Open' : 'Resolved'}
             />
-            <Link to={`/app/exceptions/${e.id}`} className="text-teal-800 hover:underline">
+            <Link to={`/app/exceptions/${e.id}`} className="text-brand-800 hover:underline">
               {DISCREPANCY_INFO[e.code].title}
             </Link>
             {e.invoiceLine !== null && (

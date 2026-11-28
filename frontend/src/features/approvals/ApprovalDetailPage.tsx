@@ -32,7 +32,7 @@ export function ApprovalDetailPage() {
         ) : (
           <ErrorBlock error={approval.error} onRetry={() => void approval.refetch()} />
         )}
-        <Link to="/app/approvals" className="font-medium text-teal-700 hover:underline">
+        <Link to="/app/approvals" className="font-medium text-brand-700 hover:underline">
           Back to approvals
         </Link>
       </div>
@@ -45,7 +45,7 @@ export function ApprovalDetailPage() {
 
   return (
     <div className="max-w-5xl space-y-6">
-      <Link to="/app/approvals" className="text-sm font-medium text-teal-700 hover:underline">
+      <Link to="/app/approvals" className="text-sm font-medium text-brand-700 hover:underline">
         ← Approvals
       </Link>
       <div>
@@ -56,7 +56,7 @@ export function ApprovalDetailPage() {
           <StatusBadge tone={display.tone} label={display.label} />
         </h1>
         <p className="mt-1 text-sm text-slate-600">
-          <Link to={`/app/invoices/${a.invoice.id}`} className="text-teal-800 hover:underline">
+          <Link to={`/app/invoices/${a.invoice.id}`} className="text-brand-800 hover:underline">
             Open the invoice with its lines, documents and history
           </Link>
         </p>
@@ -192,7 +192,7 @@ function DecisionPanel({ approval: a }: { approval: ApprovalRequest }) {
               onClick={() =>
                 void submit({ decision: 'APPROVE', comment: text.trim() || undefined })
               }
-              className="rounded-lg bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800 disabled:opacity-60"
+              className="rounded-lg bg-brand-700 px-4 py-2 font-medium text-white hover:bg-brand-800 disabled:opacity-60"
             >
               Approve
             </button>

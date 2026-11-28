@@ -92,7 +92,7 @@ export function ReceivingSection({
                       <td className="px-4 py-2 font-mono whitespace-nowrap">
                         <Link
                           to={`/app/goods-receipts/${receipt.id}`}
-                          className="font-medium text-teal-800 hover:underline"
+                          className="font-medium text-brand-800 hover:underline"
                         >
                           {receipt.receiptNumber}
                         </Link>

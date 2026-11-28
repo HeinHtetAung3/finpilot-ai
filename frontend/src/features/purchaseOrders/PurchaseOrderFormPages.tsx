@@ -48,7 +48,10 @@ export function PurchaseOrderCreatePage() {
 
   return (
     <div className="max-w-5xl space-y-6">
-      <Link to="/app/purchase-orders" className="text-sm font-medium text-teal-700 hover:underline">
+      <Link
+        to="/app/purchase-orders"
+        className="text-sm font-medium text-brand-700 hover:underline"
+      >
         ← Purchase orders
       </Link>
       <h1 className="text-2xl font-bold tracking-tight text-slate-900">New purchase order</h1>
@@ -103,7 +106,7 @@ export function PurchaseOrderEditPage() {
     <div className="max-w-5xl space-y-6">
       <Link
         to={`/app/purchase-orders/${po.id}`}
-        className="text-sm font-medium text-teal-700 hover:underline"
+        className="text-sm font-medium text-brand-700 hover:underline"
       >
         ← {po.poNumber}
       </Link>

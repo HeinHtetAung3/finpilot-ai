@@ -89,7 +89,7 @@ export function AssistantChat({ onNavigate }: { onNavigate?: () => void }) {
         <ol className="space-y-4" aria-label="Conversation" aria-live="polite">
           {turns.map((turn) => (
             <li key={turn.id} className="space-y-2">
-              <p className="ml-auto w-fit max-w-[85%] rounded-xl bg-teal-700 px-4 py-2 text-sm whitespace-pre-wrap text-white">
+              <p className="ml-auto w-fit max-w-[85%] rounded-xl bg-brand-700 px-4 py-2 text-sm whitespace-pre-wrap text-white">
                 <span className="sr-only">You asked: </span>
                 {turn.question}
               </p>
@@ -126,7 +126,7 @@ export function AssistantChat({ onNavigate }: { onNavigate?: () => void }) {
           maxLength={MAX_QUESTION}
           rows={2}
           aria-describedby={`${inputId}-count`}
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none"
         />
         <div className="flex items-center justify-between gap-3">
           <span id={`${inputId}-count`} className="text-xs text-slate-500">
@@ -146,7 +146,7 @@ export function AssistantChat({ onNavigate }: { onNavigate?: () => void }) {
             <button
               type="submit"
               disabled={ask.isPending || question.trim() === ''}
-              className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60"
+              className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 disabled:opacity-60"
             >
               {ask.isPending ? 'Asking…' : 'Ask'}
             </button>
@@ -185,7 +185,7 @@ function AnswerBubble({
                   <Link
                     to={`${base}/${s.entityId}`}
                     onClick={onNavigate}
-                    className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-teal-800 hover:underline"
+                    className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-brand-800 hover:underline"
                   >
                     {s.label}
                   </Link>

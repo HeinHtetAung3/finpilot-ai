@@ -68,7 +68,7 @@ export function DemoEntryPage() {
           {state.status === 'active' ? (
             <Link
               to="/app"
-              className="rounded-lg bg-teal-700 px-5 py-2.5 font-medium text-white shadow-sm hover:bg-teal-800"
+              className="rounded-lg bg-brand-700 px-5 py-2.5 font-medium text-white shadow-sm hover:bg-brand-800"
             >
               Continue demo as {state.session.actor.displayName}
             </Link>
@@ -77,7 +77,7 @@ export function DemoEntryPage() {
               type="button"
               onClick={onStart}
               disabled={starting || state.status === 'loading'}
-              className="rounded-lg bg-teal-700 px-5 py-2.5 font-medium text-white shadow-sm hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+              className="rounded-lg bg-brand-700 px-5 py-2.5 font-medium text-white shadow-sm hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:opacity-60"
             >
               {starting ? 'Starting your demo…' : 'Try the demo'}
             </button>

@@ -61,7 +61,7 @@ export function PurchaseOrdersListPage() {
         {canManage && (
           <Link
             to="/app/purchase-orders/new"
-            className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800"
+            className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800"
           >
             New purchase order
           </Link>
@@ -150,7 +150,7 @@ export function PurchaseOrdersListPage() {
                 setSearch('');
                 setParams(new URLSearchParams());
               }}
-              className="font-medium text-teal-700 underline"
+              className="font-medium text-brand-700 underline"
             >
               Clear filters
             </button>
@@ -197,7 +197,7 @@ export function PurchaseOrdersListPage() {
                       <td data-label="Number" className="px-4 py-2 font-mono whitespace-nowrap">
                         <Link
                           to={`/app/purchase-orders/${order.id}`}
-                          className="font-medium text-teal-800 hover:underline"
+                          className="font-medium text-brand-800 hover:underline"
                         >
                           {order.poNumber}
                         </Link>

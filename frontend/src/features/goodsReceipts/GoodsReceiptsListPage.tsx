@@ -96,7 +96,7 @@ export function GoodsReceiptsListPage() {
                 setRange({ from: '', to: '' });
                 setParams(new URLSearchParams());
               }}
-              className="font-medium text-teal-700 underline"
+              className="font-medium text-brand-700 underline"
             >
               Clear filters
             </button>
@@ -133,7 +133,7 @@ export function GoodsReceiptsListPage() {
                       <td data-label="Receipt" className="px-4 py-2 font-mono whitespace-nowrap">
                         <Link
                           to={`/app/goods-receipts/${receipt.id}`}
-                          className="font-medium text-teal-800 hover:underline"
+                          className="font-medium text-brand-800 hover:underline"
                         >
                           {receipt.receiptNumber}
                         </Link>
@@ -144,7 +144,7 @@ export function GoodsReceiptsListPage() {
                       >
                         <Link
                           to={`/app/purchase-orders/${receipt.purchaseOrder.id}`}
-                          className="text-teal-800 hover:underline"
+                          className="text-brand-800 hover:underline"
                         >
                           {receipt.purchaseOrder.poNumber}
                         </Link>

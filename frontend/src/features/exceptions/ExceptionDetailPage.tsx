@@ -38,7 +38,7 @@ export function ExceptionDetailPage() {
         ) : (
           <ErrorBlock error={exception.error} onRetry={() => void exception.refetch()} />
         )}
-        <Link to="/app/exceptions" className="font-medium text-teal-700 hover:underline">
+        <Link to="/app/exceptions" className="font-medium text-brand-700 hover:underline">
           Back to exceptions
         </Link>
       </div>
@@ -51,7 +51,7 @@ export function ExceptionDetailPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <Link to="/app/exceptions" className="text-sm font-medium text-teal-700 hover:underline">
+      <Link to="/app/exceptions" className="text-sm font-medium text-brand-700 hover:underline">
         ← Exceptions
       </Link>
       <div>
@@ -66,7 +66,7 @@ export function ExceptionDetailPage() {
           on{' '}
           <Link
             to={`/app/invoices/${e.invoice.id}`}
-            className="font-mono text-teal-800 hover:underline"
+            className="font-mono text-brand-800 hover:underline"
           >
             {e.invoice.reference ?? 'the invoice'}
           </Link>
@@ -124,7 +124,7 @@ export function ExceptionDetailPage() {
               The same issue was resolved before and came back ·{' '}
               <Link
                 to={`/app/exceptions/${e.previousExceptionId}`}
-                className="font-medium text-teal-700 hover:underline"
+                className="font-medium text-brand-700 hover:underline"
               >
                 earlier exception
               </Link>
@@ -226,7 +226,7 @@ function NoteForm({ exceptionId }: { exceptionId: string }) {
       <button
         type="submit"
         disabled={add.isPending}
-        className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60"
+        className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 disabled:opacity-60"
       >
         {add.isPending ? 'Saving…' : 'Add note'}
       </button>

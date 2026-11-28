@@ -1,15 +1,17 @@
+import { Menu, X } from 'lucide-react';
 import { NavLink } from 'react-router';
 
 import { useSession } from '../features/session/SessionContext';
 import { ActorSwitcher } from './ActorSwitcher';
+import { Brand } from './Brand';
 import { ConnectivityIndicator } from './ConnectivityIndicator';
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
-  `text-sm font-medium ${isActive ? 'text-teal-800' : 'text-slate-600 hover:text-slate-900'}`;
+  `text-sm font-medium ${isActive ? 'text-brand-800' : 'text-slate-600 hover:text-slate-900'}`;
 
 /**
- * Brand, identity and connectivity. The workspace navigation lives in the sidebar (`AppNav`); on phones the menu
- * button here opens it as a drawer.
+ * The top bar: identity, system status and connectivity. Inside a demo the brand sits in the navy sidebar on wide
+ * screens, so here it shows only on phones (next to the menu button) and before a demo starts.
  */
 export function AppHeader({
   menuOpen,
@@ -19,28 +21,31 @@ export function AppHeader({
   onToggleMenu?: () => void;
 }) {
   const { state } = useSession();
+  const inDemo = state.status === 'active';
 
   return (
     <header className="border-b border-slate-200 bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
         <div className="flex items-center gap-3">
-          {state.status === 'active' && onToggleMenu && (
+          {inDemo && onToggleMenu && (
             <button
               type="button"
               onClick={onToggleMenu}
               aria-expanded={menuOpen}
               aria-controls="app-drawer"
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 md:hidden"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 md:hidden"
             >
+              {menuOpen ? (
+                <X aria-hidden="true" className="h-4 w-4" />
+              ) : (
+                <Menu aria-hidden="true" className="h-4 w-4" />
+              )}
               {menuOpen ? 'Close menu' : 'Menu'}
             </button>
           )}
-          <NavLink to="/" className="flex items-center gap-2" aria-label="FinPilot AI home">
-            <img src="/favicon.svg" alt="" className="h-8 w-8" />
-            <span className="text-lg font-bold tracking-tight text-slate-900">
-              FinPilot <span className="text-teal-700">AI</span>
-            </span>
-          </NavLink>
+          <div className={inDemo ? 'md:hidden' : undefined}>
+            <Brand />
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <ActorSwitcher />

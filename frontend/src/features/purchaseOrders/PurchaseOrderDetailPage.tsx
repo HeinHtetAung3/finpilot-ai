@@ -41,7 +41,7 @@ export function PurchaseOrderDetailPage() {
         ) : (
           <ErrorBlock error={order.error} onRetry={() => void order.refetch()} />
         )}
-        <Link to="/app/purchase-orders" className="font-medium text-teal-700 hover:underline">
+        <Link to="/app/purchase-orders" className="font-medium text-brand-700 hover:underline">
           Back to purchase orders
         </Link>
       </div>
@@ -62,7 +62,10 @@ export function PurchaseOrderDetailPage() {
 
   return (
     <div className="max-w-5xl space-y-6">
-      <Link to="/app/purchase-orders" className="text-sm font-medium text-teal-700 hover:underline">
+      <Link
+        to="/app/purchase-orders"
+        className="text-sm font-medium text-brand-700 hover:underline"
+      >
         ← Purchase orders
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -72,7 +75,10 @@ export function PurchaseOrderDetailPage() {
             <PoStatusBadge status={po.status} />
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            <Link to={`/app/suppliers/${po.supplier.id}`} className="text-teal-800 hover:underline">
+            <Link
+              to={`/app/suppliers/${po.supplier.id}`}
+              className="text-brand-800 hover:underline"
+            >
               {po.supplier.name}
             </Link>{' '}
             <span className="font-mono">({po.supplier.supplierCode})</span>
@@ -267,7 +273,7 @@ function Actions({ po, onMessage, onFailure }: ActionsProps) {
   const receiveLink = (
     <Link
       to={`/app/purchase-orders/${po.id}/receive`}
-      className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800"
+      className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800"
     >
       Receive goods
     </Link>
@@ -286,7 +292,7 @@ function Actions({ po, onMessage, onFailure }: ActionsProps) {
           type="button"
           onClick={() => void onIssue()}
           disabled={busy}
-          className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60"
+          className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 disabled:opacity-60"
         >
           Issue
         </button>

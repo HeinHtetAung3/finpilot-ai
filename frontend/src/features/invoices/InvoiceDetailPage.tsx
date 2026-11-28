@@ -37,7 +37,7 @@ export function InvoiceDetailPage() {
         ) : (
           <ErrorBlock error={invoice.error} onRetry={() => void invoice.refetch()} />
         )}
-        <Link to="/app/invoices" className="font-medium text-teal-700 hover:underline">
+        <Link to="/app/invoices" className="font-medium text-brand-700 hover:underline">
           Back to invoices
         </Link>
       </div>
@@ -47,7 +47,7 @@ export function InvoiceDetailPage() {
   const inv = invoice.data;
   return (
     <div className="max-w-5xl space-y-6">
-      <Link to="/app/invoices" className="text-sm font-medium text-teal-700 hover:underline">
+      <Link to="/app/invoices" className="text-sm font-medium text-brand-700 hover:underline">
         ← Invoices
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -60,7 +60,7 @@ export function InvoiceDetailPage() {
           <p className="mt-1 text-sm text-slate-600">
             <Link
               to={`/app/suppliers/${inv.supplier.id}`}
-              className="text-teal-800 hover:underline"
+              className="text-brand-800 hover:underline"
             >
               {inv.supplier.name}
             </Link>{' '}
@@ -113,7 +113,7 @@ export function InvoiceDetailPage() {
             {inv.purchaseOrder ? (
               <Link
                 to={`/app/purchase-orders/${inv.purchaseOrder.id}`}
-                className="font-mono text-teal-800 hover:underline"
+                className="font-mono text-brand-800 hover:underline"
               >
                 {inv.purchaseOrder.poNumber}
               </Link>
@@ -282,7 +282,7 @@ function DraftActions({ invoice }: { invoice: Invoice }) {
       <div className="flex flex-wrap gap-2">
         <Link
           to={`/app/invoices/${invoice.id}/edit`}
-          className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800"
+          className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800"
         >
           Edit
         </Link>

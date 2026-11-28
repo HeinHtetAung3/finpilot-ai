@@ -28,7 +28,7 @@ export function SupplierDetailPage() {
         ) : (
           <ErrorBlock error={supplier.error} onRetry={() => void supplier.refetch()} />
         )}
-        <Link to="/app/suppliers" className="font-medium text-teal-700 hover:underline">
+        <Link to="/app/suppliers" className="font-medium text-brand-700 hover:underline">
           Back to suppliers
         </Link>
       </div>
@@ -65,7 +65,7 @@ export function SupplierDetailPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <Link to="/app/suppliers" className="text-sm font-medium text-teal-700 hover:underline">
+      <Link to="/app/suppliers" className="text-sm font-medium text-brand-700 hover:underline">
         ← Suppliers
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -80,7 +80,7 @@ export function SupplierDetailPage() {
           <div className="flex gap-2">
             <Link
               to={`/app/suppliers/${s.id}/edit`}
-              className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800"
+              className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800"
             >
               Edit
             </Link>

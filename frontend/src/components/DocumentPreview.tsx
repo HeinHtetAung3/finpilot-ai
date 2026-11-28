@@ -28,7 +28,7 @@ export function DocumentPreview({ filename, mediaType, url }: DocumentPreviewPro
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-medium text-teal-700 underline"
+          className="font-medium text-brand-700 underline"
         >
           Open in a new tab
         </a>

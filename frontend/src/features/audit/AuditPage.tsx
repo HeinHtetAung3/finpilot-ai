@@ -142,7 +142,7 @@ export function AuditPage() {
             <button
               type="button"
               onClick={() => setParams(new URLSearchParams())}
-              className="font-medium text-teal-700 hover:underline"
+              className="font-medium text-brand-700 hover:underline"
             >
               Clear filters
             </button>
@@ -210,7 +210,7 @@ function AuditItem({ event }: { event: AuditEvent }) {
         </span>
         {event.entityLabel &&
           (link ? (
-            <Link to={link} className="font-mono text-teal-800 hover:underline">
+            <Link to={link} className="font-mono text-brand-800 hover:underline">
               {event.entityLabel}
             </Link>
           ) : (

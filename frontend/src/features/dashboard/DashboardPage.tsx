@@ -26,7 +26,7 @@ export function DashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-medium text-teal-700">Dashboard</p>
+          <p className="text-sm font-medium text-brand-700">Dashboard</p>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Welcome, {actor.displayName}
           </h1>
@@ -47,7 +47,7 @@ export function DashboardPage() {
           {isClerk && (
             <Link
               to="/app/invoices/new"
-              className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800"
+              className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800"
             >
               New invoice
             </Link>
@@ -114,7 +114,7 @@ function Figures({ summary: s }: { summary: DashboardSummary }) {
       <p className="mt-2 text-xs text-slate-500">
         Purchase orders: {s.purchaseOrders.open} open, {s.purchaseOrders.received} received,{' '}
         {s.purchaseOrders.draft} draft ·{' '}
-        <Link to="/app/purchase-orders" className="text-teal-800 hover:underline">
+        <Link to="/app/purchase-orders" className="text-brand-800 hover:underline">
           view
         </Link>
         . Amounts are shown per currency and never added across currencies.
@@ -142,7 +142,7 @@ function Card({
     <li>
       <Link
         to={to}
-        className={`block h-full rounded-xl border bg-white p-4 shadow-sm hover:border-teal-400 ${
+        className={`block h-full rounded-xl border bg-white p-4 shadow-sm hover:border-brand-400 ${
           tone === 'warn' ? 'border-amber-300' : 'border-slate-200'
         }`}
       >
@@ -239,7 +239,7 @@ function RecentActivity({ activity }: { activity: DashboardSummary['recentActivi
         <h2 id="activity-heading" className="font-semibold text-slate-900">
           Recent activity
         </h2>
-        <Link to="/app/audit" className="text-sm font-medium text-teal-700 hover:underline">
+        <Link to="/app/audit" className="text-sm font-medium text-brand-700 hover:underline">
           Full audit history
         </Link>
       </div>
@@ -259,7 +259,7 @@ function RecentActivity({ activity }: { activity: DashboardSummary['recentActivi
                     <>
                       {' · '}
                       {path ? (
-                        <Link to={path} className="text-teal-800 hover:underline">
+                        <Link to={path} className="text-brand-800 hover:underline">
                           {a.entityLabel}
                         </Link>
                       ) : (

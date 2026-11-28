@@ -91,7 +91,7 @@ function ActionError({ children }: { children: ReactNode }) {
 }
 
 const PRIMARY =
-  'rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60';
+  'rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 disabled:opacity-60';
 
 function SubmitForm({
   invoice,
@@ -256,7 +256,7 @@ function HistoryItem({ approval: a }: { approval: ApprovalSummary }) {
         <StatusBadge tone={display.tone} label={display.label} />
         <Link
           to={`/app/approvals/${a.id}`}
-          className="font-medium text-teal-700 hover:underline"
+          className="font-medium text-brand-700 hover:underline"
           aria-label={`Open the approval request of revision ${a.invoiceRevision}`}
         >
           {a.canDecide ? 'Review and decide' : 'View request'}

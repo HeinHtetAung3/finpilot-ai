@@ -39,7 +39,7 @@ export function ReceiveGoodsPage() {
     <div className="max-w-3xl space-y-6">
       <Link
         to={`/app/purchase-orders/${po.id}`}
-        className="text-sm font-medium text-teal-700 hover:underline"
+        className="text-sm font-medium text-brand-700 hover:underline"
       >
         ← {po.poNumber}
       </Link>
@@ -300,7 +300,7 @@ function ReceiveForm({ purchaseOrderId, orderDate, lines, onReload }: ReceiveFor
         <button
           type="submit"
           disabled={post.isPending}
-          className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60"
+          className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 disabled:opacity-60"
         >
           {post.isPending ? 'Posting…' : 'Post receipt'}
         </button>

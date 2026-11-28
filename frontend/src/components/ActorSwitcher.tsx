@@ -9,7 +9,7 @@ function tone(actor: DemoActor): { dot: string; label: string } {
   const approver = actor.roles.includes('APPROVER');
   if (clerk && approver) return { dot: 'bg-amber-500', label: 'clerk and approver' };
   if (approver) return { dot: 'bg-violet-600', label: 'approver' };
-  return { dot: 'bg-teal-600', label: 'clerk' };
+  return { dot: 'bg-teal-500', label: 'clerk' };
 }
 
 /** What changes for the visitor, said before the switch (ui-design §3). */
@@ -73,7 +73,7 @@ export function ActorSwitcher() {
         value={actor.id}
         disabled={pending}
         onChange={(event) => void onChange(event.target.value)}
-        className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm font-medium text-slate-900 focus-visible:outline-2 focus-visible:outline-teal-700"
+        className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm font-medium text-slate-900 focus-visible:outline-2 focus-visible:outline-brand-700"
       >
         {availableActors.map((option) => (
           <option key={option.id} value={option.id}>

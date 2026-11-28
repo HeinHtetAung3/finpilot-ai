@@ -122,7 +122,7 @@ function ApprovalItem({ approval: a }: { approval: ApprovalSummary }) {
         <p className="font-medium text-slate-900">
           <Link
             to={`/app/approvals/${a.id}`}
-            className="font-mono text-teal-800 hover:underline"
+            className="font-mono text-brand-800 hover:underline"
             aria-label={`Request for ${a.invoice.reference}, revision ${a.invoiceRevision}`}
           >
             {a.invoice.reference}
@@ -153,7 +153,7 @@ function ApprovalItem({ approval: a }: { approval: ApprovalSummary }) {
       )}
       {a.status === 'PENDING' && (
         <p
-          className={`mt-1 text-xs ${a.canDecide ? 'font-medium text-teal-800' : 'text-slate-500'}`}
+          className={`mt-1 text-xs ${a.canDecide ? 'font-medium text-brand-800' : 'text-slate-500'}`}
         >
           {a.blockedReason === null
             ? 'You can decide this request'

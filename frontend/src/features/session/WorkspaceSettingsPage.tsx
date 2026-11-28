@@ -152,7 +152,7 @@ export function WorkspaceSettingsPage() {
         <button
           type="button"
           onClick={() => void onEnd()}
-          className="mt-3 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-teal-700"
+          className="mt-3 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-700"
         >
           End demo
         </button>

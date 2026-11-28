@@ -74,7 +74,7 @@ export function InvoicesListPage() {
             </Link>
             <Link
               to="/app/invoices/new"
-              className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800"
+              className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800"
             >
               New invoice
             </Link>
@@ -182,7 +182,7 @@ export function InvoicesListPage() {
                 setSearch('');
                 setParams(new URLSearchParams());
               }}
-              className="font-medium text-teal-700 underline"
+              className="font-medium text-brand-700 underline"
             >
               Clear filters
             </button>
@@ -229,7 +229,7 @@ export function InvoicesListPage() {
                       <td data-label="Reference" className="px-4 py-2 font-mono whitespace-nowrap">
                         <Link
                           to={`/app/invoices/${invoice.id}`}
-                          className="font-medium text-teal-800 hover:underline"
+                          className="font-medium text-brand-800 hover:underline"
                         >
                           {invoice.reference}
                         </Link>

@@ -61,7 +61,7 @@ export function ExtractionDetailPage() {
         ) : (
           <ErrorBlock error={extraction.error} onRetry={() => void extraction.refetch()} />
         )}
-        <Link to="/app/extractions" className="font-medium text-teal-700 hover:underline">
+        <Link to="/app/extractions" className="font-medium text-brand-700 hover:underline">
           Back to readings
         </Link>
       </div>
@@ -73,7 +73,7 @@ export function ExtractionDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Link to="/app/extractions" className="text-sm font-medium text-teal-700 hover:underline">
+      <Link to="/app/extractions" className="text-sm font-medium text-brand-700 hover:underline">
         ← Readings
       </Link>
       <div>
@@ -105,7 +105,7 @@ export function ExtractionDetailPage() {
           <p>{e.errorMessage}</p>
           <p className="flex flex-wrap gap-4">
             {canManage && <ManualLink />}
-            <Link to="/app/extractions" className="font-medium text-teal-800 underline">
+            <Link to="/app/extractions" className="font-medium text-brand-800 underline">
               Try another document
             </Link>
           </p>
@@ -143,7 +143,7 @@ export function ExtractionDetailPage() {
                 Confirmed by {e.reviewedBy} as{' '}
                 <Link
                   to={`/app/invoices/${e.invoice.id}`}
-                  className="font-mono text-teal-800 hover:underline"
+                  className="font-mono text-brand-800 hover:underline"
                 >
                   {e.invoice.reference}
                 </Link>
@@ -162,7 +162,7 @@ export function ExtractionDetailPage() {
 
 function ManualLink() {
   return (
-    <Link to="/app/invoices/new" className="font-medium text-teal-800 underline">
+    <Link to="/app/invoices/new" className="font-medium text-brand-800 underline">
       Enter the invoice manually
     </Link>
   );

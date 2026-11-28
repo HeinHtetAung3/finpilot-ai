@@ -49,7 +49,7 @@ export function SuppliersListPage() {
         {canManage && (
           <Link
             to="/app/suppliers/new"
-            className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800"
+            className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800"
           >
             New supplier
           </Link>
@@ -116,7 +116,7 @@ export function SuppliersListPage() {
                 setSearch('');
                 setParams(new URLSearchParams());
               }}
-              className="font-medium text-teal-700 underline"
+              className="font-medium text-brand-700 underline"
             >
               Clear filters
             </button>
@@ -160,7 +160,7 @@ export function SuppliersListPage() {
                       <td data-label="Code" className="px-4 py-2 font-mono whitespace-nowrap">
                         <Link
                           to={`/app/suppliers/${supplier.id}`}
-                          className="font-medium text-teal-800 hover:underline"
+                          className="font-medium text-brand-800 hover:underline"
                         >
                           {supplier.supplierCode}
                         </Link>
