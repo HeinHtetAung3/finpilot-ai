@@ -115,7 +115,7 @@ export function SupplierDetailPage() {
 
       <section
         aria-labelledby="supplier-details"
-        className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5 shadow-sm"
+        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
       >
         <h2 id="supplier-details" className="font-semibold text-slate-900">
           Details

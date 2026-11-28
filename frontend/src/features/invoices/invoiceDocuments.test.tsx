@@ -95,7 +95,7 @@ afterEach(() => {
 describe('invoice documents', () => {
   it('lists documents and previews PDFs in a frame and images inline, from the scoped URLs', async () => {
     mockFetch({ ...SESSION, ...routes(invoice()) });
-    renderApp('/app/invoices/inv-1');
+    renderApp('/app/invoices/inv-1?tab=documents');
 
     const section = await screen.findByRole('region', { name: 'Documents' });
     expect(within(section).getByText('2 of 3 · PDF, PNG or JPEG up to 5 MB')).toBeInTheDocument();
@@ -127,7 +127,7 @@ describe('invoice documents', () => {
       ...routes(withOne),
       'POST /api/v1/invoices/inv-1/documents': { status: 201, body: uploaded },
     });
-    renderApp('/app/invoices/inv-1');
+    renderApp('/app/invoices/inv-1?tab=documents');
 
     const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'scan.png', {
       type: 'image/png',
@@ -158,7 +158,7 @@ describe('invoice documents', () => {
       ...routes(invoice({ documents: [] })),
       'POST /api/v1/invoices/inv-1/documents': problem(415, { code: 'UNSUPPORTED_FILE_TYPE' }),
     });
-    renderApp('/app/invoices/inv-1');
+    renderApp('/app/invoices/inv-1?tab=documents');
     const input = await screen.findByLabelText('Attach a document');
 
     const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.pdf', {
@@ -184,7 +184,7 @@ describe('invoice documents', () => {
       'DELETE /api/v1/invoices/inv-1/documents/doc-pdf': { status: 204 },
     });
     vi.spyOn(window, 'confirm').mockReturnValue(true);
-    renderApp('/app/invoices/inv-1');
+    renderApp('/app/invoices/inv-1?tab=documents');
 
     const section = await screen.findByRole('region', { name: 'Documents' });
     await userEvent.click(within(section).getAllByRole('button', { name: 'Remove' })[0]);
@@ -205,7 +205,7 @@ describe('invoice documents', () => {
         invoice({ documents: [PDF_DOC, PNG_DOC, { ...PDF_DOC, id: 'doc-3', filename: '3.pdf' }] }),
       ),
     });
-    renderApp('/app/invoices/inv-1');
+    renderApp('/app/invoices/inv-1?tab=documents');
 
     expect(await screen.findByText(/limit of 3 documents is reached/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Attach a document')).not.toBeInTheDocument();
@@ -216,7 +216,7 @@ describe('invoice documents', () => {
       'GET /api/v1/demo/session': { status: 200, body: demoSession(APPROVER) },
       ...routes(invoice()),
     });
-    renderApp('/app/invoices/inv-1');
+    renderApp('/app/invoices/inv-1?tab=documents');
 
     const section = await screen.findByRole('region', { name: 'Documents' });
     expect(within(section).getAllByRole('link', { name: 'Download' })).toHaveLength(2);
@@ -226,7 +226,7 @@ describe('invoice documents', () => {
 
   it('offers no changes on a submitted invoice even to the clerk', async () => {
     mockFetch({ ...SESSION, ...routes(invoice({ status: 'PENDING_APPROVAL' })) });
-    renderApp('/app/invoices/inv-1');
+    renderApp('/app/invoices/inv-1?tab=documents');
 
     const section = await screen.findByRole('region', { name: 'Documents' });
     expect(within(section).queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();

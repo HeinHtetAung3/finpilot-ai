@@ -170,16 +170,41 @@ describe('invoice detail', () => {
       'href',
       '/app/invoices/dup-1',
     );
+    // The tabs keep each part in its own panel: overview first, then line items and history.
+    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { name: 'Invoice information' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Line items' }));
     const lines = screen.getByRole('table', { name: 'Invoice lines' });
     expect(within(lines).getAllByRole('row')[1]).toHaveTextContent('Line 3of another order');
     expect(screen.getByText(/The lines do not add up to the stated subtotal/)).toBeInTheDocument();
     expect(screen.getByText(/Subtotal \+ tax does not equal the stated total/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'History' }));
     expect(await screen.findByText(/Updated/)).toBeInTheDocument();
     expect(screen.getByText(/144\.00 → 150\.00/)).toHaveTextContent('totalAmount: 144.00 → 150.00');
     expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
       'href',
       `/app/invoices/${INVOICE.id}/edit`,
     );
+  });
+
+  it('moves between tabs with the arrow keys and keeps the tab in the URL', async () => {
+    mockFetch({ ...SESSION, ...DETAIL_ROUTES });
+    const { router } = renderApp(`/app/invoices/${INVOICE.id}`);
+
+    const overview = await screen.findByRole('tab', { name: 'Overview' });
+    overview.focus();
+    await userEvent.keyboard('{ArrowRight}');
+
+    const lines = screen.getByRole('tab', { name: 'Line items' });
+    expect(lines).toHaveAttribute('aria-selected', 'true');
+    expect(lines).toHaveFocus();
+    expect(router.state.location.search).toBe('?tab=lines');
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Line items');
+
+    await userEvent.keyboard('{End}');
+    expect(screen.getByRole('tab', { name: 'History' })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{Home}');
+    expect(router.state.location.search).toBe('');
   });
 
   it('discards a draft after confirmation', async () => {
@@ -205,7 +230,7 @@ describe('invoice detail', () => {
       ...DETAIL_ROUTES,
       'GET /api/v1/invoices/unknown': problem(404, { code: 'NOT_FOUND' }),
     });
-    const { router } = renderApp(`/app/invoices/${INVOICE.id}`);
+    const { router } = renderApp(`/app/invoices/${INVOICE.id}?tab=lines`);
 
     await screen.findByRole('table', { name: 'Invoice lines' });
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();

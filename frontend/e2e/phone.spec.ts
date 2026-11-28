@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { matchingResult, startDemo } from './helpers';
+import { matchingResult, openTab, startDemo } from './helpers';
 
 /** No page may scroll sideways on a phone; wide tables scroll inside their own box. */
 async function expectNoSidewaysScroll(page: Page) {
@@ -35,6 +35,7 @@ test('the main pages fit a phone screen', async ({ page }) => {
 
   await page.goto('/app/invoices');
   await page.getByRole('link', { name: 'AP-000002', exact: true }).click();
+  await openTab(page, 'Matching');
   await expect(matchingResult(page)).toContainText('1 discrepancy');
   await expectNoSidewaysScroll(page);
 });

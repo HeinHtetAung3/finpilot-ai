@@ -182,7 +182,7 @@ afterEach(() => {
 describe('matching on the invoice', () => {
   it('explains the latest result line by line with the reason and the next step', async () => {
     mockFetch({ ...SESSION, ...routes(invoice(), [EXCEPTION_RUN], [OPEN_EXCEPTION]) });
-    renderApp(`/app/invoices/${ID}`);
+    renderApp(`/app/invoices/${ID}?tab=matching`);
 
     const result = await screen.findByRole('status', { name: 'Matching result' });
     expect(result).toHaveTextContent('1 discrepancy');
@@ -221,7 +221,7 @@ describe('matching on the invoice', () => {
       [`POST /api/v1/invoices/${ID}/match`]: { status: 200, body: MATCHED_RUN },
       [`GET /api/v1/matching-results/${MATCHED_RUN.id}`]: { status: 200, body: MATCHED_RUN },
     });
-    renderApp(`/app/invoices/${ID}`);
+    renderApp(`/app/invoices/${ID}?tab=matching`);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Run matching' }));
 
@@ -247,7 +247,7 @@ describe('matching on the invoice', () => {
       ...SESSION,
       ...routes(invoice({ matchStatus: 'MATCHED' }), [EXCEPTION_RUN, MATCHED_RUN]),
     });
-    renderApp(`/app/invoices/${ID}`);
+    renderApp(`/app/invoices/${ID}?tab=matching`);
 
     const result = await screen.findByRole('status', { name: 'Matching result' });
     await waitFor(() => expect(result).toHaveTextContent('Run 2'));
@@ -274,7 +274,7 @@ describe('matching on the invoice', () => {
         body: { status: 409, code: 'INVALID_STATE' },
       },
     });
-    renderApp(`/app/invoices/${ID}`);
+    renderApp(`/app/invoices/${ID}?tab=matching`);
 
     expect(
       await screen.findByText(/that result is outdated\. Run matching again\./),
@@ -288,7 +288,7 @@ describe('matching on the invoice', () => {
       'GET /api/v1/demo/session': { status: 200, body: demoSession(APPROVER) },
       ...routes(invoice({ matchStatus: 'NOT_RUN' }), []),
     });
-    renderApp(`/app/invoices/${ID}`);
+    renderApp(`/app/invoices/${ID}?tab=matching`);
 
     expect(await screen.findByText(/Matching has not run yet/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Run matching' })).not.toBeInTheDocument();
@@ -334,7 +334,7 @@ describe('explaining a result', () => {
         contentType: status === 200 ? undefined : 'application/problem+json',
       },
     });
-    renderApp(`/app/invoices/${ID}`);
+    renderApp(`/app/invoices/${ID}?tab=matching`);
     await userEvent.click(await screen.findByRole('button', { name: 'Explain this result' }));
     return fetchMock;
   };
@@ -352,16 +352,12 @@ describe('explaining a result', () => {
     expect(screen.queryByRole('button', { name: 'Explain this result' })).not.toBeInTheDocument();
     // The stored values stay next to it.
     expect(screen.getByRole('list', { name: 'Discrepancies' })).toBeInTheDocument();
-    // The request is audited, so the invoice history is read again and names it.
-    await waitFor(() =>
-      expect(
-        fetchMock.mock.calls.filter(([url]) => url === `/api/v1/invoices/${ID}/history`),
-      ).toHaveLength(2),
-    );
-    expect(screen.getByText('Discrepancies explained')).toBeInTheDocument();
     const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
     expect(posts).toHaveLength(1);
     expect(posts[0][0]).toBe(`/api/v1/matching-results/${EXCEPTION_RUN.id}/explanation`);
+    // The request is audited: the history is marked stale and, when opened, read again and names it.
+    await userEvent.click(screen.getByRole('tab', { name: 'History' }));
+    expect(await screen.findByText('Discrepancies explained')).toBeInTheDocument();
   });
 
   it('labels AI wording with its model', async () => {
@@ -400,7 +396,7 @@ describe('explaining a result', () => {
 
   it('is not offered for a matched result', async () => {
     mockFetch({ ...SESSION, ...routes(invoice({ matchStatus: 'MATCHED' }), [MATCHED_RUN]) });
-    renderApp(`/app/invoices/${ID}`);
+    renderApp(`/app/invoices/${ID}?tab=matching`);
 
     await screen.findByRole('status', { name: 'Matching result' });
     expect(screen.queryByRole('button', { name: 'Explain this result' })).not.toBeInTheDocument();

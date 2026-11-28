@@ -25,6 +25,14 @@ export async function openInvoice(page: Page, reference: string) {
   await expect(page.getByRole('heading', { level: 1 })).toContainText(reference);
 }
 
+/** The invoice detail shows one section at a time in tabs. */
+export async function openTab(page: Page, name: string) {
+  // A tab may carry a count after its name ("Matching, 1 open").
+  const tab = page.getByRole('tab', { name: new RegExp(`^${name}`) });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
 export function matchingResult(page: Page) {
   return page.getByRole('status', { name: 'Matching result' });
 }

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { actAs, matchingResult, openInvoice, startDemo } from './helpers';
+import { actAs, matchingResult, openInvoice, openTab, startDemo } from './helpers';
 
 /**
  * The whole accounts payable story on seeded data: an invoice bills more than was received, the missing delivery is
@@ -25,12 +25,14 @@ test('blocked invoice → receipt → re-match → submit → approve → paymen
 
   // AP-000002 bills 10 of PO-000002, only 6 were received.
   await openInvoice(page, 'AP-000002');
+  await openTab(page, 'Matching');
   await expect(matchingResult(page)).toContainText('1 discrepancy');
   await page.getByRole('button', { name: 'Explain this result' }).click();
   await expect(page.getByText(/so 4 are too many/)).toBeVisible();
   await expect(page.getByText(/without AI/)).toBeVisible();
 
-  // Receive the missing 4 on PO-000002.
+  // Receive the missing 4 on PO-000002 (linked from the invoice information).
+  await openTab(page, 'Overview');
   await page.getByRole('link', { name: 'PO-000002' }).first().click();
   await page.getByRole('link', { name: 'Receive goods' }).first().click();
   await page
@@ -42,12 +44,14 @@ test('blocked invoice → receipt → re-match → submit → approve → paymen
 
   // The receipt makes the old result outdated; matching again clears the exception.
   await openInvoice(page, 'AP-000002');
+  await openTab(page, 'Matching');
   await expect(page.getByText(/that result is outdated/)).toBeVisible();
   await page.getByRole('button', { name: 'Run matching' }).click();
   await expect(matchingResult(page)).toContainText('Matched');
   await expect(matchingResult(page)).toContainText('1 exception resolved by this run.');
 
   // Maker: the clerk submits.
+  await openTab(page, 'Overview');
   await page.getByRole('button', { name: 'Submit for approval' }).click();
   await expect(page.getByRole('button', { name: 'Submit for approval' })).toHaveCount(0);
 
@@ -68,6 +72,7 @@ test('blocked invoice → receipt → re-match → submit → approve → paymen
   await expect(page.getByRole('button', { name: 'Mark payment-ready' })).toHaveCount(0);
 
   // The audit history tells the same story.
+  await openTab(page, 'History');
   const history = page.locator('section[aria-labelledby="invoice-history"]');
   for (const label of [
     'Payment-ready',
@@ -108,6 +113,7 @@ test('the approver cannot change data and the clerk cannot decide', async ({ pag
 
   await actAs(page, 'Sam Rivera — Approver');
   await openInvoice(page, 'AP-000003');
+  await openTab(page, 'Matching');
   await expect(page.getByRole('button', { name: 'Run matching' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Edit' })).toHaveCount(0);
 });

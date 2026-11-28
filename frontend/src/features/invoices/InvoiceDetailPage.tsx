@@ -1,12 +1,16 @@
+import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { ErrorBlock, LoadingBlock, ReadOnlyNotice } from '../../components/Feedback';
+import { TabPanel, Tabs } from '../../components/Tabs';
 import { ApiError } from '../../lib/apiClient';
 import { compareAmounts, formatMoney, formatQuantity, sumAmounts } from '../../lib/decimal';
 import { describeApiError, problemCode } from '../../lib/problems';
 import type { Invoice } from '../../types/invoice';
 import { InvoiceApproval } from '../approvals/InvoiceApproval';
+import { DISCREPANCY_INFO } from '../matching/discrepancyLabels';
+import { useInvoiceExceptions } from '../matching/matchingQueries';
 import { MatchingSection } from '../matching/MatchingSection';
 import { useHasRole } from '../session/roles';
 import { InvoiceStatusBadge, MatchStatusBadge } from './InvoiceBadges';
@@ -15,13 +19,24 @@ import { useDiscardInvoice, useInvoice, useInvoiceHistory } from './invoiceQueri
 import { INVOICE_STATUS_DISPLAY } from './invoiceStatus';
 
 /**
- * `/app/invoices/:id`: the invoice as printed, its lines with the PO lines they bill, a comparison of the server's
- * line total with the stated amounts, possible duplicates, matching, the approval workflow and the audit history.
- * Drafts can be edited; a draft that was never submitted can be discarded.
+ * `/app/invoices/:id`: the invoice as printed, in tabs (the tab is in the URL, `?tab=`): an overview with the
+ * information, the matching result and the approval workflow; the lines with the PO lines they bill and the server's
+ * line total against the stated amounts; matching; documents; the audit history. Drafts can be edited; a draft that
+ * was never submitted can be discarded.
  */
+const TAB_KEYS = ['overview', 'lines', 'matching', 'documents', 'history'] as const;
+type TabKey = (typeof TAB_KEYS)[number];
+
 export function InvoiceDetailPage() {
   const { id = '' } = useParams();
   const invoice = useInvoice(id);
+  const exceptions = useInvoiceExceptions(id);
+  const [params, setParams] = useSearchParams();
+  const requested = params.get('tab');
+  const tab: TabKey = TAB_KEYS.includes(requested as TabKey) ? (requested as TabKey) : 'overview';
+  const selectTab = (key: TabKey) =>
+    setParams(key === 'overview' ? {} : { tab: key }, { replace: true });
+  const openExceptions = exceptions.data?.items.filter((e) => e.status === 'OPEN').length;
   const canManage = useHasRole('AP_CLERK');
   const [blockedRunId, setBlockedRunId] = useState<string>();
 
@@ -100,55 +115,149 @@ export function InvoiceDetailPage() {
         </div>
       )}
 
-      <section
-        aria-labelledby="invoice-details"
-        className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5 shadow-sm"
+      <Tabs
+        label="Invoice sections"
+        items={[
+          { key: 'overview', label: 'Overview' },
+          { key: 'lines', label: 'Line items' },
+          { key: 'matching', label: 'Matching', count: openExceptions },
+          { key: 'documents', label: 'Documents' },
+          { key: 'history', label: 'History' },
+        ]}
+        selected={tab}
+        onSelect={selectTab}
       >
-        <h2 id="invoice-details" className="font-semibold text-slate-900">
-          Details
-        </h2>
-        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-          <dt className="text-slate-500">Purchase order</dt>
-          <dd>
-            {inv.purchaseOrder ? (
-              <Link
-                to={`/app/purchase-orders/${inv.purchaseOrder.id}`}
-                className="font-mono text-brand-800 hover:underline"
-              >
-                {inv.purchaseOrder.poNumber}
-              </Link>
-            ) : (
-              'None (matching will report it)'
+        {(panel) => (
+          <TabPanel panel={panel}>
+            {tab === 'overview' && (
+              <div className="space-y-6">
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <InvoiceInformation invoice={inv} />
+                  <MatchingSummary invoice={inv} onOpen={() => selectTab('matching')} />
+                </div>
+                <InvoiceApproval
+                  invoice={inv}
+                  canManage={canManage}
+                  onBlocked={(run) => {
+                    setBlockedRunId(run.id);
+                    selectTab('matching');
+                  }}
+                />
+              </div>
             )}
-          </dd>
-          <dt className="text-slate-500">Invoice date</dt>
-          <dd>{inv.invoiceDate}</dd>
-          <dt className="text-slate-500">Due date</dt>
-          <dd>{inv.dueDate ?? '—'}</dd>
-          <dt className="text-slate-500">Currency</dt>
-          <dd>{inv.currency}</dd>
-          <dt className="text-slate-500">Source</dt>
-          <dd>
-            {inv.source === 'AI_EXTRACTION' ? 'Reviewed reading of a document' : 'Entered manually'}
-          </dd>
-          <dt className="text-slate-500">Revision</dt>
-          <dd>{inv.revision}</dd>
-          <dt className="text-slate-500">Notes</dt>
-          <dd className="whitespace-pre-line">{inv.notes ?? '—'}</dd>
-        </dl>
-      </section>
-
-      <LinesAndTotals invoice={inv} />
-      {/* Remounted after a blocked submission, so it shows the run that blocked it. */}
-      <MatchingSection key={blockedRunId} invoice={inv} canManage={canManage} />
-      <InvoiceApproval
-        invoice={inv}
-        canManage={canManage}
-        onBlocked={(run) => setBlockedRunId(run.id)}
-      />
-      <InvoiceDocuments invoice={inv} canManage={canManage} />
-      <History invoiceId={inv.id} />
+            {tab === 'lines' && <LinesAndTotals invoice={inv} />}
+            {/* Remounted after a blocked submission, so it shows the run that blocked it. */}
+            {tab === 'matching' && (
+              <MatchingSection key={blockedRunId} invoice={inv} canManage={canManage} />
+            )}
+            {tab === 'documents' && <InvoiceDocuments invoice={inv} canManage={canManage} />}
+            {tab === 'history' && <History invoiceId={inv.id} />}
+          </TabPanel>
+        )}
+      </Tabs>
     </div>
+  );
+}
+
+function InvoiceInformation({ invoice: inv }: { invoice: Invoice }) {
+  return (
+    <section
+      aria-labelledby="invoice-details"
+      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+    >
+      <h2 id="invoice-details" className="font-semibold text-slate-900">
+        Invoice information
+      </h2>
+      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+        <dt className="text-slate-500">Supplier</dt>
+        <dd>
+          <Link to={`/app/suppliers/${inv.supplier.id}`} className="text-brand-800 hover:underline">
+            {inv.supplier.name}
+          </Link>
+        </dd>
+        <dt className="text-slate-500">Total (stated)</dt>
+        <dd className="font-semibold tabular-nums">{formatMoney(inv.totalAmount, inv.currency)}</dd>
+        <dt className="text-slate-500">Purchase order</dt>
+        <dd>
+          {inv.purchaseOrder ? (
+            <Link
+              to={`/app/purchase-orders/${inv.purchaseOrder.id}`}
+              className="font-mono text-brand-800 hover:underline"
+            >
+              {inv.purchaseOrder.poNumber}
+            </Link>
+          ) : (
+            'None (matching will report it)'
+          )}
+        </dd>
+        <dt className="text-slate-500">Invoice date</dt>
+        <dd>{inv.invoiceDate}</dd>
+        <dt className="text-slate-500">Due date</dt>
+        <dd>{inv.dueDate ?? '—'}</dd>
+        <dt className="text-slate-500">Currency</dt>
+        <dd>{inv.currency}</dd>
+        <dt className="text-slate-500">Source</dt>
+        <dd>
+          {inv.source === 'AI_EXTRACTION' ? 'Reviewed reading of a document' : 'Entered manually'}
+        </dd>
+        <dt className="text-slate-500">Revision</dt>
+        <dd>{inv.revision}</dd>
+        <dt className="text-slate-500">Notes</dt>
+        <dd className="whitespace-pre-line">{inv.notes ?? '—'}</dd>
+      </dl>
+    </section>
+  );
+}
+
+/** The latest matching result in short; the Matching tab has the full comparison. */
+function MatchingSummary({ invoice: inv, onOpen }: { invoice: Invoice; onOpen: () => void }) {
+  const exceptions = useInvoiceExceptions(inv.id);
+  const open = exceptions.data?.items.filter((e) => e.status === 'OPEN') ?? [];
+  const tone =
+    inv.matchStatus === 'EXCEPTION'
+      ? 'border-rose-200 bg-rose-50/40'
+      : inv.matchStatus === 'MATCHED'
+        ? 'border-emerald-200 bg-emerald-50/40'
+        : 'border-slate-200 bg-white';
+  return (
+    <section
+      aria-labelledby="invoice-matching-summary"
+      className={`flex flex-col rounded-2xl border p-5 shadow-sm ${tone}`}
+    >
+      <h2 id="invoice-matching-summary" className="font-semibold text-slate-900">
+        Matching result
+      </h2>
+      <div className="mt-3">
+        <MatchStatusBadge status={inv.matchStatus} />
+      </div>
+      {open.length > 0 ? (
+        <ul className="mt-3 list-inside list-disc space-y-1 text-sm text-rose-900">
+          {open.map((e) => (
+            <li key={e.id}>
+              {DISCREPANCY_INFO[e.code].title}
+              {e.invoiceLine !== null && ` (line ${e.invoiceLine})`}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 text-sm text-slate-600">
+          {inv.matchStatus === 'MATCHED'
+            ? 'Invoice, purchase order and receipts agree on every rule.'
+            : inv.matchStatus === 'NOT_RUN'
+              ? 'Matching has not run yet.'
+              : inv.matchStatus === 'OUTDATED'
+                ? 'The data changed after the last run; run matching again.'
+                : 'No open exceptions.'}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={onOpen}
+        className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-medium text-brand-700 hover:underline"
+      >
+        View matching details <ArrowRight aria-hidden="true" className="h-4 w-4" />
+      </button>
+    </section>
   );
 }
 
