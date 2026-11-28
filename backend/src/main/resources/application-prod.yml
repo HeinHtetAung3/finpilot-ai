@@ -1,0 +1,45 @@
+# Production profile (Phase 11: Render web service + Neon PostgreSQL). Activate with SPRING_PROFILES_ACTIVE=prod.
+# Everything secret or host-specific comes from environment variables set in the hosting dashboard; nothing here is
+# a secret. ProductionSafetyCheck refuses to start if the database connection is not encrypted or cookies are not
+# secure.
+
+server:
+  # Render tells the service which port to listen on.
+  port: ${PORT:8080}
+  shutdown: graceful
+  # Deliberately no forward-headers-strategy: Spring's would trust the leftmost X-Forwarded-For entry, which a visitor
+  # controls. Client addresses come from ClientAddresses instead (see finpilot.client-ip below).
+
+spring:
+  datasource:
+    # The full JDBC URL including TLS, e.g. jdbc:postgresql://<host>/<db>?sslmode=require (Neon requires TLS).
+    url: ${DATABASE_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      # A free database allows few connections; the demo needs few.
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+      minimum-idle: 1
+      # A sleeping database may take a few seconds to wake up.
+      connection-timeout: 15000
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+finpilot:
+  demo:
+    # The __Host- prefix makes browsers insist on Secure, Path=/ and no Domain.
+    cookie-name: __Host-fp_session
+    cookie-secure: true
+  documents:
+    # The service's own disk. On Render's free tier it is emptied on every restart or deploy; older documents then
+    # show as unavailable (accepted for the demo, Phase 11 decision).
+    local-root: ${DOCUMENTS_ROOT:/app/var/documents}
+  client-ip:
+    # Behind the hosting proxy the socket address is the proxy. Read X-Forwarded-For from the right instead; the
+    # number of trusted proxies is verified on the live service (docs/deployment.md).
+    source: ${CLIENT_IP_SOURCE:forwarded-for}
+    trusted-proxies: ${CLIENT_IP_TRUSTED_PROXIES:1}
+
+logging:
+  level:
+    root: INFO

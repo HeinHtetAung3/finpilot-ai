@@ -58,8 +58,12 @@ class SecurityConfigTest {
 
     @Test
     void noLoginPageIsExposed() throws Exception {
-        mockMvc.perform(get("/login"))
-                .andExpect(status().isUnauthorized());
+        // /login is just another client route of the React app (which has none): never a server-side login form.
+        String body = mockMvc.perform(get("/login")).andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContainIgnoringCase("password").doesNotContainIgnoringCase("<form")
+                .doesNotContainIgnoringCase("sign in");
+        mockMvc.perform(post("/login").param("username", "x").param("password", "y"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

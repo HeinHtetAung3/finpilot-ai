@@ -67,9 +67,15 @@ finpilot:
       # How often the cleanup job runs (ISO-8601 duration).
       interval: PT10M
 
+  client-ip:
+    # Where a visitor's address comes from for per-address limits (ClientAddresses). Locally: the socket address.
+    # Behind a hosting proxy: forwarded-for, read from the right past trusted-proxies entries (application-prod.yml).
+    source: ${CLIENT_IP_SOURCE:remote-address}
+    trusted-proxies: ${CLIENT_IP_TRUSTED_PROXIES:1}
+
   documents:
     # Local-disk DocumentStorage (security-design §10): outside the web root, git-ignored. Relative to the
-    # backend's working directory. Deployment uses a private object-storage bucket instead (Phase 11).
+    # backend's working directory. In production the service's own disk (application-prod.yml).
     local-root: ${DOCUMENTS_ROOT:var/documents}
     max-bytes: 5242880
     max-per-invoice: 3

@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.finpilot.common.web.ClientAddresses;
 import com.finpilot.demo.application.DemoSessionService;
 import com.finpilot.demo.application.DemoSessionService.StartedSession;
 import com.finpilot.security.DemoPrincipal;
@@ -30,17 +31,20 @@ public class DemoSessionController {
 
     private final DemoSessionService sessions;
     private final SessionCookieService cookies;
+    private final ClientAddresses clients;
 
-    public DemoSessionController(DemoSessionService sessions, SessionCookieService cookies) {
+    public DemoSessionController(DemoSessionService sessions, SessionCookieService cookies,
+            ClientAddresses clients) {
         this.sessions = sessions;
         this.cookies = cookies;
+        this.clients = clients;
     }
 
     /** Public: starts a demo. A caller with a valid session gets it replaced. */
     @PostMapping("/sessions")
     public ResponseEntity<SessionResponse> start(@AuthenticationPrincipal DemoPrincipal current,
             HttpServletRequest request) {
-        StartedSession started = sessions.start(request.getRemoteAddr(), current);
+        StartedSession started = sessions.start(clients.of(request), current);
         return withCookie(ResponseEntity.status(HttpStatus.CREATED), started);
     }
 

@@ -22,6 +22,7 @@ import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.security.web.header.writers.frameoptions.XFrameOptionsHeaderWriter;
 import org.springframework.security.web.header.writers.frameoptions.XFrameOptionsHeaderWriter.XFrameOptionsMode;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
 import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -51,6 +52,20 @@ public class SecurityConfig {
 
     static final String START_DEMO_PATH = "/api/v1/demo/sessions";
     static final String API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+    /**
+     * The React app (Phase 11). No inline or external scripts; inline styles only as {@code style} attributes (React
+     * sets widths and positions that way); document previews are framed from this site; nothing frames the app.
+     */
+    static final String APP_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; "
+            + "style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; "
+            + "frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+    /** GET or HEAD of anything outside {@code /api/} and {@code /actuator}: the app's pages and files. */
+    static final RequestMatcher APP_PAGES = request -> {
+        String method = request.getMethod();
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        return ("GET".equals(method) || "HEAD".equals(method)) && !path.startsWith("/api/")
+                && !path.equals("/api") && !path.startsWith("/actuator") && !path.equals("/error");
+    };
     static final RequestMatcher DOCUMENT_PREVIEW = new OrRequestMatcher(
             PathPatternRequestMatcher.withDefaults()
                     .matcher(HttpMethod.GET, "/api/v1/invoices/*/documents/*/preview"),
@@ -73,6 +88,8 @@ public class SecurityConfig {
                         // Spring Boot's error page must be reachable so error responses render as JSON.
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/v1/**").authenticated()
+                        // The React app's pages and files (SinglePageAppConfig): public, read-only, no data in them.
+                        .requestMatchers(APP_PAGES).permitAll()
                         .anyRequest().denyAll())
                 // Order: Fetch Metadata → CSRF → session authentication → per-session mutation limit.
                 .addFilterBefore(new FetchMetadataFilter(), CsrfFilter.class)
@@ -103,8 +120,12 @@ public class SecurityConfig {
                         // Defence in depth for an API that only returns JSON (security review, Phase 10): nothing it
                         // returns may run scripts, load anything or be framed. Previews set their own sandbox policy.
                         .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
-                                new NegatedRequestMatcher(DOCUMENT_PREVIEW),
+                                new AndRequestMatcher(new NegatedRequestMatcher(DOCUMENT_PREVIEW),
+                                        new NegatedRequestMatcher(APP_PAGES)),
                                 new StaticHeadersWriter("Content-Security-Policy", API_CSP)))
+                        // The app itself: only this site's scripts, styles, fonts, images, API and preview frames.
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(APP_PAGES,
+                                new StaticHeadersWriter("Content-Security-Policy", APP_CSP)))
                         .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
                         .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy",
                                 "camera=(), microphone=(), geolocation=(), payment=(), usb=()"))

@@ -29,6 +29,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.finpilot.common.web.ClientAddresses;
 import com.finpilot.config.TimeConfig;
 import com.finpilot.demo.application.DemoSessionService;
 import com.finpilot.demo.application.DemoSessionService.StartedSession;
@@ -47,7 +48,7 @@ import jakarta.servlet.http.Cookie;
  * Mockito mocks (no database). Verifies cookie attributes, CSRF enforcement and 401 handling.
  */
 @WebMvcTest(DemoSessionController.class)
-@Import({WebSecurityTestConfig.class, TimeConfig.class})
+@Import({WebSecurityTestConfig.class, TimeConfig.class, ClientAddresses.class})
 class DemoSessionControllerTest {
 
     @Autowired
