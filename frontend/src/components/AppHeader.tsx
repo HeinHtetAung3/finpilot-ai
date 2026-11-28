@@ -5,6 +5,7 @@ import { useSession } from '../features/session/SessionContext';
 import { ActorSwitcher } from './ActorSwitcher';
 import { Brand } from './Brand';
 import { ConnectivityIndicator } from './ConnectivityIndicator';
+import { WorkspaceIndicator } from './WorkspaceIndicator';
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `text-sm font-medium ${isActive ? 'text-brand-800' : 'text-slate-600 hover:text-slate-900'}`;
@@ -24,7 +25,7 @@ export function AppHeader({
   const inDemo = state.status === 'active';
 
   return (
-    <header className="border-b border-slate-200 bg-white">
+    <header className="border-b border-line bg-card">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
         <div className="flex items-center gap-3">
           {inDemo && onToggleMenu && (
@@ -46,6 +47,11 @@ export function AppHeader({
           <div className={inDemo ? 'md:hidden' : undefined}>
             <Brand />
           </div>
+          {inDemo && (
+            <div className="hidden md:block">
+              <WorkspaceIndicator />
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <ActorSwitcher />

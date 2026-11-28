@@ -80,18 +80,25 @@ describe('workspace navigation', () => {
         .map((l) => l.textContent?.replace(/\d+$/, '')),
     ).toEqual([
       'Dashboard',
-      'Invoices',
+      'Suppliers',
       'Purchase orders',
       'Receipts',
-      'Suppliers',
+      'Invoices',
+      'Document readings',
       'Matching',
       'Exceptions',
       'Approvals',
-      'Document readings',
       'Assistant',
       'Audit',
       'Settings',
     ]);
+    // The links come in named groups (ui-design §12.5).
+    expect(within(nav).getByRole('list', { name: 'Procurement' })).toHaveTextContent(
+      'SuppliersPurchase ordersReceipts',
+    );
+    for (const group of ['Overview', 'Payables', 'Insight', 'Workspace']) {
+      expect(within(nav).getByRole('list', { name: group })).toBeInTheDocument();
+    }
     expect(
       await within(nav).findByRole('link', { name: 'Exceptions, 2 open' }),
     ).toBeInTheDocument();
@@ -136,6 +143,53 @@ describe('workspace navigation', () => {
 
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Menu' })).not.toBeInTheDocument();
+  });
+});
+
+describe('sidebar and workspace', () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it('collapses to an icon rail that keeps every link name, and remembers it', async () => {
+    mockFetch({ '/api/v1/demo/session': { status: 200, body: demoSession() } });
+    const first = renderApp('/app/audit');
+
+    const toggle = await screen.findByRole('button', { name: 'Collapse sidebar' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(toggle);
+
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    const audit = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+      name: 'Audit',
+    });
+    expect(audit).toHaveAttribute('title', 'Audit');
+    expect(within(audit).getByText('Audit')).toHaveClass('sr-only');
+    expect(window.localStorage.getItem('finpilot.sidebarCollapsed')).toBe('true');
+
+    first.unmount();
+    renderApp('/app/audit');
+    expect(await screen.findByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
+  });
+
+  it('shows the workspace the visitor is in and links to its settings', async () => {
+    vi.useFakeTimers({ now: new Date('2026-01-15T12:30:00Z'), shouldAdvanceTime: true });
+    try {
+      mockFetch({ '/api/v1/demo/session': { status: 200, body: demoSession() } });
+      renderApp('/app/audit');
+
+      const indicator = await screen.findByRole('link', { name: /Your demo workspace/ });
+      // The clock keeps running during the test, so the minutes may have moved on by one.
+      expect(indicator).toHaveAccessibleName(
+        /^Your demo workspace, seed version 1, 1 h (30|29) min left\. Open workspace settings$/,
+      );
+      expect(indicator).toHaveAttribute('href', '/app/workspace');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
