@@ -32,6 +32,9 @@ export default defineConfig({
           ? '.\\mvnw.cmd -q spring-boot:run'
           : './mvnw -q spring-boot:run',
       cwd: '../backend',
+      // Kept in the output: if a server stops during a run, its last lines say why (an intermittent stop of the
+      // test servers on Windows was never explained; it did not happen while their output was captured).
+      stdout: 'pipe',
       url: `http://localhost:${BACKEND_PORT}/actuator/health`,
       timeout: 240_000,
       reuseExistingServer: false,
@@ -47,6 +50,7 @@ export default defineConfig({
     },
     {
       command: `npx vite --port ${FRONTEND_PORT} --strictPort`,
+      stdout: 'pipe',
       url: `http://localhost:${FRONTEND_PORT}`,
       timeout: 60_000,
       reuseExistingServer: false,
