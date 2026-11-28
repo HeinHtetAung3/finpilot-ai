@@ -9,6 +9,7 @@ import { APPROVER, demoSession } from '../../test/sessionFixtures';
 import { page, supplier } from '../../test/supplierFixtures';
 import type { ConfidenceLevel, ExtractedField, Extraction } from '../../types/extraction';
 import { findOrder, findSupplier, toFormValues } from './extractionPrefill';
+import { answerConfirm } from '../../test/confirm';
 
 type Routes = Record<string, { status: number; body?: unknown; contentType?: string } | Error>;
 
@@ -329,7 +330,6 @@ describe('reviewing a reading', () => {
       'POST /api/v1/extractions/ext-1/discard': problem(409, { code: 'INVALID_STATE' }),
     };
     mockFetch(routes);
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderApp('/app/extractions/ext-1');
 
     const discard = await screen.findByRole('button', { name: 'Discard reading' });
@@ -342,6 +342,7 @@ describe('reviewing a reading', () => {
       }),
     );
     await userEvent.click(discard);
+    await answerConfirm(true);
 
     expect(await screen.findByText(/Confirmed by Morgan Diaz/)).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('already reviewed');
@@ -354,14 +355,14 @@ describe('reviewing a reading', () => {
       ...DETAIL,
       'POST /api/v1/extractions/ext-1/discard': ok(reading({ reviewStatus: 'DISCARDED' })),
     });
-    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const { router } = renderApp('/app/extractions/ext-1');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Discard reading' }));
+    await answerConfirm(false);
     expect(posts(fetchMock)).toHaveLength(0);
 
-    ask.mockReturnValue(true);
     await userEvent.click(screen.getByRole('button', { name: 'Discard reading' }));
+    await answerConfirm(true);
     await waitFor(() => expect(router.state.location.pathname).toBe('/app/extractions'));
   });
 

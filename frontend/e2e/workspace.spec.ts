@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-import { openInvoice, startDemo } from './helpers';
+import { confirmAction, openInvoice, startDemo } from './helpers';
 
 test('reset brings back the seeded data', async ({ page }) => {
   await startDemo(page);
   await openInvoice(page, 'AP-000001');
   await page.getByRole('button', { name: 'Discard draft' }).click();
+  await confirmAction(page);
   await expect(page).toHaveURL(/\/app\/invoices$/);
   await expect(page.getByRole('link', { name: 'AP-000001', exact: true })).toHaveCount(0);
 
@@ -46,6 +47,8 @@ test('one visitor never sees another visitor’s workspace', async ({ browser })
     .click();
   await bob.getByRole('link', { name: 'AP-000001', exact: true }).click();
   await bob.getByRole('button', { name: 'Discard draft' }).click();
+  await confirmAction(bob);
+  await expect(bob).toHaveURL(/\/app\/invoices$/);
   await alice.reload();
   await openInvoice(alice, 'AP-000001');
 });

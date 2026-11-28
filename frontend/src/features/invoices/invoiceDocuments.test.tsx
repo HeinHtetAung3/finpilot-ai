@@ -7,6 +7,7 @@ import { renderApp } from '../../test/renderApp';
 import { APPROVER, demoSession } from '../../test/sessionFixtures';
 import { page, supplier } from '../../test/supplierFixtures';
 import type { Invoice, InvoiceDocument } from '../../types/invoice';
+import { answerConfirm } from '../../test/confirm';
 
 const HARBOR = supplier();
 const SESSION = { 'GET /api/v1/demo/session': { status: 200, body: demoSession() } };
@@ -183,11 +184,11 @@ describe('invoice documents', () => {
       ...routes(invoice()),
       'DELETE /api/v1/invoices/inv-1/documents/doc-pdf': { status: 204 },
     });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderApp('/app/invoices/inv-1?tab=documents');
 
     const section = await screen.findByRole('region', { name: 'Documents' });
     await userEvent.click(within(section).getAllByRole('button', { name: 'Remove' })[0]);
+    await answerConfirm(true);
 
     expect(await screen.findByText('“HL-4411.pdf” removed.')).toBeInTheDocument();
     expect(

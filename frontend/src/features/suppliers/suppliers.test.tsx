@@ -6,6 +6,7 @@ import { mockFetch, requestHeaders } from '../../test/fetchMock';
 import { renderApp } from '../../test/renderApp';
 import { APPROVER, demoSession } from '../../test/sessionFixtures';
 import { ORBIT, page, supplier } from '../../test/supplierFixtures';
+import { answerConfirm } from '../../test/confirm';
 
 const HARBOR = supplier();
 const SESSION = { 'GET /api/v1/demo/session': { status: 200, body: demoSession() } };
@@ -84,8 +85,8 @@ describe('supplier list', () => {
     await screen.findByRole('table', { name: 'Suppliers' });
     expect(screen.getByRole('link', { name: 'New supplier' })).toBeInTheDocument();
 
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     await userEvent.selectOptions(screen.getByLabelText('Acting as'), APPROVER.id);
+    await answerConfirm(true);
 
     await waitFor(() =>
       expect(screen.queryByRole('link', { name: 'New supplier' })).not.toBeInTheDocument(),
@@ -178,10 +179,10 @@ describe('supplier detail and edit', () => {
         body: { ...HARBOR, status: 'INACTIVE', version: 1, deactivatedAt: '2026-01-15T11:00:00Z' },
       },
     });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderApp(`/app/suppliers/${HARBOR.id}`);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Deactivate' }));
+    await answerConfirm(true);
 
     expect(await screen.findByText('HARBOR-01 deactivated.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reactivate' })).toBeInTheDocument();
@@ -194,10 +195,10 @@ describe('supplier detail and edit', () => {
       ...SESSION,
       [`GET /api/v1/suppliers/${HARBOR.id}`]: { status: 200, body: HARBOR },
     });
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderApp(`/app/suppliers/${HARBOR.id}`);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Deactivate' }));
+    await answerConfirm(false);
 
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
   });

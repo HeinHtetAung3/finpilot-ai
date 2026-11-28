@@ -5,6 +5,8 @@ import { ApiError } from '../../lib/apiClient';
 import { formatTimeRemaining } from '../../lib/timeRemaining';
 import { useNow } from '../../lib/useNow';
 import { useSession } from './SessionContext';
+import { useConfirm } from '../../components/ui';
+import { END_DEMO } from './endDemo';
 
 const CONFIRM_WORD = 'RESET';
 
@@ -21,6 +23,7 @@ function resetErrorMessage(error: unknown): string {
  */
 export function WorkspaceSettingsPage() {
   const { state, reset, end } = useSession();
+  const confirm = useConfirm();
   const navigate = useNavigate();
   const now = useNow();
   const inputId = useId();
@@ -52,7 +55,7 @@ export function WorkspaceSettingsPage() {
   };
 
   const onEnd = async () => {
-    if (!window.confirm('End the demo? Your workspace and its data will be discarded.')) return;
+    if (!(await confirm(END_DEMO))) return;
     try {
       await end();
       navigate('/');

@@ -5,6 +5,7 @@ import type { Invoice, InvoiceDocument } from '../../types/invoice';
 import { documentContentUrl, documentPreviewUrl } from './invoiceApi';
 import { useRemoveInvoiceDocument, useUploadInvoiceDocument } from './invoiceQueries';
 import { ACCEPT, fileProblem, MAX_DOCUMENTS, uploadErrorMessage } from './uploadRules';
+import { useConfirm } from '../../components/ui';
 
 const TYPE_LABELS: Record<InvoiceDocument['mediaType'], string> = {
   'application/pdf': 'PDF',
@@ -31,6 +32,7 @@ interface InvoiceDocumentsProps {
 export function InvoiceDocuments({ invoice, canManage }: InvoiceDocumentsProps) {
   const upload = useUploadInvoiceDocument(invoice.id);
   const remove = useRemoveInvoiceDocument(invoice.id);
+  const confirm = useConfirm();
   const [file, setFile] = useState<File>();
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
@@ -62,7 +64,13 @@ export function InvoiceDocuments({ invoice, canManage }: InvoiceDocumentsProps) 
   };
 
   const onRemove = async (document: InvoiceDocument) => {
-    if (!window.confirm(`Remove “${document.filename}” from ${invoice.reference}?`)) return;
+    const ok = await confirm({
+      title: `Remove “${document.filename}”?`,
+      message: `The document is deleted from ${invoice.reference}.`,
+      confirmLabel: 'Remove document',
+      tone: 'danger',
+    });
+    if (!ok) return;
     setError(undefined);
     setNotice(undefined);
     try {

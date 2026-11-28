@@ -8,6 +8,7 @@ import { renderApp } from '../../test/renderApp';
 import { APPROVER, demoSession } from '../../test/sessionFixtures';
 import { page, supplier } from '../../test/supplierFixtures';
 import type { Invoice, InvoiceSummary } from '../../types/invoice';
+import { answerConfirm } from '../../test/confirm';
 
 const HARBOR = supplier(); // GBP
 const SESSION = { 'GET /api/v1/demo/session': { status: 200, body: demoSession() } };
@@ -215,10 +216,10 @@ describe('invoice detail', () => {
       'GET /api/v1/suppliers?size=100&sort=name': { status: 200, body: page([HARBOR]) },
       'GET /api/v1/invoices': { status: 200, body: page([]) },
     });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     const { router } = renderApp(`/app/invoices/${INVOICE.id}`);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Discard draft' }));
+    await answerConfirm(true);
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/app/invoices'));
     expect(await screen.findByText('No invoices yet.')).toBeInTheDocument();

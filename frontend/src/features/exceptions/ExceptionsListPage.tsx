@@ -5,6 +5,7 @@ import { StatusBadge } from '../../components/StatusBadge';
 import type { DiscrepancyCode, ExceptionListParams } from '../../types/matching';
 import { DISCREPANCY_INFO } from '../matching/discrepancyLabels';
 import { useExceptions } from './exceptionQueries';
+import { Pagination } from '../../components/ui';
 
 const STATUSES = ['OPEN', 'RESOLVED', 'ALL'] as const;
 const CODES = Object.keys(DISCREPANCY_INFO) as DiscrepancyCode[];
@@ -146,30 +147,7 @@ export function ExceptionsListPage() {
                 </li>
               ))}
             </ul>
-            <nav aria-label="Pagination" className="flex items-center justify-between text-sm">
-              <p className="text-slate-600">
-                {data.page.totalElements} exception{data.page.totalElements === 1 ? '' : 's'} · page{' '}
-                {data.page.number + 1} of {Math.max(1, data.page.totalPages)}
-              </p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={page === 0}
-                  onClick={() => update({ page: page - 1 })}
-                  className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  disabled={page + 1 >= data.page.totalPages}
-                  onClick={() => update({ page: page + 1 })}
-                  className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
-                >
-                  Next
-                </button>
-              </div>
-            </nav>
+            <Pagination page={data.page} noun="exception" onPage={(p) => update({ page: p })} />
           </>
         )
       )}

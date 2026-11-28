@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockFetch, requestHeaders } from '../../test/fetchMock';
 import { renderApp } from '../../test/renderApp';
 import { APPROVER, demoSession, NO_SESSION } from '../../test/sessionFixtures';
+import { answerConfirm } from '../../test/confirm';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -56,10 +57,9 @@ describe('demo session flow', () => {
     renderApp('/app');
 
     const select = await screen.findByLabelText('Acting as');
-    const confirmSwitch = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await userEvent.selectOptions(select, APPROVER.id);
-    expect(confirmSwitch).toHaveBeenCalledWith(
-      "Switch to Sam Rivera (Approver)? You'll see approval actions instead of clerk actions.",
+    expect(await answerConfirm(true)).toContain(
+      "Switch to Sam Rivera (Approver)?You'll see approval actions instead of clerk actions.",
     );
 
     expect(await screen.findByText(/Welcome, Sam Rivera\./)).toBeInTheDocument();
@@ -71,6 +71,7 @@ describe('demo session flow', () => {
 
     // The next state-changing request uses the NEW token returned by the switch.
     await userEvent.click(screen.getByRole('button', { name: 'End demo' }));
+    await answerConfirm(true);
     await waitFor(() =>
       expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true),
     );
@@ -83,10 +84,10 @@ describe('demo session flow', () => {
       'GET /api/v1/demo/session': { status: 200, body: demoSession() },
       'DELETE /api/v1/demo/session': { status: 204 },
     });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     const { router } = renderApp('/app');
 
     await userEvent.click(await screen.findByRole('button', { name: 'End demo' }));
+    await answerConfirm(true);
 
     expect(await screen.findByText(/Demo ended/)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
@@ -159,8 +160,8 @@ describe('identity switcher', () => {
     expect(screen.getByTestId('identity-colour')).toHaveClass('bg-teal-500');
     expect(screen.getByTestId('identity-colour')).toHaveAttribute('title', 'clerk');
 
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
     await userEvent.selectOptions(select, APPROVER.id);
+    await answerConfirm(false);
 
     expect(select).toHaveDisplayValue('Jordan Lee — AP Clerk');
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);

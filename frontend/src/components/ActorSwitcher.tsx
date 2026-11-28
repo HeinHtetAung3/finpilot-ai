@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 
 import { useSession } from '../features/session/SessionContext';
 import type { DemoActor } from '../types/session';
+import { useConfirm } from './ui';
 
 /** Identity colours (ui-design §3): clerk teal, approver violet, both roles amber. Never the only signal. */
 function tone(actor: DemoActor): { dot: string; label: string } {
@@ -32,6 +33,7 @@ export function ActorSwitcher() {
   const selectId = useId();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
+  const confirm = useConfirm();
 
   if (state.status !== 'active') return null;
   const { actor, availableActors } = state.session;
@@ -41,11 +43,12 @@ export function ActorSwitcher() {
     const target = availableActors.find((a) => a.id === actorId);
     if (!target || actorId === actor.id) return;
     // The select stays on the current identity until the server confirms the switch, so a cancel changes nothing.
-    if (
-      !window.confirm(`Switch to ${target.displayName} (${target.title})? ${consequence(target)}`)
-    ) {
-      return;
-    }
+    const ok = await confirm({
+      title: `Switch to ${target.displayName} (${target.title})?`,
+      message: consequence(target),
+      confirmLabel: `Switch to ${target.displayName}`,
+    });
+    if (!ok) return;
     setPending(true);
     setError(undefined);
     try {

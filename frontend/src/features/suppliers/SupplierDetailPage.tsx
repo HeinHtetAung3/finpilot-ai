@@ -7,12 +7,14 @@ import { ApiError } from '../../lib/apiClient';
 import { describeApiError, problemCode } from '../../lib/problems';
 import { useHasRole } from '../session/roles';
 import { useChangeSupplierStatus, useSupplier } from './supplierQueries';
+import { useConfirm } from '../../components/ui';
 
 /** `/app/suppliers/:id`: supplier details with edit and deactivate/reactivate for clerks. */
 export function SupplierDetailPage() {
   const { id = '' } = useParams();
   const supplier = useSupplier(id);
   const changeStatus = useChangeSupplierStatus(id);
+  const confirm = useConfirm();
   const canManage = useHasRole('AP_CLERK');
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string }>();
 
@@ -40,10 +42,17 @@ export function SupplierDetailPage() {
 
   const onToggle = async () => {
     const action = active ? 'deactivate' : 'reactivate';
-    const question = active
-      ? `Deactivate ${s.supplierCode}? It can no longer be used for new purchase orders or invoices. History is kept.`
-      : `Reactivate ${s.supplierCode}?`;
-    if (!window.confirm(question)) return;
+    const ok = await confirm(
+      active
+        ? {
+            title: `Deactivate ${s.supplierCode}?`,
+            message: 'It can no longer be used for new purchase orders or invoices. History is kept.',
+            confirmLabel: 'Deactivate supplier',
+            tone: 'danger',
+          }
+        : { title: `Reactivate ${s.supplierCode}?`, confirmLabel: 'Reactivate supplier' },
+    );
+    if (!ok) return;
     setMessage(undefined);
     try {
       await changeStatus.mutateAsync(action);

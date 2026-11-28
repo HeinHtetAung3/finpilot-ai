@@ -7,6 +7,7 @@ import { StatusBadge } from '../../components/StatusBadge';
 import type { SupplierStatus } from '../../types/supplier';
 import { useHasRole } from '../session/roles';
 import { useSuppliers } from './supplierQueries';
+import { Pagination } from '../../components/ui';
 
 /**
  * `/app/suppliers`: searchable, filterable, paged supplier list. Filters live in the URL (`?q=&status=&page=`), so
@@ -195,30 +196,7 @@ export function SuppliersListPage() {
                 </tbody>
               </table>
             </div>
-            <nav aria-label="Pagination" className="flex items-center justify-between text-sm">
-              <p className="text-slate-600">
-                {data.page.totalElements} supplier{data.page.totalElements === 1 ? '' : 's'} · page{' '}
-                {data.page.number + 1} of {Math.max(1, data.page.totalPages)}
-              </p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={page === 0}
-                  onClick={() => update({ page: page - 1 })}
-                  className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  disabled={page + 1 >= data.page.totalPages}
-                  onClick={() => update({ page: page + 1 })}
-                  className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
-                >
-                  Next
-                </button>
-              </div>
-            </nav>
+            <Pagination page={data.page} noun="supplier" onPage={(p) => update({ page: p })} />
           </>
         )
       )}

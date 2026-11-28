@@ -7,6 +7,7 @@ import { ISSUED_PO, purchaseOrder, summaryOf } from '../../test/purchaseOrderFix
 import { renderApp } from '../../test/renderApp';
 import { APPROVER, demoSession } from '../../test/sessionFixtures';
 import { page, supplier } from '../../test/supplierFixtures';
+import { answerConfirm } from '../../test/confirm';
 
 const HARBOR = supplier();
 const DRAFT = purchaseOrder();
@@ -112,10 +113,10 @@ describe('purchase order detail', () => {
       [`GET /api/v1/purchase-orders/${DRAFT.id}`]: { status: 200, body: DRAFT },
       [`POST /api/v1/purchase-orders/${DRAFT.id}/issue`]: { status: 200, body: issued },
     });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderApp(`/app/purchase-orders/${DRAFT.id}`);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Issue' }));
+    await answerConfirm(true);
 
     expect(await screen.findByText('PO-000005 issued.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
@@ -164,10 +165,10 @@ describe('purchase order detail', () => {
       [`DELETE /api/v1/purchase-orders/${DRAFT.id}`]: { status: 204 },
       'GET /api/v1/purchase-orders': { status: 200, body: page([]) },
     });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     const { router } = renderApp(`/app/purchase-orders/${DRAFT.id}`);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Discard draft' }));
+    await answerConfirm(true);
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/app/purchase-orders'));
     expect(await screen.findByText('No purchase orders yet.')).toBeInTheDocument();

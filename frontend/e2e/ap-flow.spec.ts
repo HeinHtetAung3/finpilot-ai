@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { actAs, matchingResult, openInvoice, openTab, startDemo } from './helpers';
+import { actAs, confirmAction, matchingResult, openInvoice, openTab, startDemo } from './helpers';
 
 /**
  * The whole accounts payable story on seeded data: an invoice bills more than was received, the missing delivery is
@@ -69,6 +69,8 @@ test('blocked invoice → receipt → re-match → submit → approve → paymen
   await actAs(page, 'Jordan Lee — AP Clerk');
   await openInvoice(page, 'AP-000002');
   await page.getByRole('button', { name: 'Mark payment-ready' }).click();
+  await expect(page.getByRole('alertdialog')).toContainText('cannot be undone');
+  await confirmAction(page);
   await expect(page.getByRole('button', { name: 'Mark payment-ready' })).toHaveCount(0);
 
   // The audit history tells the same story.

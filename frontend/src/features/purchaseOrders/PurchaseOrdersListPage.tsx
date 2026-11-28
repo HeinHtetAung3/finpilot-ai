@@ -10,6 +10,7 @@ import { useSuppliers } from '../suppliers/supplierQueries';
 import { PoStatusBadge } from './PoStatusBadge';
 import { poStatusLabel } from './poStatus';
 import { usePurchaseOrders } from './purchaseOrderQueries';
+import { Pagination } from '../../components/ui';
 
 const isStatus = (value: string | null): value is PurchaseOrderStatus =>
   PO_STATUSES.includes(value as PurchaseOrderStatus);
@@ -232,30 +233,7 @@ export function PurchaseOrdersListPage() {
                 </tbody>
               </table>
             </div>
-            <nav aria-label="Pagination" className="flex items-center justify-between text-sm">
-              <p className="text-slate-600">
-                {data.page.totalElements} purchase order{data.page.totalElements === 1 ? '' : 's'} ·
-                page {data.page.number + 1} of {Math.max(1, data.page.totalPages)}
-              </p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={page === 0}
-                  onClick={() => update({ page: page - 1 })}
-                  className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  disabled={page + 1 >= data.page.totalPages}
-                  onClick={() => update({ page: page + 1 })}
-                  className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
-                >
-                  Next
-                </button>
-              </div>
-            </nav>
+            <Pagination page={data.page} noun="purchase order" onPage={(p) => update({ page: p })} />
           </>
         )
       )}

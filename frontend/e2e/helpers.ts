@@ -2,8 +2,6 @@ import { expect, type Page } from '@playwright/test';
 
 /** Starts a fresh demo (its own seeded workspace) and waits for the workspace page. */
 export async function startDemo(page: Page) {
-  // Every confirmation in this app is a browser confirm dialog.
-  page.on('dialog', (dialog) => void dialog.accept());
   await page.goto('/');
   await page.getByRole('button', { name: 'Try the demo' }).click();
   await expect(page).toHaveURL(/\/app$/);
@@ -12,7 +10,16 @@ export async function startDemo(page: Page) {
 
 export async function actAs(page: Page, who: 'Jordan Lee — AP Clerk' | 'Sam Rivera — Approver') {
   await page.getByLabel('Acting as').selectOption({ label: who });
+  await confirmAction(page);
   await expect(page.getByLabel('Acting as').locator('option:checked')).toHaveText(who);
+}
+
+/** Answers the app's confirmation dialog with its action button (never Cancel). */
+export async function confirmAction(page: Page) {
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button').last().click();
+  await expect(dialog).toHaveCount(0);
 }
 
 /** Opens an invoice from the invoice list, as a user would. */

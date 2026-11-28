@@ -16,6 +16,7 @@ import {
   useIssuePurchaseOrder,
   usePurchaseOrder,
 } from './purchaseOrderQueries';
+import { useConfirm } from '../../components/ui';
 
 type Message = { kind: 'success' | 'error'; text: string };
 
@@ -231,12 +232,16 @@ function Actions({ po, onMessage, onFailure }: ActionsProps) {
   const discard = useDiscardPurchaseOrder(po.id);
   const cancel = useCancelPurchaseOrder(po.id);
   const close = useClosePurchaseOrder(po.id);
+  const confirm = useConfirm();
   const busy = issue.isPending || discard.isPending || cancel.isPending || close.isPending;
 
   const onIssue = async () => {
-    if (!window.confirm(`Issue ${po.poNumber}? Issued purchase orders can no longer be edited.`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: `Issue ${po.poNumber}?`,
+      message: 'Issued purchase orders can no longer be edited.',
+      confirmLabel: 'Issue purchase order',
+    });
+    if (!ok) return;
     onMessage(undefined);
     try {
       await issue.mutateAsync();
@@ -247,9 +252,13 @@ function Actions({ po, onMessage, onFailure }: ActionsProps) {
   };
 
   const onDiscard = async () => {
-    if (!window.confirm(`Discard draft ${po.poNumber}? This deletes the draft and its lines.`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: `Discard draft ${po.poNumber}?`,
+      message: 'This deletes the draft and its lines.',
+      confirmLabel: 'Discard draft',
+      tone: 'danger',
+    });
+    if (!ok) return;
     onMessage(undefined);
     try {
       await discard.mutateAsync();

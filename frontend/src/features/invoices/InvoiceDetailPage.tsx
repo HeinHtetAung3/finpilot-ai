@@ -17,6 +17,7 @@ import { InvoiceStatusBadge, MatchStatusBadge } from './InvoiceBadges';
 import { InvoiceDocuments } from './InvoiceDocuments';
 import { useDiscardInvoice, useInvoice, useInvoiceHistory } from './invoiceQueries';
 import { INVOICE_STATUS_DISPLAY } from './invoiceStatus';
+import { useConfirm } from '../../components/ui';
 
 /**
  * `/app/invoices/:id`: the invoice as printed, in tabs (the tab is in the URL, `?tab=`): an overview with the
@@ -365,14 +366,17 @@ function LinesAndTotals({ invoice: inv }: { invoice: Invoice }) {
 function DraftActions({ invoice }: { invoice: Invoice }) {
   const navigate = useNavigate();
   const discard = useDiscardInvoice(invoice.id);
+  const confirm = useConfirm();
   const [error, setError] = useState<string>();
 
   const onDiscard = async () => {
-    if (
-      !window.confirm(`Discard draft ${invoice.reference}? This deletes the draft and its lines.`)
-    ) {
-      return;
-    }
+    const ok = await confirm({
+      title: `Discard draft ${invoice.reference}?`,
+      message: 'This deletes the draft and its lines.',
+      confirmLabel: 'Discard draft',
+      tone: 'danger',
+    });
+    if (!ok) return;
     setError(undefined);
     try {
       await discard.mutateAsync();

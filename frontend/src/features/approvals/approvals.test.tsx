@@ -10,6 +10,7 @@ import type { ApprovalRequest, ApprovalSummary } from '../../types/approval';
 import type { Invoice } from '../../types/invoice';
 import type { MatchingResult } from '../../types/matching';
 import type { DemoActor } from '../../types/session';
+import { answerConfirm } from '../../test/confirm';
 
 const HARBOR = supplier();
 const actorRef = (a: DemoActor) => ({ id: a.id, displayName: a.displayName, title: a.title });
@@ -353,8 +354,8 @@ describe('approval request', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     await screen.findByRole('alert');
     routes[URL] = ok(detail({ submittedBy: actorRef(MANAGER) }));
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     await userEvent.selectOptions(screen.getByLabelText('Acting as'), APPROVER.id);
+    await answerConfirm(true);
 
     await waitFor(() =>
       expect(screen.queryByText(/the server refuses your decision/)).not.toBeInTheDocument(),
@@ -535,15 +536,15 @@ describe('approval on the invoice', () => {
       'POST /api/v1/invoices/inv-4/payment-ready': ok(ready),
     };
     const fetchMock = mockFetch(routes);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderApp('/app/invoices/inv-4');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Mark payment-ready' }));
+    expect(await answerConfirm(false)).toContain('cannot be undone');
     expect(posts(fetchMock)).toHaveLength(0);
 
-    confirm.mockReturnValue(true);
     Object.assign(routes, invoiceRoutes(ready, [approved]));
     await userEvent.click(screen.getByRole('button', { name: 'Mark payment-ready' }));
+    await answerConfirm(true);
     expect(await screen.findByText(/Payment-ready since/)).toHaveTextContent(
       'FinPilot never creates a payment',
     );

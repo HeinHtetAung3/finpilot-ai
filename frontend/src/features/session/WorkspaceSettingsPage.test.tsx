@@ -1,10 +1,11 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { mockFetch, requestHeaders } from '../../test/fetchMock';
 import { renderApp } from '../../test/renderApp';
 import { demoSession, MANAGER } from '../../test/sessionFixtures';
+import { answerConfirm } from '../../test/confirm';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -40,7 +41,6 @@ describe('WorkspaceSettingsPage', () => {
       },
       'DELETE /api/v1/demo/session': { status: 204 },
     });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderApp('/app/workspace');
 
     await userEvent.type(await screen.findByLabelText(/Type RESET to confirm/), 'RESET');
@@ -60,6 +60,10 @@ describe('WorkspaceSettingsPage', () => {
     // Later state-changing requests use the token issued by the reset.
     const endSection = screen.getByRole('region', { name: 'End demo' });
     await userEvent.click(within(endSection).getByRole('button', { name: 'End demo' }));
+    await answerConfirm(true);
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true),
+    );
     const endCall = fetchMock.mock.calls.findIndex(([, init]) => init?.method === 'DELETE');
     expect(requestHeaders(fetchMock, endCall)['X-CSRF-Token']).toBe('csrf-after');
   });

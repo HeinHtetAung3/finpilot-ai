@@ -16,6 +16,7 @@ import {
   useReviseInvoice,
   useSubmitInvoice,
 } from './approvalQueries';
+import { useConfirm } from '../../components/ui';
 
 interface InvoiceApprovalProps {
   invoice: Invoice;
@@ -217,10 +218,16 @@ function ReviseAction({ invoice }: { invoice: Invoice }) {
 
 function PaymentReadyAction({ invoice }: { invoice: Invoice }) {
   const mark = useMarkPaymentReady(invoice.id);
+  const confirm = useConfirm();
   const [error, setError] = useState<string>();
 
   const onMark = async () => {
-    if (!window.confirm(`Mark ${invoice.reference} payment-ready? This cannot be undone.`)) return;
+    const ok = await confirm({
+      title: `Mark ${invoice.reference} payment-ready?`,
+      message: 'This is final and cannot be undone. FinPilot never creates a payment.',
+      confirmLabel: 'Mark payment-ready',
+    });
+    if (!ok) return;
     setError(undefined);
     try {
       await mark.mutateAsync();

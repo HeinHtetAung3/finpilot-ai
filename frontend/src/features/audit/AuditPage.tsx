@@ -5,6 +5,7 @@ import type { AuditEvent } from '../../types/audit';
 import { useSession } from '../session/SessionContext';
 import { ACTION_LABELS, actorText, ENTITY_LABELS, entityLink } from './auditLabels';
 import { useAuditEvents } from './auditQueries';
+import { Pagination } from '../../components/ui';
 
 const FILTERS = ['entityType', 'action', 'actorId', 'from', 'to', 'entityId'] as const;
 const FIELD = 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm';
@@ -168,30 +169,7 @@ export function AuditPage() {
                 <AuditItem key={event.id} event={event} />
               ))}
             </ol>
-            <nav aria-label="Pagination" className="flex items-center justify-between text-sm">
-              <p className="text-slate-600">
-                {data.page.totalElements} event{data.page.totalElements === 1 ? '' : 's'} · page{' '}
-                {data.page.number + 1} of {Math.max(1, data.page.totalPages)}
-              </p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={page === 0}
-                  onClick={() => update('page', page - 1)}
-                  className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  disabled={page + 1 >= data.page.totalPages}
-                  onClick={() => update('page', page + 1)}
-                  className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
-                >
-                  Next
-                </button>
-              </div>
-            </nav>
+            <Pagination page={data.page} noun="event" onPage={(p) => update('page', p)} />
           </>
         )
       )}

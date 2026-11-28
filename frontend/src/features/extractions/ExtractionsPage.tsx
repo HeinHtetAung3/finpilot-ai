@@ -15,6 +15,7 @@ import {
   useStartExtraction,
   type ReadingInput,
 } from './extractionQueries';
+import { Pagination } from '../../components/ui';
 
 /** Quota and availability errors carry a useful message of their own; the rest are upload errors. */
 function readingErrorMessage(error: unknown): string {
@@ -118,26 +119,7 @@ export function ExtractionsPage() {
                   );
                 })}
               </ul>
-              {data.page.totalPages > 1 && (
-                <nav aria-label="Pagination" className="flex justify-end gap-2 text-sm">
-                  <button
-                    type="button"
-                    disabled={page === 0}
-                    onClick={() => goTo(page - 1)}
-                    className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
-                  >
-                    Previous
-                  </button>
-                  <button
-                    type="button"
-                    disabled={page + 1 >= data.page.totalPages}
-                    onClick={() => goTo(page + 1)}
-                    className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
-                  >
-                    Next
-                  </button>
-                </nav>
-              )}
+              <Pagination page={data.page} onPage={(p) => goTo(p)} />
             </>
           )
         )}

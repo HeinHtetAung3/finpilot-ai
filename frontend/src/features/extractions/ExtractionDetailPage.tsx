@@ -24,6 +24,7 @@ import {
   valueOf,
 } from './extractionPrefill';
 import { useConfirmExtraction, useDiscardExtraction, useExtraction } from './extractionQueries';
+import { useConfirm } from '../../components/ui';
 
 const CONFIDENCE_TONES: Record<ExtractedField['confidenceLevel'], StatusTone> = {
   HIGH: 'up',
@@ -197,6 +198,7 @@ function Review({
   const navigate = useNavigate();
   const confirm = useConfirmExtraction(e.id);
   const discard = useDiscardExtraction(e.id);
+  const ask = useConfirm();
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string>();
 
@@ -226,7 +228,13 @@ function Review({
     });
 
   const onDiscard = async () => {
-    if (!window.confirm('Discard this reading? The uploaded document is deleted.')) return;
+    const ok = await ask({
+      title: 'Discard this reading?',
+      message: 'The uploaded document is deleted.',
+      confirmLabel: 'Discard reading',
+      tone: 'danger',
+    });
+    if (!ok) return;
     setError(undefined);
     try {
       await discard.mutateAsync();
