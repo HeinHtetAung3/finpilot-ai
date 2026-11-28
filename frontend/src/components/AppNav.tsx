@@ -167,7 +167,7 @@ export function AppNav({
             <li key={group.label}>
               <span
                 id={id}
-                className={`mb-1 block text-[11px] font-semibold tracking-wider text-slate-500 uppercase ${groupLabelClass[variant]}`}
+                className={`mb-1 block text-[11px] font-semibold tracking-wider text-slate-400 uppercase ${groupLabelClass[variant]}`}
               >
                 {group.label}
               </span>

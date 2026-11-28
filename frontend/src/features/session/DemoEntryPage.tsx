@@ -168,7 +168,7 @@ export function DemoEntryPage() {
       >
         <div className="grid items-center gap-10 lg:grid-cols-[3fr_2fr]">
           <div className="space-y-5">
-            <p className="text-sm font-semibold tracking-wider text-brand-100 uppercase">
+            <p className="text-sm font-semibold tracking-wider text-white uppercase">
               Portfolio demo · Accounts payable
             </p>
             <h1 id="hero-heading" className="text-3xl font-bold tracking-tight sm:text-5xl">
@@ -224,7 +224,7 @@ export function DemoEntryPage() {
                 {error}
               </p>
             )}
-            <p className="text-sm text-brand-100">
+            <p className="text-sm text-white">
               No registration. Synthetic data only, deleted automatically after a few hours. No real
               payments, suppliers or financial records.
             </p>
