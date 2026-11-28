@@ -15,6 +15,8 @@ export interface DashboardSummary {
     pendingApprovalAmount: string;
     paymentReadyAmount: string;
   }[];
+  /** The last 8 weeks, oldest first; `weekStart` is a Monday (ISO date). Weeks without invoices count 0. */
+  invoiceVolume: { weekStart: string; invoices: number }[];
   /** Newest first; `entityId` is null for session and workspace events. */
   recentActivity: {
     occurredAt: string;

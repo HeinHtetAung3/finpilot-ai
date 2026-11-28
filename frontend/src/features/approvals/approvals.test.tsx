@@ -222,7 +222,7 @@ describe('approval queue', () => {
     const fetchMock = mockFetch({ ...session(CLERK) });
     renderApp('/app');
 
-    await screen.findByRole('heading', { name: 'Welcome, Jordan Lee' });
+    await screen.findByText(/Welcome, Jordan Lee\./);
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('approval-requests'))).toBe(
       false,
     );

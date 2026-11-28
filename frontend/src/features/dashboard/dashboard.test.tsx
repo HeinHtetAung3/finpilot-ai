@@ -12,6 +12,16 @@ const SUMMARY: DashboardSummary = {
   invoices: { draft: 3, pendingApproval: 2, approved: 1, rejected: 0, paymentReady: 1 },
   openExceptions: 2,
   purchaseOrders: { draft: 1, open: 2, received: 2 },
+  invoiceVolume: [
+    { weekStart: '2026-10-05', invoices: 0 },
+    { weekStart: '2026-10-12', invoices: 1 },
+    { weekStart: '2026-10-19', invoices: 0 },
+    { weekStart: '2026-10-26', invoices: 2 },
+    { weekStart: '2026-11-02', invoices: 0 },
+    { weekStart: '2026-11-09', invoices: 0 },
+    { weekStart: '2026-11-16', invoices: 3 },
+    { weekStart: '2026-11-23', invoices: 1 },
+  ],
   totalsByCurrency: [
     { currency: 'EUR', pendingApprovalAmount: '0.00', paymentReadyAmount: '2142.00' },
     { currency: 'GBP', pendingApprovalAmount: '742.80', paymentReadyAmount: '0.00' },
@@ -100,8 +110,8 @@ describe('dashboard', () => {
     expect(within(figures).getByRole('link', { name: /Open exceptions/ })).toHaveTextContent(
       '2Blocking submission',
     );
-    expect(within(figures).getByRole('link', { name: /Draft invoices/ })).toHaveTextContent(
-      '1 approved · 0 rejected',
+    expect(within(figures).getByRole('link', { name: /^Invoices/ })).toHaveTextContent(
+      '3 draft · 1 approved · 0 rejected',
     );
     expect(figures).toHaveTextContent('Purchase orders: 2 open, 2 received, 1 draft');
   });
@@ -184,5 +194,33 @@ describe('dashboard', () => {
   it('is the Dashboard entry of the main navigation', async () => {
     setup();
     expect(await screen.findByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/app');
+  });
+});
+
+describe('dashboard charts', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('draws the weekly volume and the status split from the summary, readable without seeing them', async () => {
+    mockFetch({
+      'GET /api/v1/demo/session': { status: 200, body: demoSession() },
+      'GET /api/v1/dashboard/summary': { status: 200, body: SUMMARY },
+      'GET /api/v1/invoices?size=100': { status: 200, body: page(SEEDED) },
+    });
+    renderApp('/app');
+
+    const volume = await screen.findByRole('img', { name: /7 invoices dated in the last 8 weeks/ });
+    expect(volume).toHaveAccessibleName(
+      '7 invoices dated in the last 8 weeks, weeks of 5 Oct to 23 Nov.',
+    );
+    expect(screen.getByText('Week of 2026-11-16: 3')).toBeInTheDocument();
+
+    const donut = screen.getByRole('img', { name: /invoices: 3 draft/ });
+    expect(donut).toHaveAccessibleName(
+      '7 invoices: 3 draft, 2 waiting for approval, 1 approved, 1 payment-ready, 0 rejected.',
+    );
+    const legend = screen.getByRole('list', { name: 'Legend' });
+    expect(within(legend).getByText('Draft').closest('li')).toHaveTextContent('Draft3(43%)');
   });
 });

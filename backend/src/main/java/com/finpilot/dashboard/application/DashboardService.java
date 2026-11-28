@@ -1,6 +1,9 @@
 package com.finpilot.dashboard.application;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -27,13 +30,16 @@ import com.finpilot.security.DemoPrincipal;
 public class DashboardService {
 
     static final int RECENT_ACTIVITY = 8;
+    static final int VOLUME_WEEKS = 8;
 
     private final JdbcClient jdbc;
     private final AuditTrail audit;
+    private final Clock clock;
 
-    public DashboardService(JdbcClient jdbc, AuditTrail audit) {
+    public DashboardService(JdbcClient jdbc, AuditTrail audit, Clock clock) {
         this.jdbc = jdbc;
         this.audit = audit;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -64,13 +70,26 @@ public class DashboardService {
                         // Workspace and session ids are never part of a response (as in the audit API).
                         e.entityType().startsWith("DEMO_") ? null : e.entityId(), e.entityLabel()))
                 .toList();
+        // Invoices per week of their invoice date, the last weeks up to this one; weeks without invoices count 0.
+        LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
+        List<WeekCount> volume = jdbc.sql("""
+                SELECT w::date AS week_start, count(i.id) AS invoices
+                  FROM generate_series(date_trunc('week', CAST(:today AS date)) - (:weeks - 1) * interval '1 week',
+                                       date_trunc('week', CAST(:today AS date)), interval '1 week') AS w
+                  LEFT JOIN invoices i
+                         ON i.workspace_id = :w AND date_trunc('week', i.invoice_date) = w
+                 GROUP BY w
+                 ORDER BY w""")
+                .param("today", today).param("weeks", VOLUME_WEEKS).param("w", workspace)
+                .query((rs, n) -> new WeekCount(rs.getObject("week_start", LocalDate.class), rs.getLong("invoices")))
+                .list();
         return new Summary(
                 new InvoiceCounts(get(invoices, "DRAFT"), get(invoices, "PENDING_APPROVAL"), get(invoices, "APPROVED"),
                         get(invoices, "REJECTED"), get(invoices, "PAYMENT_READY")),
                 openExceptions,
                 new OrderCounts(get(orders, "DRAFT"), get(orders, "ISSUED") + get(orders, "PARTIALLY_RECEIVED"),
                         get(orders, "RECEIVED")),
-                totals, recent);
+                totals, volume, recent);
     }
 
     private Map<String, Long> counts(String sql, UUID workspace) {
@@ -94,12 +113,16 @@ public class DashboardService {
     public record CurrencyTotals(String currency, String pendingApprovalAmount, String paymentReadyAmount) {
     }
 
+    /** Invoices whose invoice date falls in the week starting on {@code weekStart} (a Monday). */
+    public record WeekCount(LocalDate weekStart, long invoices) {
+    }
+
     /** {@code entityId} is null for session and workspace events. */
     public record Activity(Instant occurredAt, String action, String actorDisplayName, String summary,
             String entityType, UUID entityId, String entityLabel) {
     }
 
     public record Summary(InvoiceCounts invoices, long openExceptions, OrderCounts purchaseOrders,
-            List<CurrencyTotals> totalsByCurrency, List<Activity> recentActivity) {
+            List<CurrencyTotals> totalsByCurrency, List<WeekCount> invoiceVolume, List<Activity> recentActivity) {
     }
 }

@@ -61,6 +61,24 @@ class DashboardIT {
     }
 
     @Test
+    void invoiceVolumeCountsTheLastEightWeeksByInvoiceDate() {
+        JsonNode volume = summary().get("invoiceVolume");
+
+        assertThat(volume).hasSize(8);
+        java.time.LocalDate thisWeek = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
+                .with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+        assertThat(volume.get(7).get("weekStart").asString()).isEqualTo(thisWeek.toString());
+        assertThat(volume.get(0).get("weekStart").asString()).isEqualTo(thisWeek.minusWeeks(7).toString());
+        long total = 0;
+        for (JsonNode week : volume) {
+            total += week.get("invoices").asLong();
+        }
+        Long inWindow = jdbc.queryForObject("SELECT count(*) FROM invoices WHERE workspace_id = ?"
+                + " AND invoice_date >= ?", Long.class, workspace, thisWeek.minusWeeks(7));
+        assertThat(total).as("every invoice dated in the window, once").isEqualTo(inWindow).isEqualTo(7);
+    }
+
+    @Test
     void figuresFollowEveryChange() {
         String ap4 = invoiceId("AP-000004"); // GBP 588.00, submitted by Jordan Lee
         String request = jdbc.queryForObject("SELECT id::text FROM approval_requests WHERE invoice_id = ?::uuid",
