@@ -1,5 +1,6 @@
 import {
   BadgeCheck,
+  ChartColumn,
   Bot,
   Building2,
   FileText,
@@ -79,7 +80,10 @@ export function AppNav({
   const groups: Group[] = [
     {
       label: 'Overview',
-      items: [{ to: '/app', label: 'Dashboard', Icon: LayoutDashboard, end: true }],
+      items: [
+        { to: '/app', label: 'Dashboard', Icon: LayoutDashboard, end: true },
+        { to: '/app/reports', label: 'Reports', Icon: ChartColumn },
+      ],
     },
     {
       label: 'Procurement',

@@ -11,9 +11,43 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const USAGE = {
+  'GET /api/v1/ai/usage': {
+    status: 200,
+    body: {
+      documentReading: { mode: 'DEMO', limit: 10, remaining: 10 },
+      explanations: { mode: 'RULES', limit: null, remaining: null },
+      assistant: { mode: 'RULES', limit: null, remaining: null },
+    },
+  },
+};
+
 const resetSection = () => screen.getByRole('region', { name: 'Reset workspace' });
 
 describe('WorkspaceSettingsPage', () => {
+  it('shows who answers each AI feature and what is left, and what the demo does not do', async () => {
+    mockFetch({
+      'GET /api/v1/demo/session': { status: 200, body: demoSession() },
+      'GET /api/v1/ai/usage': {
+        status: 200,
+        body: {
+          documentReading: { mode: 'DEMO', limit: 10, remaining: 8 },
+          explanations: { mode: 'RULES', limit: null, remaining: null },
+          assistant: { mode: 'AI', limit: 30, remaining: 30 },
+        },
+      },
+    });
+    renderApp('/app/workspace');
+
+    const usage = await screen.findByLabelText('AI usage');
+    expect(usage).toHaveTextContent('Document readingDemo reader, not AI · 8 of 10 left');
+    expect(usage).toHaveTextContent('Matching explanationsFixed rules, without AI · no limit');
+    expect(usage).toHaveTextContent('Assistant questionsAI · 30 of 30 left');
+    expect(screen.getByRole('region', { name: 'What this demo does not do' })).toHaveTextContent(
+      'No real money moves',
+    );
+  });
+
   it('only enables reset after typing the exact confirmation word', async () => {
     mockFetch({
       'GET /api/v1/demo/session': { status: 200, body: demoSession(MANAGER, 'csrf-1') },
@@ -70,6 +104,7 @@ describe('WorkspaceSettingsPage', () => {
 
   it('explains a rate-limited reset and keeps the workspace', async () => {
     mockFetch({
+      ...USAGE,
       'GET /api/v1/demo/session': { status: 200, body: demoSession() },
       'POST /api/v1/demo/workspace/reset': {
         status: 429,

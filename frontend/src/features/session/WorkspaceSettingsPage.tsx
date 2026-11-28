@@ -7,6 +7,8 @@ import { useNow } from '../../lib/useNow';
 import { useSession } from './SessionContext';
 import { useConfirm } from '../../components/ui';
 import { END_DEMO } from './endDemo';
+import { PageHeader } from '../../components/ui';
+import { DemoLimitations, WorkspaceAiUsage } from './WorkspaceAiUsage';
 
 const CONFIRM_WORD = 'RESET';
 
@@ -66,12 +68,10 @@ export function WorkspaceSettingsPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Workspace settings</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Your private demo workspace contains synthetic data only and is deleted automatically.
-        </p>
-      </div>
+      <PageHeader
+        title="Workspace settings"
+        description="Your private demo workspace contains synthetic data only and is deleted automatically."
+      />
 
       {message && (
         <p
@@ -86,17 +86,17 @@ export function WorkspaceSettingsPage() {
 
       <section
         aria-labelledby="workspace-facts"
-        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+        className="rounded-2xl border border-line bg-card p-5 shadow-sm"
       >
-        <h2 id="workspace-facts" className="font-semibold text-slate-900">
+        <h2 id="workspace-facts" className="font-semibold text-ink">
           This workspace
         </h2>
         <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt className="text-slate-500">Acting as</dt>
+          <dt className="text-ink-muted">Acting as</dt>
           <dd>
             {actor.displayName} — {actor.title}
           </dd>
-          <dt className="text-slate-500">Time remaining</dt>
+          <dt className="text-ink-muted">Time remaining</dt>
           <dd>
             {formatTimeRemaining(new Date(workspace.expiresAt), now)} (until{' '}
             {new Date(workspace.expiresAt).toLocaleTimeString([], {
@@ -105,10 +105,14 @@ export function WorkspaceSettingsPage() {
             })}
             )
           </dd>
-          <dt className="text-slate-500">Seed data version</dt>
+          <dt className="text-ink-muted">Seed data version</dt>
           <dd>{workspace.seedVersion}</dd>
         </dl>
       </section>
+
+      <WorkspaceAiUsage />
+
+      <DemoLimitations />
 
       <section
         aria-labelledby="reset-heading"

@@ -170,6 +170,14 @@ export const routes: RouteObject[] = [
             lazy: page(approvals, (m) => m.ApprovalDetailPage),
           },
           {
+            path: 'reports',
+            handle: { title: 'Reports' },
+            lazy: page(
+              () => import('../features/reports/ReportsPage'),
+              (m) => m.ReportsPage,
+            ),
+          },
+          {
             path: 'matching',
             handle: { title: 'Three-way matching' },
             lazy: page(

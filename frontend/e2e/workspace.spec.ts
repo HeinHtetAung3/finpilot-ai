@@ -117,3 +117,16 @@ test('the dashboard period changes the invoice-date figures, not the status coun
     /^Open exceptions2/,
   );
 });
+
+test('reports show the seeded figures per currency, from the main navigation', async ({ page }) => {
+  await startDemo(page);
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Reports' })
+    .click();
+
+  const totals = page.getByRole('list', { name: 'Totals per currency' });
+  await expect(totals.getByRole('listitem')).toHaveCount(3); // EUR, GBP, USD: never added together
+  await expect(page.getByRole('list', { name: 'Invoice status' })).toContainText('Rejected1');
+  await expect(page.getByLabel('Approval time figures')).toContainText('Decided2');
+});

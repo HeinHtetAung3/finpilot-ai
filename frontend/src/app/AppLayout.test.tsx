@@ -80,6 +80,7 @@ describe('workspace navigation', () => {
         .map((l) => l.textContent?.replace(/\d+$/, '')),
     ).toEqual([
       'Dashboard',
+      'Reports',
       'Suppliers',
       'Purchase orders',
       'Receipts',

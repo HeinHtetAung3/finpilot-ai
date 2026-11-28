@@ -29,7 +29,8 @@ import { useHasRole } from '../session/roles';
 import { useSession } from '../session/SessionContext';
 import { BarChart, Donut } from './charts';
 import { useDashboardSummary, useScenarioInvoices } from './dashboardQueries';
-import { DEFAULT_PERIOD, isPeriodKey, PERIODS, type PeriodKey, periodQuery } from './period';
+import { DEFAULT_PERIOD, isPeriodKey, type PeriodKey, periodQuery } from './period';
+import { PeriodSelector } from './PeriodSelector';
 import { scenarios } from './scenarios';
 
 /**
@@ -215,34 +216,6 @@ function weekLabel(isoDate: string): string {
     month: 'short',
     timeZone: 'UTC',
   });
-}
-
-function PeriodSelector({
-  period,
-  onPeriod,
-}: {
-  period: PeriodKey;
-  onPeriod: (key: PeriodKey) => void;
-}) {
-  return (
-    <div role="group" aria-label="Period" className="inline-flex rounded-lg bg-page p-0.5">
-      {PERIODS.map((p) => (
-        <button
-          key={p.key}
-          type="button"
-          aria-pressed={period === p.key}
-          onClick={() => onPeriod(p.key)}
-          className={`rounded-md px-2.5 py-1 text-xs font-medium focus-visible:outline-2 focus-visible:outline-brand-600 ${
-            period === p.key
-              ? 'bg-card text-brand-700 shadow-sm ring-1 ring-line'
-              : 'text-ink-muted hover:text-ink'
-          }`}
-        >
-          {p.label}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 function Charts({
