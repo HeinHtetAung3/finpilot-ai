@@ -1,26 +1,54 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens of the FinPilot UI (violet brand on a navy sidebar). Components use these names, never raw colours,
- * so the look can change in one place.
+ * Design tokens of the FinPilot UI (ui-design §12.2). Components use these names, never raw colours, so the look can
+ * change in one place. The brand scale is built around the primary #6D4AFF (600) and its hover #5937DE (700).
  */
 @theme {
-  --color-brand-50: var(--color-violet-50);
-  --color-brand-100: var(--color-violet-100);
-  --color-brand-200: var(--color-violet-200);
-  --color-brand-300: var(--color-violet-300);
-  --color-brand-400: var(--color-violet-400);
-  --color-brand-500: var(--color-violet-500);
-  --color-brand-600: var(--color-violet-600);
-  --color-brand-700: var(--color-violet-700);
-  --color-brand-800: var(--color-violet-800);
-  --color-brand-900: var(--color-violet-900);
-  --color-brand-950: var(--color-violet-950);
-  --color-sidebar: #161936;
-  --color-sidebar-hover: #23274d;
-  --color-sidebar-active: #6d28d9;
+  --color-brand-50: #f3f0ff;
+  --color-brand-100: #e9e3ff;
+  --color-brand-200: #d5caff;
+  --color-brand-300: #b7a4ff;
+  --color-brand-400: #9474ff;
+  --color-brand-500: #7c58ff;
+  --color-brand-600: #6d4aff;
+  --color-brand-700: #5937de;
+  --color-brand-800: #4729b4;
+  --color-brand-900: #3b2491;
+  --color-brand-950: #231457;
+  --color-accent: #2563eb;
+  --color-sidebar: #101b36;
+  --color-sidebar-hover: #172544;
+  --color-sidebar-active: #6d4aff;
+  --color-page: #f7f9fc;
+  --color-card: #ffffff;
+  --color-ink: #172033;
+  --color-ink-muted: #667085;
+  --color-line: #e5eaf2;
+  --color-success: #16a34a;
+  --color-warning: #d97706;
+  --color-danger: #dc2626;
+  --color-info: #2563eb;
   --font-sans:
     'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --animate-toast-in: toast-in 150ms ease-out;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 :root {
