@@ -33,7 +33,7 @@ export function ApprovalDetailPage() {
         ) : (
           <ErrorBlock error={approval.error} onRetry={() => void approval.refetch()} />
         )}
-        <Link to="/app/approvals" className="font-medium text-brand-700 hover:underline">
+        <Link to="/app/approvals" className="font-medium text-link hover:underline">
           Back to approvals
         </Link>
       </div>
@@ -60,7 +60,7 @@ export function ApprovalDetailPage() {
           </span>
         }
         description={
-          <Link to={`/app/invoices/${a.invoice.id}`} className="text-brand-700 hover:underline">
+          <Link to={`/app/invoices/${a.invoice.id}`} className="text-link hover:underline">
             Open the invoice with its lines, documents and history
           </Link>
         }

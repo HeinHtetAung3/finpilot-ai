@@ -221,7 +221,7 @@ function Subject({ event }: { event: AuditEvent }) {
   if (!event.entityLabel) return null;
   const link = entityLink(event);
   return link ? (
-    <Link to={link} className="font-mono text-brand-700 hover:underline">
+    <Link to={link} className="font-mono text-link hover:underline">
       {event.entityLabel}
     </Link>
   ) : (

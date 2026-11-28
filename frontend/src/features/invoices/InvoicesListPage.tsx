@@ -36,7 +36,7 @@ const COLUMNS: Column<InvoiceSummary>[] = [
     header: 'Reference',
     className: 'font-mono whitespace-nowrap',
     cell: (i) => (
-      <Link to={`/app/invoices/${i.id}`} className="font-medium text-brand-700 hover:underline">
+      <Link to={`/app/invoices/${i.id}`} className="font-medium text-link hover:underline">
         {i.reference}
       </Link>
     ),

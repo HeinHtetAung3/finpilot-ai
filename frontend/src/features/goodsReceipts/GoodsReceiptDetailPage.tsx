@@ -36,7 +36,7 @@ export function GoodsReceiptDetailPage() {
         ) : (
           <ErrorBlock error={receipt.error} onRetry={() => void receipt.refetch()} />
         )}
-        <Link to="/app/goods-receipts" className="font-medium text-brand-700 hover:underline">
+        <Link to="/app/goods-receipts" className="font-medium text-link hover:underline">
           Back to goods receipts
         </Link>
       </div>
@@ -57,7 +57,7 @@ export function GoodsReceiptDetailPage() {
             For{' '}
             <Link
               to={`/app/purchase-orders/${r.purchaseOrder.id}`}
-              className="font-mono text-brand-700 hover:underline"
+              className="font-mono text-link hover:underline"
             >
               {r.purchaseOrder.poNumber}
             </Link>{' '}

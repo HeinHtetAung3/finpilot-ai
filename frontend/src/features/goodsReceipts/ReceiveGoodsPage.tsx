@@ -40,7 +40,7 @@ export function ReceiveGoodsPage() {
     <div className="max-w-3xl space-y-6">
       <Link
         to={`/app/purchase-orders/${po.id}`}
-        className="text-sm font-medium text-brand-700 hover:underline"
+        className="text-sm font-medium text-link hover:underline"
       >
         ← {po.poNumber}
       </Link>
@@ -225,7 +225,7 @@ function ReceiveForm({ purchaseOrderId, orderDate, lines, onReload }: ReceiveFor
         </div>
       </div>
 
-      <fieldset className="space-y-4 rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
+      <fieldset className="space-y-4 rounded-2xl border border-slate-200 bg-card shadow-sm p-5">
         <legend className="px-1 font-semibold text-slate-900">Quantities received</legend>
         <ol className="space-y-4">
           {lines.map((line) => {

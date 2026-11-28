@@ -11,7 +11,7 @@ const PDF_VIEW = '#navpanes=0&view=FitH';
 /** An uploaded document shown inline (PDF in a frame, images directly). */
 export function DocumentPreview({ filename, mediaType, url }: DocumentPreviewProps) {
   return (
-    <figure className="space-y-2 rounded-2xl border border-slate-200 bg-white shadow-sm p-3">
+    <figure className="space-y-2 rounded-2xl border border-slate-200 bg-card shadow-sm p-3">
       {mediaType === 'application/pdf' ? (
         <iframe
           title={`Preview of ${filename}`}
@@ -28,7 +28,7 @@ export function DocumentPreview({ filename, mediaType, url }: DocumentPreviewPro
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-medium text-brand-700 underline"
+          className="font-medium text-link underline"
         >
           Open in a new tab
         </a>

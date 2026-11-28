@@ -33,7 +33,7 @@ export function FilterBar({
         <button
           type="button"
           onClick={onClear}
-          className="rounded-lg px-3 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600"
+          className="rounded-lg px-3 py-2 text-sm font-medium text-link hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600"
         >
           Clear filters
         </button>

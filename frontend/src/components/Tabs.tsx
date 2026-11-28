@@ -74,7 +74,7 @@ export function Tabs<K extends string>({
               onClick={() => onSelect(item.key)}
               className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors ${
                 active
-                  ? 'border-brand-600 text-brand-700'
+                  ? 'border-brand-600 text-link'
                   : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'
               }`}
             >

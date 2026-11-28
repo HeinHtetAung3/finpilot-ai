@@ -64,7 +64,7 @@ export function InvoiceDetailPage() {
         ) : (
           <ErrorBlock error={invoice.error} onRetry={() => void invoice.refetch()} />
         )}
-        <Link to="/app/invoices" className="font-medium text-brand-700 hover:underline">
+        <Link to="/app/invoices" className="font-medium text-link hover:underline">
           Back to invoices
         </Link>
       </div>
@@ -85,10 +85,7 @@ export function InvoiceDetailPage() {
         }
         description={
           <>
-            <Link
-              to={`/app/suppliers/${inv.supplier.id}`}
-              className="text-brand-700 hover:underline"
-            >
+            <Link to={`/app/suppliers/${inv.supplier.id}`} className="text-link hover:underline">
               {inv.supplier.name}
             </Link>{' '}
             · invoice no. <span className="font-mono">{inv.invoiceNumber}</span>
@@ -183,7 +180,7 @@ function InvoiceInformation({ invoice: inv }: { invoice: Invoice }) {
   return (
     <section
       aria-labelledby="invoice-details"
-      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+      className="rounded-2xl border border-slate-200 bg-card p-5 shadow-sm"
     >
       <h2 id="invoice-details" className="font-semibold text-slate-900">
         Invoice information
@@ -191,7 +188,7 @@ function InvoiceInformation({ invoice: inv }: { invoice: Invoice }) {
       <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
         <dt className="text-slate-500">Supplier</dt>
         <dd>
-          <Link to={`/app/suppliers/${inv.supplier.id}`} className="text-brand-800 hover:underline">
+          <Link to={`/app/suppliers/${inv.supplier.id}`} className="text-link hover:underline">
             {inv.supplier.name}
           </Link>
         </dd>
@@ -202,7 +199,7 @@ function InvoiceInformation({ invoice: inv }: { invoice: Invoice }) {
           {inv.purchaseOrder ? (
             <Link
               to={`/app/purchase-orders/${inv.purchaseOrder.id}`}
-              className="font-mono text-brand-800 hover:underline"
+              className="font-mono text-link hover:underline"
             >
               {inv.purchaseOrder.poNumber}
             </Link>
@@ -238,7 +235,7 @@ function MatchingSummary({ invoice: inv, onOpen }: { invoice: Invoice; onOpen: (
       ? 'border-rose-200 bg-rose-50/40'
       : inv.matchStatus === 'MATCHED'
         ? 'border-emerald-200 bg-emerald-50/40'
-        : 'border-slate-200 bg-white';
+        : 'border-slate-200 bg-card';
   return (
     <section
       aria-labelledby="invoice-matching-summary"
@@ -273,7 +270,7 @@ function MatchingSummary({ invoice: inv, onOpen }: { invoice: Invoice; onOpen: (
       <button
         type="button"
         onClick={onOpen}
-        className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-medium text-brand-700 hover:underline"
+        className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-medium text-link hover:underline"
       >
         View matching details <ArrowRight aria-hidden="true" className="h-4 w-4" />
       </button>
@@ -292,7 +289,7 @@ function LinesAndTotals({ invoice: inv }: { invoice: Invoice }) {
       <h2 id="invoice-lines" className="font-semibold text-slate-900">
         Lines
       </h2>
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-card shadow-sm">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Invoice lines</caption>
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
@@ -354,7 +351,7 @@ function LinesAndTotals({ invoice: inv }: { invoice: Invoice }) {
         </table>
       </div>
 
-      <div className="ml-auto max-w-sm rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm">
+      <div className="ml-auto max-w-sm rounded-2xl border border-slate-200 bg-card shadow-sm p-4 text-sm">
         <h3 className="sr-only">Totals</h3>
         <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 tabular-nums">
           <dt className="text-slate-500">Lines total (computed)</dt>
@@ -478,7 +475,7 @@ function AuditTrail({ invoiceId }: { invoiceId: string }) {
         </h2>
         <Link
           to={`/app/audit?entityType=INVOICE&entityId=${invoiceId}`}
-          className="text-sm font-medium text-brand-700 hover:underline"
+          className="text-sm font-medium text-link hover:underline"
         >
           Open in the audit history
         </Link>

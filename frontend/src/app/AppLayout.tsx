@@ -39,7 +39,7 @@ export function AppLayout() {
           <DocumentTitle />
           <a
             href="#main"
-            className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-brand-800 focus:shadow"
+            className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-link focus:shadow"
           >
             Skip to main content
           </a>
@@ -59,7 +59,7 @@ export function AppLayout() {
                 </div>
                 <div className="mt-auto space-y-3 pt-6">
                   {!collapsed && (
-                    <p className="hidden px-2 text-xs leading-relaxed text-slate-400 lg:block">
+                    <p className="hidden px-2 text-xs leading-relaxed text-sidebar-muted lg:block">
                       Synthetic data only. No real payments.
                     </p>
                   )}
@@ -69,7 +69,7 @@ export function AppLayout() {
                     aria-expanded={!collapsed}
                     aria-controls="app-sidebar-nav"
                     title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                    className={`hidden w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 hover:bg-sidebar-hover hover:text-white focus-visible:outline-2 focus-visible:outline-brand-300 lg:flex ${
+                    className={`hidden w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-text hover:bg-sidebar-hover hover:text-white focus-visible:outline-2 focus-visible:outline-brand-300 lg:flex ${
                       collapsed ? 'justify-center px-2' : ''
                     }`}
                   >

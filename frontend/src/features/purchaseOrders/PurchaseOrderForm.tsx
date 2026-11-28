@@ -112,7 +112,7 @@ export function PurchaseOrderForm({
         </div>
       )}
 
-      <fieldset className="grid gap-5 rounded-2xl border border-slate-200 bg-white shadow-sm p-5 sm:grid-cols-2">
+      <fieldset className="grid gap-5 rounded-2xl border border-slate-200 bg-card shadow-sm p-5 sm:grid-cols-2">
         <legend className="px-1 font-semibold text-slate-900">Order</legend>
         <Field
           label="Supplier"
@@ -181,7 +181,7 @@ export function PurchaseOrderForm({
         </div>
       </fieldset>
 
-      <fieldset className="space-y-4 rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
+      <fieldset className="space-y-4 rounded-2xl border border-slate-200 bg-card shadow-sm p-5">
         <legend className="px-1 font-semibold text-slate-900">Lines</legend>
         {errors.lines?.root?.message && (
           <p role="alert" className="text-sm font-medium text-rose-700">

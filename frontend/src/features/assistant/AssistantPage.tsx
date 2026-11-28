@@ -9,7 +9,7 @@ export function AssistantPage() {
         <h1 className="flex items-center gap-3 text-2xl font-bold text-slate-900">
           <span
             aria-hidden="true"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-brand-700"
+            className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-link"
           >
             <Bot className="h-5 w-5" />
           </span>

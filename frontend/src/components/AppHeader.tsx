@@ -5,10 +5,11 @@ import { useSession } from '../features/session/SessionContext';
 import { ActorSwitcher } from './ActorSwitcher';
 import { Brand } from './Brand';
 import { ConnectivityIndicator } from './ConnectivityIndicator';
+import { ThemeToggle } from './ThemeToggle';
 import { WorkspaceIndicator } from './WorkspaceIndicator';
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
-  `text-sm font-medium ${isActive ? 'text-brand-800' : 'text-slate-600 hover:text-slate-900'}`;
+  `text-sm font-medium ${isActive ? 'text-link' : 'text-slate-600 hover:text-slate-900'}`;
 
 /**
  * The top bar: identity, system status and connectivity. Inside a demo the brand sits in the navy sidebar on wide
@@ -59,6 +60,7 @@ export function AppHeader({
             System status
           </NavLink>
           <ConnectivityIndicator />
+          <ThemeToggle />
         </div>
       </div>
     </header>

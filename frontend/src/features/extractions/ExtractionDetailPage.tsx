@@ -63,7 +63,7 @@ export function ExtractionDetailPage() {
         ) : (
           <ErrorBlock error={extraction.error} onRetry={() => void extraction.refetch()} />
         )}
-        <Link to="/app/extractions" className="font-medium text-brand-700 hover:underline">
+        <Link to="/app/extractions" className="font-medium text-link hover:underline">
           Back to readings
         </Link>
       </div>
@@ -117,7 +117,7 @@ export function ExtractionDetailPage() {
           <p>{e.errorMessage}</p>
           <p className="flex flex-wrap gap-4">
             {canManage && <ManualLink />}
-            <Link to="/app/extractions" className="font-medium text-brand-800 underline">
+            <Link to="/app/extractions" className="font-medium text-link underline">
               Try another document
             </Link>
           </p>
@@ -146,7 +146,7 @@ export function ExtractionDetailPage() {
         <div className="space-y-4">
           <p
             role="status"
-            className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700"
+            className="rounded-lg border border-slate-200 bg-card px-4 py-3 text-sm text-slate-700"
           >
             {e.reviewStatus === 'DISCARDED' ? (
               <>Discarded by {e.reviewedBy}; no invoice was created.</>
@@ -155,7 +155,7 @@ export function ExtractionDetailPage() {
                 Confirmed by {e.reviewedBy} as{' '}
                 <Link
                   to={`/app/invoices/${e.invoice.id}`}
-                  className="font-mono text-brand-800 hover:underline"
+                  className="font-mono text-link hover:underline"
                 >
                   {e.invoice.reference}
                 </Link>
@@ -174,7 +174,7 @@ export function ExtractionDetailPage() {
 
 function ManualLink() {
   return (
-    <Link to="/app/invoices/new" className="font-medium text-brand-800 underline">
+    <Link to="/app/invoices/new" className="font-medium text-link underline">
       Enter the invoice manually
     </Link>
   );
@@ -269,7 +269,7 @@ function Review({
       </p>
 
       {toCheck.length > 0 && (
-        <fieldset className="rounded-xl border border-amber-200 bg-white p-4 text-sm">
+        <fieldset className="rounded-xl border border-amber-200 bg-card p-4 text-sm">
           <legend className="px-1 font-semibold text-slate-900">
             Check these against the document
           </legend>
@@ -361,7 +361,7 @@ const ALREADY_REVIEWED = 'This reading was already reviewed. The current state i
 function FieldTable({ extraction: e }: { extraction: Extraction }) {
   const reviewed = e.reviewStatus === 'CONFIRMED';
   return (
-    <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-card shadow-sm">
       <table className="w-full text-left text-sm">
         <caption className="sr-only">Values read from the document</caption>
         <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">

@@ -14,7 +14,7 @@ const COLUMNS: Column<ApExceptionSummary>[] = [
     header: 'Finding',
     cell: (e) => (
       <>
-        <Link to={`/app/exceptions/${e.id}`} className="font-medium text-brand-700 hover:underline">
+        <Link to={`/app/exceptions/${e.id}`} className="font-medium text-link hover:underline">
           {DISCREPANCY_INFO[e.code].title}
         </Link>
         <span className="block text-xs text-ink-muted">{e.message}</span>

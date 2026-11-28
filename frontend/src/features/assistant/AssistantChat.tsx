@@ -86,7 +86,7 @@ export function AssistantChat({ onNavigate }: { onNavigate?: () => void }) {
             type="button"
             onClick={() => void send(example)}
             disabled={ask.isPending}
-            className="rounded-full border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            className="rounded-full border border-slate-300 bg-card px-3 py-1 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-60"
           >
             {example}
           </button>
@@ -105,7 +105,7 @@ export function AssistantChat({ onNavigate }: { onNavigate?: () => void }) {
                 <div className="flex items-start gap-2">
                   <span
                     aria-hidden="true"
-                    className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700"
+                    className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-link"
                   >
                     <Sparkles className="h-4 w-4" />
                   </span>
@@ -186,7 +186,7 @@ function AnswerBubble({
   return (
     <div
       className={`max-w-[85%] rounded-xl border px-4 py-3 text-sm ${
-        declined ? 'border-amber-200 bg-amber-50' : 'border-slate-200 bg-white'
+        declined ? 'border-amber-200 bg-amber-50' : 'border-slate-200 bg-card'
       }`}
     >
       <p className="text-slate-800">
@@ -203,7 +203,7 @@ function AnswerBubble({
                   <Link
                     to={`${base}/${s.entityId}`}
                     onClick={onNavigate}
-                    className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-brand-800 hover:underline"
+                    className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-link hover:underline"
                   >
                     {s.label}
                   </Link>

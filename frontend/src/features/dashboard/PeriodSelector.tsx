@@ -18,7 +18,7 @@ export function PeriodSelector({
           onClick={() => onPeriod(p.key)}
           className={`rounded-md px-2.5 py-1 text-xs font-medium focus-visible:outline-2 focus-visible:outline-brand-600 ${
             period === p.key
-              ? 'bg-card text-brand-700 shadow-sm ring-1 ring-line'
+              ? 'bg-card text-link shadow-sm ring-1 ring-line'
               : 'text-ink-muted hover:text-ink'
           }`}
         >

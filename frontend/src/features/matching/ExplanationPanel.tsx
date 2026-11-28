@@ -21,7 +21,7 @@ export function ExplanationPanel({ result }: { result: MatchingResult }) {
   return (
     <section
       aria-labelledby="explanation-title"
-      className="rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm"
+      className="rounded-2xl border border-slate-200 bg-card shadow-sm p-4 text-sm"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 id="explanation-title" className="font-medium text-slate-900">

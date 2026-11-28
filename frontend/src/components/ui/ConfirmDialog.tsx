@@ -96,7 +96,7 @@ export function ConfirmDialog({
     <div ref={root} className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-ink/40"
+        className="absolute inset-0 bg-black/50"
         onClick={() => onAnswer(false)}
       />
       <div
@@ -130,7 +130,7 @@ export function ConfirmDialog({
             onClick={() => onAnswer(true)}
             className={`rounded-lg px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 ${
               tone === 'danger'
-                ? 'bg-danger hover:bg-red-700 focus-visible:outline-danger'
+                ? 'bg-danger hover:bg-danger-hover focus-visible:outline-danger'
                 : 'bg-brand-600 hover:bg-brand-700 focus-visible:outline-brand-600'
             }`}
           >

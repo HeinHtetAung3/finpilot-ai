@@ -77,7 +77,7 @@ export function InvoiceApproval({ invoice, canManage, onBlocked }: InvoiceApprov
 
 function Panel({ children }: { children: ReactNode }) {
   return (
-    <div className="space-y-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm">
+    <div className="space-y-3 rounded-2xl border border-slate-200 bg-card shadow-sm p-4 text-sm">
       {children}
     </div>
   );
@@ -257,13 +257,13 @@ function PaymentReadyAction({ invoice }: { invoice: Invoice }) {
 function HistoryItem({ approval: a }: { approval: ApprovalSummary }) {
   const display = APPROVAL_STATUS_DISPLAY[a.status];
   return (
-    <li className="rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm">
+    <li className="rounded-2xl border border-slate-200 bg-card shadow-sm p-4 text-sm">
       <p className="flex flex-wrap items-center gap-2">
         <span className="font-medium text-slate-900">Revision {a.invoiceRevision}</span>
         <StatusBadge tone={display.tone} label={display.label} />
         <Link
           to={`/app/approvals/${a.id}`}
-          className="font-medium text-brand-700 hover:underline"
+          className="font-medium text-link hover:underline"
           aria-label={`Open the approval request of revision ${a.invoiceRevision}`}
         >
           {a.canDecide ? 'Review and decide' : 'View request'}

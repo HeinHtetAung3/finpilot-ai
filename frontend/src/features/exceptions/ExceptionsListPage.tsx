@@ -26,7 +26,7 @@ const COLUMNS: Column<ApExceptionSummary>[] = [
     header: 'Finding',
     cell: (e) => (
       <>
-        <Link to={`/app/exceptions/${e.id}`} className="font-medium text-brand-700 hover:underline">
+        <Link to={`/app/exceptions/${e.id}`} className="font-medium text-link hover:underline">
           {DISCREPANCY_INFO[e.code].title}
         </Link>
         <span className="block text-xs text-ink-muted">{e.message}</span>
@@ -39,10 +39,7 @@ const COLUMNS: Column<ApExceptionSummary>[] = [
     className: 'whitespace-nowrap',
     cell: (e) => (
       <>
-        <Link
-          to={`/app/invoices/${e.invoice.id}`}
-          className="font-mono text-brand-700 hover:underline"
-        >
+        <Link to={`/app/invoices/${e.invoice.id}`} className="font-mono text-link hover:underline">
           {e.invoice.reference ?? 'Invoice'}
         </Link>
         {e.invoiceLine !== null && (

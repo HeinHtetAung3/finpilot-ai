@@ -31,7 +31,7 @@ export function SupplierDetailPage() {
         ) : (
           <ErrorBlock error={supplier.error} onRetry={() => void supplier.refetch()} />
         )}
-        <Link to="/app/suppliers" className="font-medium text-brand-700 hover:underline">
+        <Link to="/app/suppliers" className="font-medium text-link hover:underline">
           Back to suppliers
         </Link>
       </div>

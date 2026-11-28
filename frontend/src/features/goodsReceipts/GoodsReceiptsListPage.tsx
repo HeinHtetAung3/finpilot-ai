@@ -22,10 +22,7 @@ const COLUMNS: Column<GoodsReceiptSummary>[] = [
     header: 'Receipt',
     className: 'font-mono whitespace-nowrap',
     cell: (r) => (
-      <Link
-        to={`/app/goods-receipts/${r.id}`}
-        className="font-medium text-brand-700 hover:underline"
-      >
+      <Link to={`/app/goods-receipts/${r.id}`} className="font-medium text-link hover:underline">
         {r.receiptNumber}
       </Link>
     ),
@@ -35,10 +32,7 @@ const COLUMNS: Column<GoodsReceiptSummary>[] = [
     header: 'Purchase order',
     className: 'font-mono whitespace-nowrap',
     cell: (r) => (
-      <Link
-        to={`/app/purchase-orders/${r.purchaseOrder.id}`}
-        className="text-brand-700 hover:underline"
-      >
+      <Link to={`/app/purchase-orders/${r.purchaseOrder.id}`} className="text-link hover:underline">
         {r.purchaseOrder.poNumber}
       </Link>
     ),

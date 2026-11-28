@@ -30,7 +30,7 @@ const COLUMNS: Column<Supplier>[] = [
     header: 'Code',
     className: 'font-mono whitespace-nowrap',
     cell: (s) => (
-      <Link to={`/app/suppliers/${s.id}`} className="font-medium text-brand-700 hover:underline">
+      <Link to={`/app/suppliers/${s.id}`} className="font-medium text-link hover:underline">
         {s.supplierCode}
       </Link>
     ),

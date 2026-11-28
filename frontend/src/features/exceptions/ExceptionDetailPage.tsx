@@ -45,7 +45,7 @@ export function ExceptionDetailPage() {
         ) : (
           <ErrorBlock error={exception.error} onRetry={() => void exception.refetch()} />
         )}
-        <Link to="/app/exceptions" className="font-medium text-brand-700 hover:underline">
+        <Link to="/app/exceptions" className="font-medium text-link hover:underline">
           Back to exceptions
         </Link>
       </div>
@@ -77,7 +77,7 @@ export function ExceptionDetailPage() {
             on{' '}
             <Link
               to={`/app/invoices/${e.invoice.id}`}
-              className="font-mono text-brand-700 hover:underline"
+              className="font-mono text-link hover:underline"
             >
               {e.invoice.reference ?? 'the invoice'}
             </Link>
@@ -134,7 +134,7 @@ export function ExceptionDetailPage() {
               The same issue was resolved before and came back ·{' '}
               <Link
                 to={`/app/exceptions/${e.previousExceptionId}`}
-                className="font-medium text-brand-700 hover:underline"
+                className="font-medium text-link hover:underline"
               >
                 earlier exception
               </Link>
@@ -204,7 +204,7 @@ function FixPanel({
 }) {
   const step =
     'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white';
-  const link = 'font-medium text-brand-700 hover:underline';
+  const link = 'font-medium text-link hover:underline';
   return (
     <section
       aria-labelledby="exception-fix"

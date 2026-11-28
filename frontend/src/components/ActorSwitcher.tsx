@@ -76,7 +76,7 @@ export function ActorSwitcher() {
         value={actor.id}
         disabled={pending}
         onChange={(event) => void onChange(event.target.value)}
-        className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm font-medium text-slate-900 focus-visible:outline-2 focus-visible:outline-brand-700"
+        className="rounded-lg border border-slate-300 bg-card px-2 py-1 text-sm font-medium text-slate-900 focus-visible:outline-2 focus-visible:outline-brand-700"
       >
         {availableActors.map((option) => (
           <option key={option.id} value={option.id}>

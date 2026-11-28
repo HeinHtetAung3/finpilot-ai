@@ -86,7 +86,7 @@ export function ExtractionsPage() {
             <>
               <ul
                 aria-label="Readings"
-                className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white shadow-sm"
+                className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-card shadow-sm"
               >
                 {data.items.map((e) => {
                   const status = readingStatus(e);
@@ -98,7 +98,7 @@ export function ExtractionsPage() {
                       <div className="min-w-0">
                         <Link
                           to={`/app/extractions/${e.id}`}
-                          className="font-medium break-words text-brand-800 hover:underline"
+                          className="font-medium break-words text-link hover:underline"
                         >
                           {e.filename}
                         </Link>
@@ -148,7 +148,7 @@ function StartReading({ options }: { options: ExtractionOptions }) {
   };
 
   const manual = (
-    <Link to="/app/invoices/new" className="font-medium text-brand-700 hover:underline">
+    <Link to="/app/invoices/new" className="font-medium text-link hover:underline">
       Enter the invoice manually
     </Link>
   );
@@ -185,7 +185,7 @@ function StartReading({ options }: { options: ExtractionOptions }) {
           {options.samples.map((sample) => (
             <li
               key={sample.id}
-              className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm"
+              className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-card shadow-sm p-4 text-sm"
             >
               <p className="font-medium text-slate-900">{sample.title}</p>
               <p className="flex-1 text-slate-600">{sample.description}</p>
@@ -215,7 +215,7 @@ function StartReading({ options }: { options: ExtractionOptions }) {
         >
           <span
             aria-hidden="true"
-            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-100 text-brand-700"
+            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-100 text-link"
           >
             <Upload className="h-6 w-6" />
           </span>
@@ -231,7 +231,7 @@ function StartReading({ options }: { options: ExtractionOptions }) {
               setFile(event.target.files?.[0]);
               setError(undefined);
             }}
-            className="mt-3 block max-w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:shadow-sm"
+            className="mt-3 block max-w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-card file:px-3 file:py-2 file:text-sm file:font-medium file:shadow-sm"
           />
           {file && <p className="mt-2 text-sm text-slate-700">Selected: {file.name}</p>}
           <p className="mt-2 text-xs text-slate-500">

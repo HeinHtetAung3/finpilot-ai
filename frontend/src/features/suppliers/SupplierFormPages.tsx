@@ -34,7 +34,7 @@ export function SupplierCreatePage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <Link to="/app/suppliers" className="text-sm font-medium text-brand-700 hover:underline">
+      <Link to="/app/suppliers" className="text-sm font-medium text-link hover:underline">
         ← Suppliers
       </Link>
       <h1 className="text-2xl font-bold tracking-tight text-slate-900">New supplier</h1>
@@ -75,10 +75,7 @@ export function SupplierEditPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <Link
-        to={`/app/suppliers/${s.id}`}
-        className="text-sm font-medium text-brand-700 hover:underline"
-      >
+      <Link to={`/app/suppliers/${s.id}`} className="text-sm font-medium text-link hover:underline">
         ← {s.supplierCode}
       </Link>
       <h1 className="text-2xl font-bold tracking-tight text-slate-900">Edit supplier</h1>

@@ -193,7 +193,7 @@ export function DemoEntryPage() {
               {state.status === 'active' ? (
                 <Link
                   to="/app"
-                  className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 font-semibold text-brand-700 shadow-sm hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 font-semibold text-link shadow-sm hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   Continue demo as {state.session.actor.displayName}
                   <ArrowRight aria-hidden="true" className="h-4 w-4" />
@@ -203,7 +203,7 @@ export function DemoEntryPage() {
                   type="button"
                   onClick={onStart}
                   disabled={starting || state.status === 'loading'}
-                  className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 font-semibold text-brand-700 shadow-sm hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 font-semibold text-link shadow-sm hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60"
                 >
                   {starting ? 'Starting your demo…' : 'Try Interactive Demo'}
                   {!starting && <ArrowRight aria-hidden="true" className="h-4 w-4" />}
@@ -250,7 +250,7 @@ export function DemoEntryPage() {
               <span className="flex items-center gap-3">
                 <span
                   aria-hidden="true"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-link"
                 >
                   <Icon className="h-5 w-5" />
                 </span>
@@ -281,7 +281,7 @@ export function DemoEntryPage() {
                 <span
                   aria-hidden="true"
                   className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-                    kind === 'rules' ? 'bg-brand-50 text-brand-700' : 'bg-blue-50 text-accent'
+                    kind === 'rules' ? 'bg-brand-50 text-link' : 'bg-blue-50 text-accent'
                   }`}
                 >
                   <Icon className="h-5 w-5" />
@@ -325,16 +325,16 @@ export function DemoEntryPage() {
         aria-label="On this page"
         className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border-t border-line pt-6 text-sm"
       >
-        <a href="#workflow" className="text-ink-muted hover:text-brand-700">
+        <a href="#workflow" className="text-ink-muted hover:text-link">
           How it works
         </a>
-        <a href="#features" className="text-ink-muted hover:text-brand-700">
+        <a href="#features" className="text-ink-muted hover:text-link">
           What you can try
         </a>
-        <a href="#technology" className="text-ink-muted hover:text-brand-700">
+        <a href="#technology" className="text-ink-muted hover:text-link">
           How it is built
         </a>
-        <Link to="/system-status" className="text-ink-muted hover:text-brand-700">
+        <Link to="/system-status" className="text-ink-muted hover:text-link">
           System status
         </Link>
       </nav>
@@ -371,7 +371,7 @@ function HeroIllustration() {
   return (
     <div aria-hidden="true" className="relative mx-auto hidden w-full max-w-xs lg:block">
       <div className="rotate-3 rounded-2xl bg-white p-5 text-ink shadow-2xl">
-        <div className="flex items-center gap-2 text-brand-700">
+        <div className="flex items-center gap-2 text-link">
           <FileText className="h-5 w-5" />
           <span className="text-sm font-bold tracking-wide uppercase">Invoice</span>
         </div>

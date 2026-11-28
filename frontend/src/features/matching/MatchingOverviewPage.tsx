@@ -189,7 +189,7 @@ function columns(findings: (invoiceId: string) => ApExceptionSummary[]): Column<
         <>
           <Link
             to={`/app/invoices/${i.id}?tab=matching`}
-            className="font-mono font-medium text-brand-700 hover:underline"
+            className="font-mono font-medium text-link hover:underline"
           >
             {i.reference}
           </Link>

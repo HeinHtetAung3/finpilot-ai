@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 export type StatTone = 'brand' | 'success' | 'warning' | 'danger' | 'info' | 'neutral';
 
 const tiles: Record<StatTone, string> = {
-  brand: 'bg-brand-50 text-brand-700',
+  brand: 'bg-brand-50 text-link',
   success: 'bg-green-50 text-green-700',
   warning: 'bg-amber-50 text-amber-700',
   danger: 'bg-red-50 text-red-700',

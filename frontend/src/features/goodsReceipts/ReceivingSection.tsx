@@ -84,7 +84,7 @@ export function ReceivingSection({
                     <>
                       <Link
                         to={`/app/goods-receipts/${receipt.id}`}
-                        className="font-mono text-brand-700 hover:underline"
+                        className="font-mono text-link hover:underline"
                       >
                         {receipt.receiptNumber}
                       </Link>{' '}

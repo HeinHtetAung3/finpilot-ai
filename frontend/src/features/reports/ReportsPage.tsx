@@ -40,7 +40,7 @@ const SUPPLIER_COLUMNS: Column<Report['suppliers'][number]>[] = [
       <>
         <Link
           to={`/app/suppliers/${s.supplierId}`}
-          className="font-medium text-brand-700 hover:underline"
+          className="font-medium text-link hover:underline"
         >
           {s.supplierName}
         </Link>

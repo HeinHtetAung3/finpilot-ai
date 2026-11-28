@@ -34,10 +34,7 @@ const COLUMNS: Column<PurchaseOrderSummary>[] = [
     header: 'Number',
     className: 'font-mono whitespace-nowrap',
     cell: (o) => (
-      <Link
-        to={`/app/purchase-orders/${o.id}`}
-        className="font-medium text-brand-700 hover:underline"
-      >
+      <Link to={`/app/purchase-orders/${o.id}`} className="font-medium text-link hover:underline">
         {o.poNumber}
       </Link>
     ),

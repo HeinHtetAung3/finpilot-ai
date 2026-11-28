@@ -107,7 +107,7 @@ export function InvoiceDocuments({ invoice, canManage }: InvoiceDocumentsProps) 
       {invoice.documents.length === 0 ? (
         <p className="text-sm text-slate-600">No documents attached.</p>
       ) : (
-        <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-card shadow-sm">
           {invoice.documents.map((document) => (
             <li
               key={document.id}

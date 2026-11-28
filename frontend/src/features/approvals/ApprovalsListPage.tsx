@@ -37,7 +37,7 @@ function nextStep(a: ApprovalSummary) {
   }
   if (a.status !== 'PENDING') return null;
   return a.blockedReason === null ? (
-    <span className="font-medium text-brand-700">You can decide this request</span>
+    <span className="font-medium text-link">You can decide this request</span>
   ) : (
     a.blockedReason !== 'DECIDED' && (
       <span className="text-ink-muted">{BLOCK_HINTS[a.blockedReason]}</span>
@@ -53,7 +53,7 @@ const COLUMNS: Column<ApprovalSummary>[] = [
       <>
         <Link
           to={`/app/approvals/${a.id}`}
-          className="font-mono font-medium text-brand-700 hover:underline"
+          className="font-mono font-medium text-link hover:underline"
           aria-label={`Request for ${a.invoice.reference}, revision ${a.invoiceRevision}`}
         >
           {a.invoice.reference}

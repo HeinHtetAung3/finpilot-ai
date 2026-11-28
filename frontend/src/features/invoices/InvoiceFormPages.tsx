@@ -46,7 +46,7 @@ export function InvoiceCreatePage() {
 
   return (
     <div className="max-w-5xl space-y-6">
-      <Link to="/app/invoices" className="text-sm font-medium text-brand-700 hover:underline">
+      <Link to="/app/invoices" className="text-sm font-medium text-link hover:underline">
         ← Invoices
       </Link>
       <h1 className="text-2xl font-bold tracking-tight text-slate-900">New invoice</h1>
@@ -106,7 +106,7 @@ export function InvoiceEditPage() {
     <div className="max-w-5xl space-y-6">
       <Link
         to={`/app/invoices/${inv.id}`}
-        className="text-sm font-medium text-brand-700 hover:underline"
+        className="text-sm font-medium text-link hover:underline"
       >
         ← {inv.reference}
       </Link>

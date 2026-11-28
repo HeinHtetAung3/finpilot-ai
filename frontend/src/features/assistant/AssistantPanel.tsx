@@ -59,7 +59,7 @@ export function AssistantPanel() {
           aria-modal="true"
           aria-labelledby={titleId}
           hidden={!open}
-          className="fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l border-slate-200 bg-white shadow-xl sm:w-[28rem]"
+          className="fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l border-slate-200 bg-card shadow-xl sm:w-[28rem]"
         >
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
             <h2 id={titleId} className="font-semibold text-slate-900">

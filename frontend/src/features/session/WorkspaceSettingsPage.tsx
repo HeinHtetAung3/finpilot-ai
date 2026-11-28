@@ -135,13 +135,13 @@ export function WorkspaceSettingsPage() {
             onChange={(event) => setConfirmation(event.target.value)}
             autoComplete="off"
             spellCheck={false}
-            className="w-48 rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-amber-700"
+            className="w-48 rounded-lg border border-amber-400 bg-card px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-amber-700"
           />
           <div>
             <button
               type="submit"
               disabled={!confirmed || busy}
-              className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-lg bg-warning-strong px-4 py-2 text-sm font-medium text-white hover:bg-warning-strong-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {busy ? 'Resetting…' : 'Reset workspace'}
             </button>

@@ -120,7 +120,7 @@ function Figures({ summary: s }: { summary: DashboardSummary }) {
           value={invoiceTotal(s)}
           to="/app/invoices"
           Icon={FileText}
-          iconTone="bg-brand-50 text-brand-700"
+          iconTone="bg-brand-50 text-link"
           note={`${i.draft} draft · ${i.approved} approved · ${i.rejected} rejected`}
         />
         <Card
@@ -153,7 +153,7 @@ function Figures({ summary: s }: { summary: DashboardSummary }) {
       <p className="mt-3 text-xs text-ink-muted">
         Purchase orders: {s.purchaseOrders.open} open, {s.purchaseOrders.received} received,{' '}
         {s.purchaseOrders.draft} draft ·{' '}
-        <Link to="/app/purchase-orders" className="text-brand-700 hover:underline">
+        <Link to="/app/purchase-orders" className="text-link hover:underline">
           view
         </Link>
         . Amounts are shown per currency and never added across currencies.
@@ -390,7 +390,7 @@ function QuickActions({ pending, exceptions }: { pending?: number; exceptions?: 
             >
               <span
                 aria-hidden="true"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-link"
               >
                 <Icon className="h-[18px] w-[18px]" />
               </span>
@@ -503,7 +503,7 @@ function RecentActivity({ activity }: { activity: DashboardSummary['recentActivi
             <>
               {' · '}
               {path ? (
-                <Link to={path} className="text-brand-700 hover:underline">
+                <Link to={path} className="text-link hover:underline">
                   {a.entityLabel}
                 </Link>
               ) : (
@@ -524,7 +524,7 @@ function RecentActivity({ activity }: { activity: DashboardSummary['recentActivi
         <h2 id="activity-heading" className="font-semibold text-ink">
           Recent activity
         </h2>
-        <Link to="/app/audit" className="text-sm font-medium text-brand-700 hover:underline">
+        <Link to="/app/audit" className="text-sm font-medium text-link hover:underline">
           Full audit history
         </Link>
       </div>

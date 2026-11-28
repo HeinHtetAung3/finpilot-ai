@@ -116,7 +116,7 @@ export function MatchingSection({ invoice, canManage }: MatchingSectionProps) {
       <InvoiceExceptions invoiceId={invoice.id} />
 
       {runs.data && runs.data.items.length > 0 && (
-        <details className="rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm">
+        <details className="rounded-2xl border border-slate-200 bg-card shadow-sm p-4 text-sm">
           <summary className="cursor-pointer font-medium text-slate-900">
             Run history ({runs.data.items.length})
           </summary>
@@ -156,7 +156,7 @@ export function MatchingSection({ invoice, canManage }: MatchingSectionProps) {
                       onClick={() => setSelectedId(r.id)}
                       aria-pressed={r.id === shownId}
                       aria-label={`View run ${r.runNumber}`}
-                      className="font-medium text-brand-700 hover:underline aria-pressed:text-slate-500 aria-pressed:no-underline"
+                      className="font-medium text-link hover:underline aria-pressed:text-slate-500 aria-pressed:no-underline"
                     >
                       {r.id === shownId ? 'Shown' : 'View'}
                     </button>
@@ -236,7 +236,7 @@ export function RunResult({ result, currency, isLatest, effect }: RunResultProps
       {result.discrepancies.length > 0 && <ExplanationPanel key={result.id} result={result} />}
 
       {result.lines.length > 0 && (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-card shadow-sm">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Three-way comparison per line</caption>
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
@@ -294,7 +294,7 @@ export function RunResult({ result, currency, isLatest, effect }: RunResultProps
 function DiscrepancyItem({ discrepancy: d }: { discrepancy: Discrepancy }) {
   const info = DISCREPANCY_INFO[d.code];
   return (
-    <li className="rounded-xl border border-rose-200 bg-white p-3 text-sm">
+    <li className="rounded-xl border border-rose-200 bg-card p-3 text-sm">
       <p className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
         <span>{info.title}</span>
         <span className="rounded bg-slate-100 px-1.5 font-mono text-xs text-slate-600">
@@ -381,7 +381,7 @@ function InvoiceExceptions({ invoiceId }: { invoiceId: string }) {
   const resolved = exceptions.data.items.filter((e) => e.status === 'RESOLVED');
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm">
+    <div className="rounded-2xl border border-slate-200 bg-card shadow-sm p-4 text-sm">
       <h3 className="font-medium text-slate-900">
         Exceptions of this invoice: {open.length} open, {resolved.length} resolved
       </h3>
@@ -392,7 +392,7 @@ function InvoiceExceptions({ invoiceId }: { invoiceId: string }) {
               tone={e.status === 'OPEN' ? 'down' : 'neutral'}
               label={e.status === 'OPEN' ? 'Open' : 'Resolved'}
             />
-            <Link to={`/app/exceptions/${e.id}`} className="text-brand-800 hover:underline">
+            <Link to={`/app/exceptions/${e.id}`} className="text-link hover:underline">
               {DISCREPANCY_INFO[e.code].title}
             </Link>
             {e.invoiceLine !== null && (

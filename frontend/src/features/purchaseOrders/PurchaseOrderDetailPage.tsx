@@ -52,7 +52,7 @@ export function PurchaseOrderDetailPage() {
         ) : (
           <ErrorBlock error={order.error} onRetry={() => void order.refetch()} />
         )}
-        <Link to="/app/purchase-orders" className="font-medium text-brand-700 hover:underline">
+        <Link to="/app/purchase-orders" className="font-medium text-link hover:underline">
           Back to purchase orders
         </Link>
       </div>
@@ -86,10 +86,7 @@ export function PurchaseOrderDetailPage() {
         }
         description={
           <>
-            <Link
-              to={`/app/suppliers/${po.supplier.id}`}
-              className="text-brand-700 hover:underline"
-            >
+            <Link to={`/app/suppliers/${po.supplier.id}`} className="text-link hover:underline">
               {po.supplier.name}
             </Link>{' '}
             <span className="font-mono">({po.supplier.supplierCode})</span>
@@ -172,7 +169,7 @@ export function PurchaseOrderDetailPage() {
         <h2 id="po-lines" className="font-semibold text-slate-900">
           Lines
         </h2>
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-card shadow-sm">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Purchase order lines</caption>
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
@@ -414,7 +411,7 @@ function ReasonAction({ id, openLabel, label, submitLabel, busy, onSubmit }: Rea
     <form
       onSubmit={(event) => void submit(event)}
       noValidate
-      className="w-full max-w-md space-y-2 rounded-2xl border border-slate-200 bg-white shadow-sm p-4 sm:w-auto"
+      className="w-full max-w-md space-y-2 rounded-2xl border border-slate-200 bg-card shadow-sm p-4 sm:w-auto"
     >
       <label htmlFor={`${id}-reason`} className="block text-sm font-medium text-slate-800">
         {label}
@@ -438,7 +435,7 @@ function ReasonAction({ id, openLabel, label, submitLabel, busy, onSubmit }: Rea
         <button
           type="submit"
           disabled={busy}
-          className="rounded-lg bg-rose-700 px-4 py-2 text-sm font-medium text-white hover:bg-rose-800 disabled:opacity-60"
+          className="rounded-lg bg-danger px-4 py-2 text-sm font-medium text-white hover:bg-danger-hover disabled:opacity-60"
         >
           {submitLabel}
         </button>
