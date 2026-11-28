@@ -21,6 +21,7 @@ test('the main pages fit a phone screen', async ({ page }) => {
     '/app/purchase-orders',
     '/app/goods-receipts',
     '/app/invoices',
+    '/app/matching',
     '/app/exceptions',
     '/app/approvals',
     '/app/audit',
