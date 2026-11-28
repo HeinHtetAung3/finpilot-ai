@@ -343,7 +343,7 @@ Sidebar groups (desktop; the drawer on phones shows the same groups):
 | Slice | Content | Backend |
 |---|---|---|
 | U1 ✅ | Tokens from §12.2, typography, `components/ui` (PageHeader, Breadcrumbs, StatCard, DataTable, SearchInput, FilterBar, Pagination, skeletons, ConfirmDialog, Toasts, Currency/DateDisplay, ActivityTimeline), collapsible sidebar, workspace indicator | — |
-| U2 | Landing page (D1 wording, workflow visual, technology section, footer) | — |
+| U2 ✅ | Landing page (D1 wording, workflow visual, technology section, footer) | — |
 | U3 | Dashboard (quick actions, timeline; date range if D3 approved) | D3 |
 | U4 | Suppliers, purchase orders, receipts on the shared components; supplier currency filter | small `currency` filter |
 | U5 | Invoices list and detail (Exceptions and Audit trail tabs) | — |
@@ -360,6 +360,12 @@ Sidebar groups (desktop; the drawer on phones shows the same groups):
 Escape cancels, page inert, focus returns); all 8 list pages use `Pagination`. The sidebar is grouped as in §12.5,
 is an icon rail on tablets and can be collapsed on desktop (remembered per browser); the header shows the workspace
 indicator. Pages adopt `PageHeader`, `DataTable`, `FilterBar`, toasts and the timeline in their own slices (U2–U9).
+
+**U2 as built:** hero "AI-Powered Finance Operations" with the D1 note ("Rules and people decide; AI never
+approves", AI only when enabled, every screen says which answered) and the CTA "Try Interactive Demo"; the workflow as
+six ordered steps (purchase order → goods receipt → invoice → matching → approval → payment-ready); six features, each
+marked "Rule-based · always on" or "Uses AI when enabled"; a "How it is built" section; an in-page link list before the
+shared footer. No figures or claims beyond what the demo does.
 
 Every slice keeps all existing tests passing and adds tests for what it adds. No new dependencies are planned beyond the
 two already approved.
