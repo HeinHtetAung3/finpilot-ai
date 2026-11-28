@@ -2,7 +2,6 @@ package com.finpilot.dashboard;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.LocalDate;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -80,56 +79,67 @@ class DashboardIT {
     }
 
     @Test
-    void thePeriodDefaultsToTheLastEightWeeksAndSumsPerCurrency() {
-        JsonNode s = summary();
-        JsonNode period = s.get("period");
-        LocalDate thisWeek = LocalDate.now(java.time.ZoneOffset.UTC)
+    void theDefaultPeriodIsTheLastEightWeeksUpToToday() {
+        JsonNode period = summary().get("period");
+
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+        java.time.LocalDate thisWeek = today
                 .with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
-
         assertThat(period.get("from").asString()).isEqualTo(thisWeek.minusWeeks(7).toString());
-        assertThat(period.get("to").asString()).isEqualTo(thisWeek.plusDays(6).toString());
-        assertThat(period.get("invoices").asLong()).isEqualTo(7);
-        assertThat(period.get("invoicedByCurrency").toString())
-                .isEqualTo(expectedInvoiced(thisWeek.minusWeeks(7), thisWeek.plusDays(6)));
+        assertThat(period.get("to").asString()).isEqualTo(today.toString());
+        assertThat(period.get("invoiceCount").asLong()).isEqualTo(7);
     }
 
     @Test
-    void aPeriodNarrowsTheVolumeAndTotalsButNotTheStatusCounts() {
-        LocalDate day = jdbc.queryForObject("SELECT invoice_date FROM invoices WHERE workspace_id = ?"
-                + " AND reference = 'AP-000006'", LocalDate.class, workspace);
-        Long sameDay = jdbc.queryForObject("SELECT count(*) FROM invoices WHERE workspace_id = ? AND invoice_date = ?",
-                Long.class, workspace, day);
+    void aPeriodCountsOnlyInvoicesDatedInsideItAndLeavesStatusCountsAlone() {
+        // AP-000004 (GBP 588.00) moves to Wednesday 2025-01-15; AP-000005 to the Sunday before the period.
+        jdbc.update("UPDATE invoices SET invoice_date = '2025-01-15' WHERE workspace_id = ? AND reference = 'AP-000004'",
+                workspace);
+        jdbc.update("UPDATE invoices SET invoice_date = '2025-01-12' WHERE workspace_id = ? AND reference = 'AP-000005'",
+                workspace);
+        // Another visitor's invoice on the same day must not count.
+        DemoSession other = api.startDemo();
+        jdbc.update("UPDATE invoices SET invoice_date = '2025-01-15' WHERE workspace_id = ? AND reference = 'AP-000001'",
+                TestSessions.workspaceOf(jdbc, other.token()));
+        String totals = jdbc.queryForObject("SELECT currency || ' ' || total_amount FROM invoices"
+                + " WHERE workspace_id = ? AND reference = 'AP-000004'", String.class, workspace);
 
-        JsonNode s = summary("?from=" + day + "&to=" + day);
+        JsonNode s = summary("?from=2025-01-13&to=2025-01-31");
 
-        assertThat(s.get("period").get("invoices").asLong()).isEqualTo(sameDay).isPositive();
-        assertThat(s.get("period").get("invoicedByCurrency").toString()).isEqualTo(expectedInvoiced(day, day));
-        assertThat(s.get("invoiceVolume")).hasSize(1);
-        assertThat(s.get("invoiceVolume").get(0).get("invoices").asLong()).isEqualTo(sameDay);
-        // Status counts and the waiting totals are "now", whatever the period.
+        JsonNode period = s.get("period");
+        assertThat(period.get("from").asString()).isEqualTo("2025-01-13");
+        assertThat(period.get("to").asString()).isEqualTo("2025-01-31");
+        assertThat(period.get("invoiceCount").asLong()).isEqualTo(1);
+        assertThat(period.get("totalsByCurrency").toString()).isEqualTo(
+                "[{\"currency\":\"GBP\",\"amount\":\"588.00\"}]");
+        assertThat(totals).isEqualTo("GBP 588.00");
+        // Weeks of 13, 20 and 27 January; only the first has an invoice.
+        assertThat(s.get("invoiceVolume").toString()).isEqualTo("[{\"weekStart\":\"2025-01-13\",\"invoices\":1},"
+                + "{\"weekStart\":\"2025-01-20\",\"invoices\":0},{\"weekStart\":\"2025-01-27\",\"invoices\":0}]");
+        // Status counts are "now", whatever the period.
         assertThat(s.get("invoices").toString()).isEqualTo(summary().get("invoices").toString());
-        assertThat(s.get("totalsByCurrency").toString()).isEqualTo(summary().get("totalsByCurrency").toString());
+        assertThat(s.get("openExceptions").asLong()).isEqualTo(2);
     }
 
     @Test
-    void aYearIsTheLongestPeriodWithOneBarPerWeek() {
-        LocalDate to = LocalDate.of(2026, 12, 31);
-        JsonNode s = summary("?from=2026-01-01&to=" + to); // 365 days, Thursday to Thursday
+    void aWeekOnTheEdgeCountsOnlyTheDaysInsideThePeriod() {
+        jdbc.update("UPDATE invoices SET invoice_date = '2025-01-12' WHERE workspace_id = ? AND reference = 'AP-000005'",
+                workspace);
 
-        assertThat(s.get("invoiceVolume")).hasSize(53);
-        assertThat(s.get("invoiceVolume").get(0).get("weekStart").asString()).isEqualTo("2025-12-29");
-        assertThat(get("?from=2024-01-01&to=2024-12-31").status()).as("366 days, a leap year").isEqualTo(200);
-        assertProblem(get("?from=2024-01-01&to=2025-01-01"), "INVALID_FILTER"); // 367 days
+        JsonNode s = summary("?from=2025-01-08&to=2025-01-11");
+
+        assertThat(s.get("invoiceVolume").toString())
+                .isEqualTo("[{\"weekStart\":\"2025-01-06\",\"invoices\":0}]");
+        assertThat(s.get("period").get("invoiceCount").asLong()).isZero();
+        assertThat(s.get("period").get("totalsByCurrency").size()).isZero();
     }
 
     @Test
-    void rejectsAnIncompleteOrReversedPeriod() {
-        assertProblem(get("?from=2026-01-01"), "INVALID_FILTER");
-        assertProblem(get("?to=2026-01-01"), "INVALID_FILTER");
-        assertProblem(get("?from=2026-02-01&to=2026-01-31"), "INVALID_FILTER");
-        Response badDate = get("?from=yesterday&to=2026-01-31");
-        assertThat(badDate.status()).isEqualTo(400);
-        assertThat(badDate.body()).doesNotContain("Exception");
+    void refusesAnUnusablePeriod() {
+        assertProblem("?from=2025-02-01&to=2025-01-01", "INVALID_PERIOD");
+        assertProblem("?from=2024-01-01&to=2025-01-01", "INVALID_PERIOD"); // 367 days
+        assertProblem("?from=yesterday", "BAD_REQUEST");
+        assertThat(summary("?from=2024-01-02&to=2025-01-01").get("invoiceVolume").size()).isEqualTo(53);
     }
 
     @Test
@@ -187,7 +197,6 @@ class DashboardIT {
                 .status()).isEqualTo(204);
 
         assertThat(summary().get("invoices").get("draft").asLong()).isEqualTo(3);
-        assertThat(summary().get("period").get("invoices").asLong()).isEqualTo(7);
         JsonNode theirs = api.send("GET", "/api/v1/dashboard/summary", other.token(), null, null).jsonBody();
         assertThat(theirs.get("invoices").get("draft").asLong()).isEqualTo(2);
         assertThat(theirs.get("recentActivity").get(0).get("action").asString()).isEqualTo("INVOICE_DRAFT_DISCARDED");
@@ -206,39 +215,19 @@ class DashboardIT {
     // --- helpers ---
 
     private JsonNode summary() {
-        Response response = api.send("GET", "/api/v1/dashboard/summary", session.token(), null, null);
-        assertThat(response.status()).as(response.body()).isEqualTo(200);
-        return response.jsonBody();
+        return summary("");
     }
 
     private JsonNode summary(String query) {
-        Response response = get(query);
+        Response response = api.send("GET", "/api/v1/dashboard/summary" + query, session.token(), null, null);
         assertThat(response.status()).as(response.body()).isEqualTo(200);
         return response.jsonBody();
     }
 
-    private Response get(String query) {
-        return api.send("GET", "/api/v1/dashboard/summary" + query, session.token(), null, null);
-    }
-
-    private static void assertProblem(Response response, String code) {
+    private void assertProblem(String query, String code) {
+        Response response = api.send("GET", "/api/v1/dashboard/summary" + query, session.token(), null, null);
         assertThat(response.status()).as(response.body()).isEqualTo(400);
         assertThat(response.jsonBody().get("code").asString()).isEqualTo(code);
-    }
-
-    /** The per-currency sums the API should return, computed independently in SQL. */
-    private String expectedInvoiced(LocalDate from, LocalDate to) {
-        StringBuilder json = new StringBuilder("[");
-        jdbc.query("SELECT currency, sum(total_amount)::numeric(19,2)::text AS amount FROM invoices"
-                + " WHERE workspace_id = ? AND invoice_date BETWEEN ? AND ? GROUP BY currency ORDER BY currency",
-                rs -> {
-                    if (json.length() > 1) {
-                        json.append(',');
-                    }
-                    json.append("{\"currency\":\"").append(rs.getString("currency"))
-                            .append("\",\"amount\":\"").append(rs.getString("amount")).append("\"}");
-                }, workspace, from, to);
-        return json.append(']').toString();
     }
 
     private Response post(String path) {

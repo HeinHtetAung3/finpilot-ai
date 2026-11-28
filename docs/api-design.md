@@ -169,6 +169,21 @@ Implemented (Phase 10): exactly this shape. `purchaseOrders.open` counts `ISSUED
 `entityId` is null for session and workspace events, as in the audit API). Computed on every request with aggregate
 SQL scoped to the caller's workspace; nothing is cached or stored.
 
+**Period (UI slice U3, ui-design §12.6 D3).** Optional query parameters `from` and `to` (ISO dates, inclusive) choose
+the period of the invoice-date figures. Without them the period is the last 8 Monday-to-Sunday weeks up to today
+(UTC). `from` after `to`, or a period longer than 366 days, is `400 INVALID_PERIOD`; a value that is not a date is
+`400 BAD_REQUEST`. Only two fields follow the period; every status count and the approval/payment totals stay "as of
+now":
+
+```json
+"period": { "from": "2026-10-05", "to": "2026-11-28", "invoiceCount": 7,
+            "totalsByCurrency": [ { "currency": "EUR", "amount": "2142.00" } ] },
+"invoiceVolume": [ { "weekStart": "2026-10-05", "invoices": 0 }, "…one entry per week of the period…" ]
+```
+
+`period` counts the invoices dated in the period whatever their status, with their totals per currency.
+`invoiceVolume` has one entry per week touched by the period; the first and last week count only the days inside it.
+
 ### 3.3 Suppliers (BR-03) — first complete feature
 
 | Method | Path | Role | Purpose |

@@ -1,9 +1,9 @@
 package com.finpilot.dashboard.application;
 
 import java.time.Clock;
-import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.DayOfWeek;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
@@ -13,12 +13,14 @@ import java.util.TreeMap;
 import java.util.UUID;
 
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.finpilot.audit.application.AuditTrail;
 import com.finpilot.common.money.Money;
+import com.finpilot.common.web.ApiException;
 import com.finpilot.security.DemoPrincipal;
 
 /**
@@ -29,16 +31,16 @@ import com.finpilot.security.DemoPrincipal;
  * <p>Amounts are summed per currency in PostgreSQL {@code numeric} and returned as fixed-scale strings; amounts in
  * different currencies are never added together.
  *
- * <p>Status counts and the totals waiting for approval or payment are "as of now". Only the {@link Period} figures and
- * the weekly volume follow the requested period, by invoice date (ui-design §12.6 D3).
+ * <p>Status counts and the approval/payment totals are always "as of now". Only the period figures and the weekly
+ * volume follow the requested period, by invoice date (ui-design §12.6 D3).
  */
 @Service
 public class DashboardService {
 
     static final int RECENT_ACTIVITY = 8;
     static final int VOLUME_WEEKS = 8;
-    /** The longest period the dashboard summarises (a year, leap day included): at most 53 weekly bars. */
-    public static final int MAX_PERIOD_DAYS = 366;
+    /** Longest period a caller may ask for, so the weekly series stays small. */
+    static final int MAX_PERIOD_DAYS = 366;
 
     private final JdbcClient jdbc;
     private final AuditTrail audit;
@@ -50,22 +52,31 @@ public class DashboardService {
         this.clock = clock;
     }
 
-    /** The default period: the last {@value #VOLUME_WEEKS} weeks (Monday to Sunday), this week included. */
-    public DateRange defaultPeriod() {
-        LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
-        LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-        return new DateRange(monday.minusWeeks(VOLUME_WEEKS - 1L), monday.plusDays(6));
-    }
-
+    /** The default period: the last {@value #VOLUME_WEEKS} Monday-to-Sunday weeks, up to today. */
     @Transactional(readOnly = true)
     public Summary summary(DemoPrincipal principal) {
-        return summary(principal, defaultPeriod());
+        return summary(principal, null, null);
     }
 
-    /** {@code period} is valid by construction ({@link DateRange}); the controller checks the visitor's input. */
+    /**
+     * @param from first invoice date of the period (inclusive); defaults to the Monday {@value #VOLUME_WEEKS} weeks
+     *        back from {@code to}
+     * @param to last invoice date of the period (inclusive); defaults to today (UTC)
+     */
     @Transactional(readOnly = true)
-    public Summary summary(DemoPrincipal principal, DateRange period) {
+    public Summary summary(DemoPrincipal principal, LocalDate from, LocalDate to) {
         UUID workspace = principal.workspaceId();
+        LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
+        LocalDate end = to != null ? to : today;
+        LocalDate start = from != null ? from
+                : end.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(VOLUME_WEEKS - 1);
+        if (start.isAfter(end)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PERIOD", "from must not be after to.");
+        }
+        if (ChronoUnit.DAYS.between(start, end) + 1 > MAX_PERIOD_DAYS) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PERIOD",
+                    "The period may be at most " + MAX_PERIOD_DAYS + " days.");
+        }
         Map<String, Long> invoices = counts("SELECT status, count(*) FROM invoices WHERE workspace_id = :w"
                 + " GROUP BY status", workspace);
         Map<String, Long> orders = counts("SELECT status, count(*) FROM purchase_orders WHERE workspace_id = :w"
@@ -91,8 +102,8 @@ public class DashboardService {
                         // Workspace and session ids are never part of a response (as in the audit API).
                         e.entityType().startsWith("DEMO_") ? null : e.entityId(), e.entityLabel()))
                 .toList();
-        // Invoices per week of their invoice date, inside the period; weeks without invoices count 0. A week cut by
-        // the period's start or end counts only its days inside the period.
+        // Invoices dated in the period, per week (weeks start on Monday; weeks without invoices count 0). The first
+        // and last week count only the days inside the period.
         List<WeekCount> volume = jdbc.sql("""
                 SELECT w::date AS week_start, count(i.id) AS invoices
                   FROM generate_series(date_trunc('week', CAST(:from AS date)),
@@ -102,7 +113,7 @@ public class DashboardService {
                         AND i.invoice_date BETWEEN :from AND :to
                  GROUP BY w
                  ORDER BY w""")
-                .param("from", period.from()).param("to", period.to()).param("w", workspace)
+                .param("from", start).param("to", end).param("w", workspace)
                 .query((rs, n) -> new WeekCount(rs.getObject("week_start", LocalDate.class), rs.getLong("invoices")))
                 .list();
         List<CurrencyAmount> invoiced = jdbc.sql("""
@@ -111,18 +122,18 @@ public class DashboardService {
                  WHERE workspace_id = :w AND invoice_date BETWEEN :from AND :to
                  GROUP BY currency
                  ORDER BY currency""")
-                .param("w", workspace).param("from", period.from()).param("to", period.to())
+                .param("w", workspace).param("from", start).param("to", end)
                 .query((rs, n) -> new CurrencyAmount(rs.getString("currency"),
                         Money.formatAmount(rs.getBigDecimal("amount"))))
                 .list();
-        long invoicesInPeriod = volume.stream().mapToLong(WeekCount::invoices).sum();
+        long invoiceCount = volume.stream().mapToLong(WeekCount::invoices).sum();
         return new Summary(
                 new InvoiceCounts(get(invoices, "DRAFT"), get(invoices, "PENDING_APPROVAL"), get(invoices, "APPROVED"),
                         get(invoices, "REJECTED"), get(invoices, "PAYMENT_READY")),
                 openExceptions,
                 new OrderCounts(get(orders, "DRAFT"), get(orders, "ISSUED") + get(orders, "PARTIALLY_RECEIVED"),
                         get(orders, "RECEIVED")),
-                totals, new Period(period.from(), period.to(), invoicesInPeriod, invoiced), volume, recent);
+                totals, new Period(start, end, invoiceCount, invoiced), volume, recent);
     }
 
     private Map<String, Long> counts(String sql, UUID workspace) {
@@ -146,24 +157,15 @@ public class DashboardService {
     public record CurrencyTotals(String currency, String pendingApprovalAmount, String paymentReadyAmount) {
     }
 
-    /** An inclusive range of invoice dates, {@code from} not after {@code to}, at most {@value #MAX_PERIOD_DAYS} days. */
-    public record DateRange(LocalDate from, LocalDate to) {
-        public DateRange {
-            if (to.isBefore(from) || ChronoUnit.DAYS.between(from, to) + 1 > MAX_PERIOD_DAYS) {
-                throw new IllegalArgumentException("Invalid period " + from + ".." + to);
-            }
-        }
-    }
-
-    /** Sum of one currency, fixed scale ("1250.00"). */
+    /** A fixed-scale amount ("1250.00") in one currency. */
     public record CurrencyAmount(String currency, String amount) {
     }
 
     /**
-     * The invoices dated in the period, whatever their status (drafts and rejected ones included), and their totals
-     * per currency.
+     * Invoices whose invoice date falls in {@code from}..{@code to} (inclusive), whatever their status: how many and
+     * their totals per currency.
      */
-    public record Period(LocalDate from, LocalDate to, long invoices, List<CurrencyAmount> invoicedByCurrency) {
+    public record Period(LocalDate from, LocalDate to, long invoiceCount, List<CurrencyAmount> totalsByCurrency) {
     }
 
     /** Invoices whose invoice date falls in the week starting on {@code weekStart} (a Monday). */
@@ -176,7 +178,6 @@ public class DashboardService {
     }
 
     public record Summary(InvoiceCounts invoices, long openExceptions, OrderCounts purchaseOrders,
-            List<CurrencyTotals> totalsByCurrency, Period period, List<WeekCount> invoiceVolume,
-            List<Activity> recentActivity) {
+            List<CurrencyTotals> totalsByCurrency, Period period, List<WeekCount> invoiceVolume, List<Activity> recentActivity) {
     }
 }
