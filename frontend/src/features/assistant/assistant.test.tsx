@@ -43,6 +43,49 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const usage = (mode: 'AI' | 'RULES', remaining: number | null) => ({
+  status: 200,
+  body: {
+    documentReading: { mode: 'DEMO', limit: 10, remaining: 10 },
+    explanations: { mode: 'RULES', limit: null, remaining: null },
+    assistant: { mode, limit: mode === 'AI' ? 30 : null, remaining },
+  },
+});
+
+describe('assistant usage', () => {
+  it('says keyword rules answer without a limit when AI is off', async () => {
+    mockFetch({
+      'GET /api/v1/demo/session': { status: 200, body: demoSession() },
+      'GET /api/v1/ai/usage': usage('RULES', null),
+    });
+    renderApp('/app/assistant');
+
+    expect(await screen.findByTestId('assistant-usage')).toHaveTextContent(
+      'AI is switched off in this demo. Keyword rules understand every question, without a limit.',
+    );
+  });
+
+  it('counts the AI questions left and reads the count again after asking', async () => {
+    const fetchMock = mockFetch({
+      'GET /api/v1/demo/session': { status: 200, body: demoSession() },
+      'GET /api/v1/ai/usage': usage('AI', 27),
+      [PATH]: { status: 200, body: { ...BLOCKED, interpretedBy: 'AI', model: 'claude-haiku-5-5' } },
+    });
+    renderApp('/app/assistant');
+
+    expect(await screen.findByTestId('assistant-usage')).toHaveTextContent(
+      '27 of 30 left in this demo workspace',
+    );
+    const loads = () =>
+      fetchMock.mock.calls.filter(([url]) => String(url) === '/api/v1/ai/usage').length;
+    const before = loads();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Which invoices are blocked and why?' }),
+    );
+    await waitFor(() => expect(loads()).toBe(before + 1));
+  });
+});
+
 describe('finance assistant', () => {
   it('answers a typed question with links to its sources and says how it was understood', async () => {
     const fetchMock = setup({ status: 200, body: BLOCKED });

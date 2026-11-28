@@ -124,6 +124,8 @@ describe('reading a document', () => {
 
     expect(await screen.findByText('Demo reader, not AI.')).toBeInTheDocument();
     expect(screen.getByText('10 readings left in this demo.')).toBeInTheDocument();
+    const steps = screen.getByRole('list', { name: 'Reading steps' });
+    expect(within(steps).getAllByRole('listitem')[0]).toHaveAttribute('aria-current', 'step');
     await userEvent.click(screen.getByRole('button', { name: 'Read sample: Copy paper' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/app/extractions/ext-1'));
@@ -236,6 +238,19 @@ describe('reviewing a reading', () => {
     renderApp('/app/extractions/ext-1');
 
     expect(await screen.findByLabelText('Supplier')).toHaveValue(HARBOR.id);
+    const steps = within(screen.getByRole('list', { name: 'Reading steps' })).getAllByRole(
+      'listitem',
+    );
+    expect(steps.map((s) => s.textContent)).toEqual([
+      'Choose a document (done)',
+      'Read it (done)',
+      '3Check the fields',
+      '4Confirm as a draft',
+    ]);
+    expect(steps[2]).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent(
+      'Document readings',
+    );
     expect(screen.getByLabelText('Purchase order (optional)')).toHaveValue(PO.id);
     expect(screen.getByLabelText('PO line')).toHaveValue(PO.lines[0].id);
     expect(screen.getByLabelText('Supplier invoice number')).toHaveValue('HL-9001');

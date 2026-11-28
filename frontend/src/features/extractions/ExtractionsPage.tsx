@@ -15,7 +15,8 @@ import {
   useStartExtraction,
   type ReadingInput,
 } from './extractionQueries';
-import { Pagination } from '../../components/ui';
+import { PageHeader, Pagination } from '../../components/ui';
+import { ReadingSteps } from './ReadingSteps';
 
 /** Quota and availability errors carry a useful message of their own; the rest are upload errors. */
 function readingErrorMessage(error: unknown): string {
@@ -52,18 +53,11 @@ export function ExtractionsPage() {
 
   return (
     <div className="max-w-5xl space-y-6">
-      <Link to="/app/invoices" className="text-sm font-medium text-brand-700 hover:underline">
-        ← Invoices
-      </Link>
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Read an invoice document
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Upload an invoice, check what was read against the document, and confirm it as a draft.
-          Nothing becomes an invoice before you confirm it.
-        </p>
-      </div>
+      <PageHeader
+        breadcrumbs={[{ label: 'Invoices', to: '/app/invoices' }, { label: 'Document readings' }]}
+        title="Read an invoice document"
+        description="Upload an invoice, check what was read against the document, and confirm it as a draft. Nothing becomes an invoice before you confirm it."
+      />
 
       {!canManage ? (
         <ReadOnlyNotice>
@@ -165,6 +159,7 @@ function StartReading({ options }: { options: ExtractionOptions }) {
 
   return (
     <section aria-label="Read a document" className="space-y-4">
+      <ReadingSteps current={start.isPending ? 2 : 1} />
       {options.simulated && (
         <p
           role="note"

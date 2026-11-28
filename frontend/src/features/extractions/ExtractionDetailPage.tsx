@@ -24,7 +24,8 @@ import {
   valueOf,
 } from './extractionPrefill';
 import { useConfirmExtraction, useDiscardExtraction, useExtraction } from './extractionQueries';
-import { useConfirm } from '../../components/ui';
+import { DateDisplay, PageHeader, useConfirm } from '../../components/ui';
+import { ReadingSteps } from './ReadingSteps';
 
 const CONFIDENCE_TONES: Record<ExtractedField['confidenceLevel'], StatusTone> = {
   HIGH: 'up',
@@ -74,18 +75,28 @@ export function ExtractionDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Link to="/app/extractions" className="text-sm font-medium text-brand-700 hover:underline">
-        ← Readings
-      </Link>
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight break-words text-slate-900">
-          {waiting ? 'Review' : 'Reading of'} {e.filename}
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Read for {e.requestedBy} on {new Date(e.createdAt).toLocaleString()} by{' '}
-          {e.simulated ? 'the demo reader (fixed results, not AI)' : `${e.provider} ${e.model}`}
-        </p>
-      </div>
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Document readings', to: '/app/extractions' },
+          { label: e.filename },
+        ]}
+        title={
+          <span className="break-words">{`${waiting ? 'Review' : 'Reading of'} ${e.filename}`}</span>
+        }
+        description={
+          <>
+            Read for {e.requestedBy} on <DateDisplay value={e.createdAt} /> by{' '}
+            {e.simulated ? 'the demo reader (fixed results, not AI)' : `${e.provider} ${e.model}`}
+          </>
+        }
+      />
+
+      {(e.status === 'PENDING' || waiting || e.reviewStatus === 'CONFIRMED') && (
+        <ReadingSteps
+          current={e.status === 'PENDING' ? 2 : waiting ? 3 : 4}
+          done={e.reviewStatus === 'CONFIRMED'}
+        />
+      )}
 
       {notice && (
         <p role="alert" className="rounded-lg bg-rose-50 px-4 py-2 text-sm text-rose-800">

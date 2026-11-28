@@ -1,5 +1,5 @@
 import { Send, Sparkles } from 'lucide-react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 
@@ -10,6 +10,8 @@ import {
   type AssistantAnswer,
   type AssistantFallback,
 } from './assistantApi';
+import { AI_USAGE_KEY } from './aiUsageQueries';
+import { AssistantUsage } from './AssistantUsage';
 
 const EXAMPLES = [
   'Which invoices are blocked and why?',
@@ -47,7 +49,12 @@ export function AssistantChat({ onNavigate }: { onNavigate?: () => void }) {
   const inputId = useId();
   const [question, setQuestion] = useState('');
   const [turns, setTurns] = useState<Turn[]>([]);
-  const ask = useMutation({ mutationFn: askAssistant });
+  const queryClient = useQueryClient();
+  // A question may use AI quota, so the remaining count is read again afterwards.
+  const ask = useMutation({
+    mutationFn: askAssistant,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: AI_USAGE_KEY }),
+  });
 
   const send = async (text: string) => {
     const q = text.trim();
@@ -163,6 +170,7 @@ export function AssistantChat({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         </div>
       </form>
+      <AssistantUsage />
     </div>
   );
 }
