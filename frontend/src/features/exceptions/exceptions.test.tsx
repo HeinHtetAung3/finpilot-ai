@@ -85,8 +85,8 @@ describe('exception queue', () => {
     });
     const { router } = renderApp('/app/exceptions');
 
-    const list = await screen.findByRole('list', { name: 'Exceptions' });
-    const items = within(list).getAllByRole('listitem');
+    const table = await screen.findByRole('table', { name: 'Exceptions' });
+    const items = within(table).getAllByRole('row').slice(1);
     expect(items[0]).toHaveTextContent('Price differs from the order');
     expect(items[0]).toHaveTextContent('Unit price 105.0000 differs');
     expect(within(items[1]).getByRole('link', { name: 'AP-000002' })).toHaveAttribute(
@@ -101,8 +101,8 @@ describe('exception queue', () => {
     await userEvent.selectOptions(screen.getByLabelText('Reason'), 'UNIT_PRICE_MISMATCH');
     await waitFor(() =>
       expect(
-        within(screen.getByRole('list', { name: 'Exceptions' })).getAllByRole('listitem'),
-      ).toHaveLength(1),
+        within(screen.getByRole('table', { name: 'Exceptions' })).getAllByRole('row'),
+      ).toHaveLength(2),
     );
     expect(router.state.location.search).toBe('?code=UNIT_PRICE_MISMATCH');
 
@@ -136,11 +136,23 @@ describe('exception detail', () => {
       '/app/invoices/inv-2',
     );
     expect(screen.getByText(/Expected/)).toHaveTextContent('Expected 6.000 · found 10.000');
-    expect(screen.getByText(/Next step:/).parentElement).toHaveTextContent(
-      'clears by itself when a matching run no longer finds the issue',
+    expect(screen.getByRole('region', { name: 'How to clear it' })).toHaveTextContent(
+      'resolves this exception by itself when it no longer finds the issue',
     );
     expect(screen.getByRole('heading', { name: 'Timeline' })).toBeInTheDocument();
-    expect(screen.getByText(/by Matching · run 1/)).toBeInTheDocument();
+    const timeline = screen.getByRole('list', { name: 'Timeline' });
+    expect(timeline).toHaveTextContent('Opened · run 1Matching');
+    // The way out: correct the data, then match again, both on the invoice.
+    const fix = screen.getByRole('region', { name: 'How to clear it' });
+    expect(within(fix).getByRole('link', { name: 'Open the invoice' })).toHaveAttribute(
+      'href',
+      '/app/invoices/inv-2',
+    );
+    expect(within(fix).getByRole('link', { name: 'Go to the invoice’s matching' })).toHaveAttribute(
+      'href',
+      '/app/invoices/inv-2?tab=matching',
+    );
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent('Exceptions');
     expect(screen.getByText('Asked the carrier.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /resolve/i })).not.toBeInTheDocument();
   });
@@ -187,6 +199,7 @@ describe('exception detail', () => {
     });
     expect(requestHeaders(fetchMock, post)['X-CSRF-Token']).toBe('csrf-clerk');
     expect(screen.getByLabelText('Add an investigation note')).toHaveValue('');
+    expect(screen.getByRole('region', { name: 'Notifications' })).toHaveTextContent('Note added.');
   });
 
   it('shows how a resolved exception was resolved and links an earlier occurrence', async () => {
@@ -206,6 +219,7 @@ describe('exception detail', () => {
       'href',
       '/app/exceptions/exc-old',
     );
+    expect(screen.queryByRole('region', { name: 'How to clear it' })).not.toBeInTheDocument();
   });
 
   it('is read-only for the approver and shows a not-found page for foreign ids', async () => {

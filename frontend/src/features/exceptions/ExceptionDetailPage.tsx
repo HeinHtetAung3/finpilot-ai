@@ -9,6 +9,13 @@ import type { ApException, ApExceptionEvent } from '../../types/matching';
 import { DISCREPANCY_INFO } from '../matching/discrepancyLabels';
 import { useHasRole } from '../session/roles';
 import { useAddExceptionNote, useException } from './exceptionQueries';
+import {
+  ActivityTimeline,
+  DateDisplay,
+  PageHeader,
+  type TimelineItem,
+  useToast,
+} from '../../components/ui';
 
 const EVENT_LABELS: Record<ApExceptionEvent['type'], string> = {
   OPENED: 'Opened',
@@ -51,33 +58,38 @@ export function ExceptionDetailPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <Link to="/app/exceptions" className="text-sm font-medium text-brand-700 hover:underline">
-        ← Exceptions
-      </Link>
-      <div>
-        <h1 className="flex flex-wrap items-center gap-3 text-2xl font-bold tracking-tight text-slate-900">
-          {info.title}
-          <StatusBadge tone={open ? 'down' : 'neutral'} label={open ? 'Open' : 'Resolved'} />
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          <span className="font-mono">
-            {info.rule} · {e.code}
-          </span>{' '}
-          on{' '}
-          <Link
-            to={`/app/invoices/${e.invoice.id}`}
-            className="font-mono text-brand-800 hover:underline"
-          >
-            {e.invoice.reference ?? 'the invoice'}
-          </Link>
-          {e.invoiceLine !== null && `, invoice line ${e.invoiceLine}`}
-          {e.poLine !== null && ` (PO line ${e.poLine})`}
-        </p>
-      </div>
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Exceptions', to: '/app/exceptions' },
+          { label: `${e.invoice.reference ?? 'Invoice'} · ${info.title}` },
+        ]}
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            {info.title}
+            <StatusBadge tone={open ? 'down' : 'neutral'} label={open ? 'Open' : 'Resolved'} />
+          </span>
+        }
+        description={
+          <>
+            <span className="font-mono">
+              {info.rule} · {e.code}
+            </span>{' '}
+            on{' '}
+            <Link
+              to={`/app/invoices/${e.invoice.id}`}
+              className="font-mono text-brand-700 hover:underline"
+            >
+              {e.invoice.reference ?? 'the invoice'}
+            </Link>
+            {e.invoiceLine !== null && `, invoice line ${e.invoiceLine}`}
+            {e.poLine !== null && ` (PO line ${e.poLine})`}
+          </>
+        }
+      />
 
       <section
         aria-labelledby="exception-what"
-        className={`rounded-xl border p-5 text-sm ${open ? 'border-rose-200 bg-rose-50' : 'border-slate-200 bg-white'}`}
+        className={`rounded-2xl border p-5 text-sm ${open ? 'border-red-200 bg-red-50' : 'border-line bg-card'}`}
       >
         <h2 id="exception-what" className="font-semibold text-slate-900">
           {open ? 'What matching found' : 'What matching found (resolved)'}
@@ -89,12 +101,8 @@ export function ExceptionDetailPage() {
             <span className="font-mono">{e.actual ?? '—'}</span>
           </p>
         )}
-        {open ? (
-          <p className="mt-3 text-slate-700">
-            <span className="font-medium">Next step:</span> {info.fix} The exception clears by
-            itself when a matching run no longer finds the issue.
-          </p>
-        ) : (
+        {/* For an open exception the next step is the "How to clear it" panel below. */}
+        {!open && (
           <p className="mt-3 text-slate-700">
             Resolved because the data was corrected: matching run {e.resolvedByRun} no longer found
             the issue.
@@ -102,24 +110,26 @@ export function ExceptionDetailPage() {
         )}
       </section>
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-2xl border border-slate-200 bg-white shadow-sm p-5 text-sm">
-        <dt className="text-slate-500">Opened</dt>
+      {open && <FixPanel invoiceId={e.invoice.id} fix={info.fix} canManage={canManage} />}
+
+      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-2xl border border-line bg-card p-5 text-sm shadow-sm">
+        <dt className="text-ink-muted">Opened</dt>
         <dd>
-          {new Date(e.openedAt).toLocaleString()} by matching run {e.openedByRun}
+          <DateDisplay value={e.openedAt} /> by matching run {e.openedByRun}
         </dd>
-        <dt className="text-slate-500">Last found</dt>
+        <dt className="text-ink-muted">Last found</dt>
         <dd>run {e.lastSeenRun}</dd>
         {e.resolvedAt && (
           <>
-            <dt className="text-slate-500">Resolved</dt>
+            <dt className="text-ink-muted">Resolved</dt>
             <dd>
-              {new Date(e.resolvedAt).toLocaleString()} by run {e.resolvedByRun} (data corrected)
+              <DateDisplay value={e.resolvedAt} /> by run {e.resolvedByRun} (data corrected)
             </dd>
           </>
         )}
         {e.previousExceptionId && (
           <>
-            <dt className="text-slate-500">Recurrence</dt>
+            <dt className="text-ink-muted">Recurrence</dt>
             <dd>
               The same issue was resolved before and came back ·{' '}
               <Link
@@ -146,36 +156,103 @@ export function ExceptionDetailPage() {
   );
 }
 
+const EVENT_TONES: Record<ApExceptionEvent['type'], TimelineItem['tone']> = {
+  OPENED: 'danger',
+  NOTE_ADDED: 'brand',
+  ASSIGNED: 'neutral',
+  RESOLVED: 'success',
+};
+
 function Timeline({ exception }: { exception: ApException }) {
   return (
-    <section aria-labelledby="exception-timeline" className="space-y-2">
-      <h2 id="exception-timeline" className="font-semibold text-slate-900">
+    <section
+      aria-labelledby="exception-timeline"
+      className="space-y-4 rounded-2xl border border-line bg-card p-5 shadow-sm"
+    >
+      <h2 id="exception-timeline" className="font-semibold text-ink">
         Timeline
       </h2>
-      <ol className="space-y-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm">
-        {exception.events.map((event, index) => (
-          <li key={`${event.occurredAt}-${index}`} className="border-l-2 border-slate-200 pl-3">
-            <p>
-              <span className="font-medium text-slate-900">{EVENT_LABELS[event.type]}</span>{' '}
-              <span className="text-slate-600">
-                by {event.actor}
-                {event.actorTitle && ` (${event.actorTitle})`}
-                {event.runNumber !== null && ` · run ${event.runNumber}`} ·{' '}
-                <time dateTime={event.occurredAt}>
-                  {new Date(event.occurredAt).toLocaleString()}
-                </time>
-              </span>
+      <ActivityTimeline
+        label="Timeline"
+        items={exception.events.map((event, index) => ({
+          id: `${event.occurredAt}-${index}`,
+          at: event.occurredAt,
+          tone: EVENT_TONES[event.type],
+          actor: `${event.actor}${event.actorTitle ? ` (${event.actorTitle})` : ''}`,
+          title: `${EVENT_LABELS[event.type]}${event.runNumber !== null ? ` · run ${event.runNumber}` : ''}`,
+          detail: event.note ? (
+            <p className="whitespace-pre-line text-ink">{event.note}</p>
+          ) : undefined,
+        }))}
+      />
+    </section>
+  );
+}
+
+/**
+ * The way out of an open exception (WF-41): correct the data, then run matching again. Both steps happen on the
+ * invoice; this only links there. There is no button that closes the exception.
+ */
+function FixPanel({
+  invoiceId,
+  fix,
+  canManage,
+}: {
+  invoiceId: string;
+  fix: string;
+  canManage: boolean;
+}) {
+  const step =
+    'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white';
+  const link = 'font-medium text-brand-700 hover:underline';
+  return (
+    <section
+      aria-labelledby="exception-fix"
+      className="rounded-2xl border border-line bg-card p-5 text-sm shadow-sm"
+    >
+      <h2 id="exception-fix" className="font-semibold text-ink">
+        How to clear it
+      </h2>
+      <ol className="mt-3 space-y-3">
+        <li className="flex gap-3">
+          <span aria-hidden="true" className={step}>
+            1
+          </span>
+          <div>
+            <p className="font-medium text-ink">Correct the data</p>
+            <p className="text-ink-muted">{fix}</p>
+            <Link to={`/app/invoices/${invoiceId}`} className={link}>
+              Open the invoice
+            </Link>
+          </div>
+        </li>
+        <li className="flex gap-3">
+          <span aria-hidden="true" className={step}>
+            2
+          </span>
+          <div>
+            <p className="font-medium text-ink">Run matching again</p>
+            <p className="text-ink-muted">
+              The run resolves this exception by itself when it no longer finds the issue.
             </p>
-            {event.note && <p className="mt-1 whitespace-pre-line text-slate-800">{event.note}</p>}
-          </li>
-        ))}
+            <Link to={`/app/invoices/${invoiceId}?tab=matching`} className={link}>
+              Go to the invoice’s matching
+            </Link>
+          </div>
+        </li>
       </ol>
+      {!canManage && (
+        <p className="mt-3 text-xs text-ink-muted">
+          Correcting data and running matching need the AP Clerk or Finance Manager identity.
+        </p>
+      )}
     </section>
   );
 }
 
 function NoteForm({ exceptionId }: { exceptionId: string }) {
   const add = useAddExceptionNote(exceptionId);
+  const toast = useToast();
   const [note, setNote] = useState('');
   const [error, setError] = useState<string>();
 
@@ -189,6 +266,7 @@ function NoteForm({ exceptionId }: { exceptionId: string }) {
     setError(undefined);
     try {
       await add.mutateAsync(text);
+      toast.success('Note added.');
     } catch (e) {
       setError(describeApiError(e));
     }
@@ -198,7 +276,7 @@ function NoteForm({ exceptionId }: { exceptionId: string }) {
     <form
       onSubmit={(event) => void submit(event)}
       noValidate
-      className="space-y-2 rounded-2xl border border-slate-200 bg-white shadow-sm p-4"
+      className="space-y-2 rounded-2xl border border-line bg-card p-4 shadow-sm"
     >
       <label htmlFor="exception-note" className="block text-sm font-medium text-slate-800">
         Add an investigation note
@@ -226,7 +304,7 @@ function NoteForm({ exceptionId }: { exceptionId: string }) {
       <button
         type="submit"
         disabled={add.isPending}
-        className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 disabled:opacity-60"
+        className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-60"
       >
         {add.isPending ? 'Saving…' : 'Add note'}
       </button>

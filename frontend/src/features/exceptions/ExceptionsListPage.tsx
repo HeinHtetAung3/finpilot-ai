@@ -1,11 +1,98 @@
 import { Link, useSearchParams } from 'react-router';
 
-import { EmptyState, ErrorBlock, LoadingBlock } from '../../components/Feedback';
+import { EmptyState, ErrorBlock } from '../../components/Feedback';
 import { StatusBadge } from '../../components/StatusBadge';
-import type { DiscrepancyCode, ExceptionListParams } from '../../types/matching';
+import {
+  type Column,
+  DataTable,
+  DateDisplay,
+  FilterBar,
+  FilterSelect,
+  PageHeader,
+  Pagination,
+  TableSkeleton,
+} from '../../components/ui';
+import type {
+  ApExceptionSummary,
+  DiscrepancyCode,
+  ExceptionListParams,
+} from '../../types/matching';
 import { DISCREPANCY_INFO } from '../matching/discrepancyLabels';
 import { useExceptions } from './exceptionQueries';
-import { Pagination } from '../../components/ui';
+
+const COLUMNS: Column<ApExceptionSummary>[] = [
+  {
+    key: 'finding',
+    header: 'Finding',
+    cell: (e) => (
+      <>
+        <Link to={`/app/exceptions/${e.id}`} className="font-medium text-brand-700 hover:underline">
+          {DISCREPANCY_INFO[e.code].title}
+        </Link>
+        <span className="block text-xs text-ink-muted">{e.message}</span>
+      </>
+    ),
+  },
+  {
+    key: 'invoice',
+    header: 'Invoice',
+    className: 'whitespace-nowrap',
+    cell: (e) => (
+      <>
+        <Link
+          to={`/app/invoices/${e.invoice.id}`}
+          className="font-mono text-brand-700 hover:underline"
+        >
+          {e.invoice.reference ?? 'Invoice'}
+        </Link>
+        {e.invoiceLine !== null && (
+          <span className="block text-xs text-ink-muted">line {e.invoiceLine}</span>
+        )}
+      </>
+    ),
+  },
+  {
+    key: 'severity',
+    header: 'Severity',
+    cell: (e) =>
+      e.severity === 'BLOCKING' ? (
+        <StatusBadge tone="down" label="Blocks submission" />
+      ) : (
+        <StatusBadge tone="warn" label="Warning" />
+      ),
+  },
+  {
+    key: 'status',
+    header: 'Status',
+    cell: (e) => (
+      <StatusBadge
+        tone={e.status === 'OPEN' ? 'down' : 'neutral'}
+        label={e.status === 'OPEN' ? 'Open' : 'Resolved'}
+      />
+    ),
+  },
+  {
+    key: 'opened',
+    header: 'Opened',
+    className: 'whitespace-nowrap',
+    cell: (e) => (
+      <>
+        <DateDisplay value={e.openedAt} mode="relative" />
+        {e.resolvedAt && (
+          <span className="block text-xs text-ink-muted">
+            resolved <DateDisplay value={e.resolvedAt} mode="relative" />
+          </span>
+        )}
+      </>
+    ),
+  },
+  {
+    key: 'notes',
+    header: 'Notes',
+    numeric: true,
+    cell: (e) => (e.noteCount === 0 ? '—' : `${e.noteCount} note${e.noteCount === 1 ? '' : 's'}`),
+  },
+];
 
 const STATUSES = ['OPEN', 'RESOLVED', 'ALL'] as const;
 const CODES = Object.keys(DISCREPANCY_INFO) as DiscrepancyCode[];
@@ -44,110 +131,70 @@ export function ExceptionsListPage() {
   };
 
   const data = exceptions.data;
-  const select = 'mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm';
+  const filtered = status !== 'OPEN' || code !== undefined;
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Exceptions</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Blocking issues found by three-way matching. An exception clears only when the invoice,
-          order or receipt is corrected and matching runs again — there is no manual override.
-        </p>
-      </div>
+      <PageHeader
+        title="Exceptions"
+        description="Blocking issues found by three-way matching. An exception clears only when the invoice, order or receipt is corrected and matching runs again — there is no manual override."
+      />
 
-      <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-4">
-        <div>
-          <label htmlFor="exception-status" className="block text-sm font-medium text-slate-800">
-            Status
-          </label>
-          <select
-            id="exception-status"
-            value={status}
-            onChange={(event) => update({ status: event.target.value, page: 0 })}
-            className={select}
-          >
-            <option value="OPEN">Open</option>
-            <option value="RESOLVED">Resolved</option>
-            <option value="ALL">All</option>
-          </select>
-        </div>
-        <div>
-          <label htmlFor="exception-code" className="block text-sm font-medium text-slate-800">
-            Reason
-          </label>
-          <select
-            id="exception-code"
-            value={code ?? ''}
-            onChange={(event) => update({ code: event.target.value, page: 0 })}
-            className={select}
-          >
-            <option value="">All reasons</option>
-            {CODES.map((c) => (
-              <option key={c} value={c}>
-                {DISCREPANCY_INFO[c].title}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <FilterBar
+        label="Filter exceptions"
+        onClear={() => setParams(new URLSearchParams())}
+        active={filtered}
+      >
+        <FilterSelect
+          label="Status"
+          value={status}
+          onChange={(event) => update({ status: event.target.value, page: 0 })}
+        >
+          <option value="OPEN">Open</option>
+          <option value="RESOLVED">Resolved</option>
+          <option value="ALL">All</option>
+        </FilterSelect>
+        <FilterSelect
+          label="Reason"
+          className="min-w-56"
+          value={code ?? ''}
+          onChange={(event) => update({ code: event.target.value, page: 0 })}
+        >
+          <option value="">All reasons</option>
+          {CODES.map((c) => (
+            <option key={c} value={c}>
+              {DISCREPANCY_INFO[c].title}
+            </option>
+          ))}
+        </FilterSelect>
+      </FilterBar>
 
       {exceptions.isPending ? (
-        <LoadingBlock label="Loading exceptions…" />
+        <TableSkeleton label="Loading exceptions…" columns={6} />
       ) : exceptions.isError ? (
         <ErrorBlock error={exceptions.error} onRetry={() => void exceptions.refetch()} />
-      ) : data && data.items.length === 0 ? (
-        <EmptyState
-          title={
-            status === 'OPEN' && !code
-              ? 'No open exceptions — every matched invoice agrees with its order and receipts.'
-              : 'No exceptions match your filters.'
-          }
-        />
       ) : (
         data && (
           <>
-            <ul className="space-y-3" aria-label="Exceptions" aria-busy={exceptions.isFetching}>
-              {data.items.map((e) => (
-                <li
-                  key={e.id}
-                  className="rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm hover:border-slate-300"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Link
-                      to={`/app/exceptions/${e.id}`}
-                      className="font-medium text-brand-800 hover:underline"
-                    >
-                      {DISCREPANCY_INFO[e.code].title}
-                    </Link>
-                    <div className="flex items-center gap-2">
-                      {e.noteCount > 0 && (
-                        <span className="text-xs text-slate-500">
-                          {e.noteCount} note{e.noteCount === 1 ? '' : 's'}
-                        </span>
-                      )}
-                      <StatusBadge
-                        tone={e.status === 'OPEN' ? 'down' : 'neutral'}
-                        label={e.status === 'OPEN' ? 'Open' : 'Resolved'}
-                      />
-                    </div>
-                  </div>
-                  <p className="mt-1 text-slate-700">{e.message}</p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    <Link
-                      to={`/app/invoices/${e.invoice.id}`}
-                      className="font-mono text-brand-800 hover:underline"
-                    >
-                      {e.invoice.reference ?? 'Invoice'}
-                    </Link>
-                    {e.invoiceLine !== null && ` · line ${e.invoiceLine}`} · opened{' '}
-                    {new Date(e.openedAt).toLocaleString()}
-                    {e.resolvedAt && ` · resolved ${new Date(e.resolvedAt).toLocaleString()}`}
-                  </p>
-                </li>
-              ))}
-            </ul>
-            <Pagination page={data.page} noun="exception" onPage={(p) => update({ page: p })} />
+            <DataTable
+              caption="Exceptions"
+              columns={COLUMNS}
+              rows={data.items}
+              rowKey={(e) => e.id}
+              busy={exceptions.isFetching}
+              empty={
+                <EmptyState
+                  title={
+                    status === 'OPEN' && !code
+                      ? 'No open exceptions — every matched invoice agrees with its order and receipts.'
+                      : 'No exceptions match your filters.'
+                  }
+                />
+              }
+            />
+            {data.items.length > 0 && (
+              <Pagination page={data.page} noun="exception" onPage={(p) => update({ page: p })} />
+            )}
           </>
         )
       )}

@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
+import { CircleCheck, CircleDashed, FileText, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
-import { ErrorBlock, LoadingBlock } from '../../components/Feedback';
+import { ErrorBlock } from '../../components/Feedback';
+import { CardSkeleton, type Column, DataTable, PageHeader, StatCard } from '../../components/ui';
 import { apiGet } from '../../lib/apiClient';
 import type { PageResponse } from '../../types/api';
 import type { InvoiceSummary } from '../../types/invoice';
@@ -46,16 +48,13 @@ export function MatchingOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Three-way matching</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Each invoice is compared with its purchase order and the goods received. Open an invoice
-          to run matching or to see the comparison line by line.
-        </p>
-      </div>
+      <PageHeader
+        title="Three-way matching"
+        description="Each invoice is compared with its purchase order and the goods received. Open an invoice to run matching or to see the comparison line by line."
+      />
 
       {invoices.isPending ? (
-        <LoadingBlock label="Loading invoices…" />
+        <CardSkeleton label="Loading invoices…" />
       ) : invoices.isError ? (
         <ErrorBlock error={invoices.error} onRetry={() => void invoices.refetch()} />
       ) : (
@@ -96,18 +95,28 @@ function Overview({
   return (
     <>
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Matching figures">
-        <Tile label="Invoices" value={invoices.length} tone="text-slate-900" />
-        <Tile label="Matched" value={matched} tone="text-emerald-700" />
-        <Tile label="With exceptions" value={withExceptions} tone="text-rose-700" />
-        <Tile label="Not yet matched" value={pending} tone="text-amber-700" />
+        <li>
+          <StatCard label="Invoices" value={invoices.length} icon={FileText} tone="brand" />
+        </li>
+        <li>
+          <StatCard label="Matched" value={matched} icon={CircleCheck} tone="success" />
+        </li>
+        <li>
+          <StatCard
+            label="With exceptions"
+            value={withExceptions}
+            icon={TriangleAlert}
+            tone="danger"
+          />
+        </li>
+        <li>
+          <StatCard label="Not yet matched" value={pending} icon={CircleDashed} tone="warning" />
+        </li>
       </ul>
 
-      <section
-        aria-labelledby="matching-results-heading"
-        className="rounded-2xl border border-slate-200 bg-white shadow-sm"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-          <h2 id="matching-results-heading" className="font-semibold text-slate-900">
+      <section aria-labelledby="matching-results-heading" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="matching-results-heading" className="font-semibold text-ink">
             Results by invoice
           </h2>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
@@ -117,10 +126,10 @@ function Overview({
                 type="button"
                 aria-pressed={filter === f.key}
                 onClick={() => onFilter(f.key)}
-                className={`rounded-full px-3 py-1 text-sm font-medium ${
+                className={`rounded-full px-3 py-1 text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand-600 ${
                   filter === f.key
-                    ? 'bg-brand-700 text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    ? 'bg-brand-600 text-white'
+                    : 'bg-card text-ink ring-1 ring-line hover:bg-page'
                 }`}
               >
                 {f.label}
@@ -128,80 +137,19 @@ function Overview({
             ))}
           </div>
         </div>
-        {shown.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-slate-600">No invoices in this view.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="stack-table w-full text-left text-sm">
-              <caption className="sr-only">Matching result per invoice</caption>
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
-                <tr>
-                  <th scope="col" className="px-5 py-2 font-medium">
-                    Invoice
-                  </th>
-                  <th scope="col" className="px-5 py-2 font-medium">
-                    Purchase order
-                  </th>
-                  <th scope="col" className="px-5 py-2 font-medium">
-                    Status
-                  </th>
-                  <th scope="col" className="px-5 py-2 font-medium">
-                    Result
-                  </th>
-                  <th scope="col" className="px-5 py-2 font-medium">
-                    Key findings
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {shown.map((i) => {
-                  const open = findings(i.id);
-                  return (
-                    <tr key={i.id} className="hover:bg-slate-50">
-                      <td data-label="Invoice" className="px-5 py-3">
-                        <Link
-                          to={`/app/invoices/${i.id}?tab=matching`}
-                          className="font-mono font-medium text-brand-800 hover:underline"
-                        >
-                          {i.reference}
-                        </Link>
-                        <span className="block text-xs text-slate-500">{i.supplier.name}</span>
-                      </td>
-                      <td data-label="Purchase order" className="px-5 py-3 font-mono">
-                        {i.purchaseOrder?.poNumber ?? '—'}
-                      </td>
-                      <td data-label="Status" className="px-5 py-3">
-                        <InvoiceStatusBadge status={i.status} />
-                      </td>
-                      <td data-label="Result" className="px-5 py-3">
-                        <MatchStatusBadge status={i.matchStatus} />
-                      </td>
-                      <td data-label="Key findings" className="px-5 py-3 text-slate-700">
-                        {open.length > 0
-                          ? open
-                              .map(
-                                (e) =>
-                                  DISCREPANCY_INFO[e.code].title +
-                                  (e.invoiceLine !== null ? ` (line ${e.invoiceLine})` : ''),
-                              )
-                              .join('; ')
-                          : i.matchStatus === 'MATCHED'
-                            ? 'All rules agree'
-                            : i.matchStatus === 'OUTDATED'
-                              ? 'The data changed after the last run'
-                              : i.matchStatus === 'NOT_RUN'
-                                ? 'Not run yet'
-                                : '—'}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <DataTable
+          caption="Matching result per invoice"
+          columns={columns(findings)}
+          rows={shown}
+          rowKey={(i) => i.id}
+          empty={
+            <p className="rounded-2xl border border-line bg-card px-5 py-8 text-center text-sm text-ink-muted">
+              No invoices in this view.
+            </p>
+          }
+        />
         {more > 0 && (
-          <p className="border-t border-slate-200 px-5 py-3 text-xs text-slate-500">
+          <p className="text-xs text-ink-muted">
             Showing the first {invoices.length} invoices; {more} more are on the Invoices page.
           </p>
         )}
@@ -210,11 +158,53 @@ function Overview({
   );
 }
 
-function Tile({ label, value, tone }: { label: string; value: number; tone: string }) {
-  return (
-    <li className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <span className="block text-sm font-medium text-slate-600">{label}</span>
-      <span className={`mt-2 block text-3xl font-bold tabular-nums ${tone}`}>{value}</span>
-    </li>
-  );
+function keyFindings(invoice: InvoiceSummary, open: ApExceptionSummary[]): string {
+  if (open.length > 0) {
+    return open
+      .map(
+        (e) =>
+          DISCREPANCY_INFO[e.code].title +
+          (e.invoiceLine !== null ? ` (line ${e.invoiceLine})` : ''),
+      )
+      .join('; ');
+  }
+  switch (invoice.matchStatus) {
+    case 'MATCHED':
+      return 'All rules agree';
+    case 'OUTDATED':
+      return 'The data changed after the last run';
+    case 'NOT_RUN':
+      return 'Not run yet';
+    default:
+      return '—';
+  }
+}
+
+function columns(findings: (invoiceId: string) => ApExceptionSummary[]): Column<InvoiceSummary>[] {
+  return [
+    {
+      key: 'invoice',
+      header: 'Invoice',
+      cell: (i) => (
+        <>
+          <Link
+            to={`/app/invoices/${i.id}?tab=matching`}
+            className="font-mono font-medium text-brand-700 hover:underline"
+          >
+            {i.reference}
+          </Link>
+          <span className="block text-xs text-ink-muted">{i.supplier.name}</span>
+        </>
+      ),
+    },
+    {
+      key: 'po',
+      header: 'Purchase order',
+      className: 'font-mono',
+      cell: (i) => i.purchaseOrder?.poNumber ?? '—',
+    },
+    { key: 'status', header: 'Status', cell: (i) => <InvoiceStatusBadge status={i.status} /> },
+    { key: 'result', header: 'Result', cell: (i) => <MatchStatusBadge status={i.matchStatus} /> },
+    { key: 'findings', header: 'Key findings', cell: (i) => keyFindings(i, findings(i.id)) },
+  ];
 }
