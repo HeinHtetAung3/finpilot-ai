@@ -346,7 +346,7 @@ Sidebar groups (desktop; the drawer on phones shows the same groups):
 | U2 ✅ | Landing page (D1 wording, workflow visual, technology section, footer) | — |
 | U3 ✅ | Dashboard (quick actions, timeline; date range if D3 approved) | D3 |
 | U4 ✅ | Suppliers, purchase orders, receipts on the shared components; supplier currency filter | small `currency` filter |
-| U5 | Invoices list and detail (Exceptions and Audit trail tabs) | — |
+| U5 ✅ | Invoices list and detail (Exceptions and Audit trail tabs) | — |
 | U6 | Matching and exceptions (table, fix-and-rematch panel) | — |
 | U7 | Approvals (tabs, dialogs, approver indicator) and audit (table/timeline) | — |
 | U8 | AI extraction steps, assistant quota (D4) | D4 |
@@ -381,6 +381,14 @@ supplier currency filter (`?currency=`, backend `currency` parameter). Detail pa
 "← Back" links; successes (create, save, issue, deactivate, post receipt, …) are toasts, failures stay on the page. The
 order's receipts are a "Receiving history" timeline. Not done: partial-receipt badges in the receipt list (a receipt
 summary does not say whether its order is complete; the order's own status does).
+
+**U5 as built:** the invoice list on `PageHeader`/`FilterBar`/`DataTable` (two actions: "Read from document" and
+"New invoice"). Detail tabs are now Overview, Line items, Matching, **Exceptions** (new: every finding of this invoice,
+open first, with severity, line, opened, notes and links to the exception; a note that open ones block submission and
+clear only by correcting the data and matching again, with "Go to matching") and **Audit trail** (was History; a
+timeline with field changes and a link to the filtered audit history; `?tab=history` still opens it). The open count
+moved from the Matching tab to the Exceptions tab. Breadcrumbs; toasts after create, save and discard. `Tabs` now names
+a counted tab as one phrase ("Exceptions, 1 open"); before, the computed name ran together ("Exceptions,1open").
 
 Every slice keeps all existing tests passing and adds tests for what it adds. No new dependencies are planned beyond the
 two already approved.
