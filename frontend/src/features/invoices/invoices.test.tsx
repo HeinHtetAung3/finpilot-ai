@@ -171,7 +171,7 @@ describe('invoice detail', () => {
       'href',
       '/app/invoices/dup-1',
     );
-    // The tabs keep each part in its own panel: overview first, then line items and history.
+    // The tabs keep each part in its own panel: overview first, then line items and the audit trail.
     expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('heading', { name: 'Invoice information' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: 'Line items' }));
@@ -179,7 +179,7 @@ describe('invoice detail', () => {
     expect(within(lines).getAllByRole('row')[1]).toHaveTextContent('Line 3of another order');
     expect(screen.getByText(/The lines do not add up to the stated subtotal/)).toBeInTheDocument();
     expect(screen.getByText(/Subtotal \+ tax does not equal the stated total/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: 'History' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Audit trail' }));
     expect(await screen.findByText(/Updated/)).toBeInTheDocument();
     expect(screen.getByText(/144\.00 → 150\.00/)).toHaveTextContent('totalAmount: 144.00 → 150.00');
     expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
@@ -203,7 +203,10 @@ describe('invoice detail', () => {
     expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Line items');
 
     await userEvent.keyboard('{End}');
-    expect(screen.getByRole('tab', { name: 'History' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Audit trail' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     await userEvent.keyboard('{Home}');
     expect(router.state.location.search).toBe('');
   });
@@ -223,6 +226,73 @@ describe('invoice detail', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/app/invoices'));
     expect(await screen.findByText('No invoices yet.')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Notifications' })).toHaveTextContent(
+      `Draft ${INVOICE.reference} discarded.`,
+    );
+  });
+
+  it('lists the invoice’s exceptions, open first, and points to matching to clear them', async () => {
+    const exception = (id: string, status: 'OPEN' | 'RESOLVED', code: string, line: number) => ({
+      id,
+      code,
+      severity: 'BLOCKING',
+      status,
+      invoice: { id: INVOICE.id, reference: INVOICE.reference, status: 'DRAFT' },
+      invoiceLine: line,
+      poLine: line,
+      expected: '6',
+      actual: '10',
+      message: `Finding ${id}`,
+      openedAt: '2026-01-12T10:00:00Z',
+      resolvedAt: status === 'RESOLVED' ? '2026-01-13T10:00:00Z' : null,
+      noteCount: id === 'exc-open' ? 2 : 0,
+    });
+    mockFetch({
+      ...SESSION,
+      ...DETAIL_ROUTES,
+      [`GET /api/v1/exceptions?status=ALL&invoiceId=${INVOICE.id}&size=50`]: {
+        status: 200,
+        body: page([
+          exception('exc-old', 'RESOLVED', 'UNIT_PRICE_MISMATCH', 2),
+          exception('exc-open', 'OPEN', 'QUANTITY_EXCEEDS_RECEIPTS', 1),
+        ]),
+      },
+    });
+    const { router } = renderApp(`/app/invoices/${INVOICE.id}`);
+
+    const tab = await screen.findByRole('tab', { name: /^Exceptions/ });
+    // The count arrives with the exceptions, after the invoice itself.
+    await waitFor(() => expect(tab).toHaveAccessibleName('Exceptions, 1 open'));
+    await userEvent.click(tab);
+    expect(router.state.location.search).toBe('?tab=exceptions');
+    const table = screen.getByRole('table', { name: 'Exceptions of this invoice' });
+    const rows = within(table).getAllByRole('row');
+    expect(rows[1]).toHaveTextContent('Billed more than received');
+    expect(rows[1]).toHaveTextContent('Open');
+    expect(within(rows[1]).getByRole('link')).toHaveAttribute('href', '/app/exceptions/exc-open');
+    expect(rows[2]).toHaveTextContent('Resolved');
+    expect(
+      screen.getByText(/1 open exception blocks submission\./).closest('[role="note"]'),
+    ).toHaveTextContent('run matching again');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Go to matching' }));
+    expect(screen.getByRole('tab', { name: 'Matching' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('opens the audit trail from an old ?tab=history link', async () => {
+    mockFetch({ ...SESSION, ...DETAIL_ROUTES });
+    renderApp(`/app/invoices/${INVOICE.id}?tab=history`);
+
+    expect(await screen.findByRole('tab', { name: 'Audit trail' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    const trail = await screen.findByRole('list', { name: 'Audit trail' });
+    expect(trail).toHaveTextContent('UpdatedJordan Lee');
+    expect(screen.getByRole('link', { name: 'Open in the audit history' })).toHaveAttribute(
+      'href',
+      `/app/audit?entityType=INVOICE&entityId=${INVOICE.id}`,
+    );
   });
 
   it('is read-only for the approver and shows a not-found page for foreign ids', async () => {

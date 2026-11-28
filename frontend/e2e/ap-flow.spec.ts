@@ -74,8 +74,8 @@ test('blocked invoice → receipt → re-match → submit → approve → paymen
   await expect(page.getByRole('button', { name: 'Mark payment-ready' })).toHaveCount(0);
 
   // The audit history tells the same story.
-  await openTab(page, 'History');
-  const history = page.locator('section[aria-labelledby="invoice-history"]');
+  await openTab(page, 'Audit trail');
+  const history = page.getByRole('list', { name: 'Audit trail' });
   for (const label of [
     'Payment-ready',
     'Approved',

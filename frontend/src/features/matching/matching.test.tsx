@@ -356,7 +356,7 @@ describe('explaining a result', () => {
     expect(posts).toHaveLength(1);
     expect(posts[0][0]).toBe(`/api/v1/matching-results/${EXCEPTION_RUN.id}/explanation`);
     // The request is audited: the history is marked stale and, when opened, read again and names it.
-    await userEvent.click(screen.getByRole('tab', { name: 'History' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Audit trail' }));
     expect(await screen.findByText('Discrepancies explained')).toBeInTheDocument();
   });
 

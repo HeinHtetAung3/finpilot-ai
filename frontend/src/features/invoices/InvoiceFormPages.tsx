@@ -7,6 +7,7 @@ import { useHasRole } from '../session/roles';
 import { InvoiceForm } from './InvoiceForm';
 import { useCreateInvoice, useInvoice, useUpdateInvoice } from './invoiceQueries';
 import { EMPTY_INVOICE_LINE, toInvoiceRequest, type InvoiceFormValues } from './invoiceSchema';
+import { useToast } from '../../components/ui';
 
 /** Today's date in the visitor's time zone as `YYYY-MM-DD`. */
 function today(): string {
@@ -26,6 +27,7 @@ function ClerkOnly() {
 /** `/app/invoices/new`: a manual draft, numbered by the server (e.g. AP-000004). */
 export function InvoiceCreatePage() {
   const navigate = useNavigate();
+  const toast = useToast();
   const create = useCreateInvoice();
   const canManage = useHasRole('AP_CLERK');
   const defaults: InvoiceFormValues = {
@@ -55,6 +57,7 @@ export function InvoiceCreatePage() {
           onCancel={() => navigate('/app/invoices')}
           onSubmit={async (values) => {
             const created = await create.mutateAsync(toInvoiceRequest(values));
+            toast.success(`Invoice ${created.reference} created as a draft.`);
             navigate(`/app/invoices/${created.id}`);
           }}
         />
@@ -90,6 +93,7 @@ function toFormValues(invoice: Invoice): InvoiceFormValues {
 export function InvoiceEditPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const toast = useToast();
   const invoice = useInvoice(id);
   const update = useUpdateInvoice(id);
   const canManage = useHasRole('AP_CLERK');
@@ -126,6 +130,7 @@ export function InvoiceEditPage() {
           onReloadLatest={() => void invoice.refetch()}
           onSubmit={async (values) => {
             await update.mutateAsync({ ...toInvoiceRequest(values), version: inv.version });
+            toast.success(`${inv.reference} saved.`);
             navigate(`/app/invoices/${inv.id}`);
           }}
         />

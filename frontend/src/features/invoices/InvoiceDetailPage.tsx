@@ -15,18 +15,28 @@ import { MatchingSection } from '../matching/MatchingSection';
 import { useHasRole } from '../session/roles';
 import { InvoiceStatusBadge, MatchStatusBadge } from './InvoiceBadges';
 import { InvoiceDocuments } from './InvoiceDocuments';
+import { InvoiceExceptionsTab } from './InvoiceExceptionsTab';
 import { useDiscardInvoice, useInvoice, useInvoiceHistory } from './invoiceQueries';
 import { INVOICE_STATUS_DISPLAY } from './invoiceStatus';
-import { useConfirm } from '../../components/ui';
+import {
+  ActivityTimeline,
+  PageHeader,
+  PrimaryLink,
+  type TimelineItem,
+  useConfirm,
+  useToast,
+} from '../../components/ui';
 
 /**
  * `/app/invoices/:id`: the invoice as printed, in tabs (the tab is in the URL, `?tab=`): an overview with the
  * information, the matching result and the approval workflow; the lines with the PO lines they bill and the server's
- * line total against the stated amounts; matching; documents; the audit history. Drafts can be edited; a draft that
- * was never submitted can be discarded.
+ * line total against the stated amounts; matching; its exceptions; documents; the audit trail. Drafts can be edited;
+ * a draft that was never submitted can be discarded.
  */
-const TAB_KEYS = ['overview', 'lines', 'matching', 'documents', 'history'] as const;
+const TAB_KEYS = ['overview', 'lines', 'matching', 'exceptions', 'documents', 'audit'] as const;
 type TabKey = (typeof TAB_KEYS)[number];
+/** Older links named the audit trail "history". */
+const TAB_ALIASES: Record<string, TabKey> = { history: 'audit' };
 
 export function InvoiceDetailPage() {
   const { id = '' } = useParams();
@@ -34,7 +44,8 @@ export function InvoiceDetailPage() {
   const exceptions = useInvoiceExceptions(id);
   const [params, setParams] = useSearchParams();
   const requested = params.get('tab');
-  const tab: TabKey = TAB_KEYS.includes(requested as TabKey) ? (requested as TabKey) : 'overview';
+  const wanted = requested ? (TAB_ALIASES[requested] ?? requested) : null;
+  const tab: TabKey = TAB_KEYS.includes(wanted as TabKey) ? (wanted as TabKey) : 'overview';
   const selectTab = (key: TabKey) =>
     setParams(key === 'overview' ? {} : { tab: key }, { replace: true });
   const openExceptions = exceptions.data?.items.filter((e) => e.status === 'OPEN').length;
@@ -63,28 +74,28 @@ export function InvoiceDetailPage() {
   const inv = invoice.data;
   return (
     <div className="max-w-5xl space-y-6">
-      <Link to="/app/invoices" className="text-sm font-medium text-brand-700 hover:underline">
-        ← Invoices
-      </Link>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="flex flex-wrap items-center gap-3 text-2xl font-bold tracking-tight text-slate-900">
+      <PageHeader
+        breadcrumbs={[{ label: 'Invoices', to: '/app/invoices' }, { label: inv.reference }]}
+        title={
+          <span className="flex flex-wrap items-center gap-3">
             <span className="font-mono">{inv.reference}</span>
             <InvoiceStatusBadge status={inv.status} />
             <MatchStatusBadge status={inv.matchStatus} />
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          </span>
+        }
+        description={
+          <>
             <Link
               to={`/app/suppliers/${inv.supplier.id}`}
-              className="text-brand-800 hover:underline"
+              className="text-brand-700 hover:underline"
             >
               {inv.supplier.name}
             </Link>{' '}
             · invoice no. <span className="font-mono">{inv.invoiceNumber}</span>
-          </p>
-        </div>
-        {canManage && inv.status === 'DRAFT' && <DraftActions invoice={inv} />}
-      </div>
+          </>
+        }
+        actions={canManage && inv.status === 'DRAFT' && <DraftActions invoice={inv} />}
+      />
 
       {!canManage && (
         <ReadOnlyNotice>
@@ -121,9 +132,10 @@ export function InvoiceDetailPage() {
         items={[
           { key: 'overview', label: 'Overview' },
           { key: 'lines', label: 'Line items' },
-          { key: 'matching', label: 'Matching', count: openExceptions },
+          { key: 'matching', label: 'Matching' },
+          { key: 'exceptions', label: 'Exceptions', count: openExceptions },
           { key: 'documents', label: 'Documents' },
-          { key: 'history', label: 'History' },
+          { key: 'audit', label: 'Audit trail' },
         ]}
         selected={tab}
         onSelect={selectTab}
@@ -151,8 +163,15 @@ export function InvoiceDetailPage() {
             {tab === 'matching' && (
               <MatchingSection key={blockedRunId} invoice={inv} canManage={canManage} />
             )}
+            {tab === 'exceptions' && (
+              <InvoiceExceptionsTab
+                invoiceId={inv.id}
+                canManage={canManage}
+                onOpenMatching={() => selectTab('matching')}
+              />
+            )}
             {tab === 'documents' && <InvoiceDocuments invoice={inv} canManage={canManage} />}
-            {tab === 'history' && <History invoiceId={inv.id} />}
+            {tab === 'audit' && <AuditTrail invoiceId={inv.id} />}
           </TabPanel>
         )}
       </Tabs>
@@ -367,6 +386,7 @@ function DraftActions({ invoice }: { invoice: Invoice }) {
   const navigate = useNavigate();
   const discard = useDiscardInvoice(invoice.id);
   const confirm = useConfirm();
+  const toast = useToast();
   const [error, setError] = useState<string>();
 
   const onDiscard = async () => {
@@ -380,6 +400,7 @@ function DraftActions({ invoice }: { invoice: Invoice }) {
     setError(undefined);
     try {
       await discard.mutateAsync();
+      toast.success(`Draft ${invoice.reference} discarded.`);
       navigate('/app/invoices');
     } catch (e) {
       setError(
@@ -393,18 +414,13 @@ function DraftActions({ invoice }: { invoice: Invoice }) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        <Link
-          to={`/app/invoices/${invoice.id}/edit`}
-          className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800"
-        >
-          Edit
-        </Link>
+        <PrimaryLink to={`/app/invoices/${invoice.id}/edit`}>Edit</PrimaryLink>
         {invoice.revision === 1 && (
           <button
             type="button"
             onClick={() => void onDiscard()}
             disabled={discard.isPending}
-            className="rounded-lg border border-rose-300 px-4 py-2 text-sm font-medium text-rose-800 hover:bg-rose-50 disabled:opacity-60"
+            className="rounded-lg border border-red-300 bg-card px-4 py-2 text-sm font-medium text-red-800 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-danger disabled:opacity-60"
           >
             Discard draft
           </button>
@@ -439,49 +455,68 @@ const ACTION_LABELS: Record<string, string> = {
   INVOICE_PAYMENT_READY: 'Payment-ready',
 };
 
-function History({ invoiceId }: { invoiceId: string }) {
+const TONES: Record<string, TimelineItem['tone']> = {
+  INVOICE_APPROVED: 'success',
+  INVOICE_PAYMENT_READY: 'success',
+  INVOICE_REJECTED: 'danger',
+  INVOICE_SUBMISSION_BLOCKED: 'warning',
+  INVOICE_DOCUMENT_REMOVED: 'neutral',
+};
+
+/** Every recorded action on this invoice, newest first, with who, when and which fields changed. */
+function AuditTrail({ invoiceId }: { invoiceId: string }) {
   const history = useInvoiceHistory(invoiceId);
 
   return (
-    <section aria-labelledby="invoice-history" className="space-y-2">
-      <h2 id="invoice-history" className="font-semibold text-slate-900">
-        History
-      </h2>
+    <section
+      aria-labelledby="invoice-audit-trail"
+      className="space-y-4 rounded-2xl border border-line bg-card p-5 shadow-sm"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 id="invoice-audit-trail" className="font-semibold text-ink">
+          Audit trail
+        </h2>
+        <Link
+          to={`/app/audit?entityType=INVOICE&entityId=${invoiceId}`}
+          className="text-sm font-medium text-brand-700 hover:underline"
+        >
+          Open in the audit history
+        </Link>
+      </div>
       {history.isPending ? (
-        <LoadingBlock label="Loading history…" />
+        <LoadingBlock label="Loading the audit trail…" />
       ) : history.isError ? (
         <ErrorBlock error={history.error} onRetry={() => void history.refetch()} />
       ) : history.data.length === 0 ? (
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-ink-muted">
           Created with the demo data (no actions by a demo identity yet).
         </p>
       ) : (
-        <ol className="space-y-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm">
-          {history.data.map((entry, index) => (
-            <li key={`${entry.occurredAt}-${index}`}>
-              <p>
-                <span className="font-medium text-slate-900">
-                  {ACTION_LABELS[entry.action] ?? entry.action}
-                </span>{' '}
-                by {entry.actorDisplayName} ·{' '}
-                <time dateTime={entry.occurredAt} className="text-slate-500">
-                  {new Date(entry.occurredAt).toLocaleString()}
-                </time>
-              </p>
-              <p className="text-slate-600">{entry.summary}</p>
-              {Object.keys(entry.changes).length > 0 && (
-                <ul className="mt-1 list-inside list-disc text-xs text-slate-600">
-                  {Object.entries(entry.changes).map(([field, change]) => (
-                    <li key={field}>
-                      <span className="font-mono">{field}</span>: {change.from ?? '—'} →{' '}
-                      {change.to ?? '—'}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
-        </ol>
+        <ActivityTimeline
+          label="Audit trail"
+          items={history.data.map((entry, index) => ({
+            id: `${entry.occurredAt}-${index}`,
+            at: entry.occurredAt,
+            actor: entry.actorDisplayName,
+            tone: TONES[entry.action] ?? 'brand',
+            title: ACTION_LABELS[entry.action] ?? entry.action,
+            detail: (
+              <>
+                <p>{entry.summary}</p>
+                {Object.keys(entry.changes).length > 0 && (
+                  <ul className="mt-1 list-inside list-disc text-xs">
+                    {Object.entries(entry.changes).map(([field, change]) => (
+                      <li key={field}>
+                        <span className="font-mono">{field}</span>: {change.from ?? '—'} →{' '}
+                        {change.to ?? '—'}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            ),
+          }))}
+        />
       )}
     </section>
   );

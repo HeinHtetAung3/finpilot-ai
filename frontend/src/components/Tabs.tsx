@@ -78,11 +78,17 @@ export function Tabs<K extends string>({
             >
               {item.label}
               {item.count !== undefined && item.count > 0 && (
-                <span className="ml-1.5 rounded-full bg-rose-100 px-1.5 py-0.5 text-xs text-rose-800">
-                  <span className="sr-only">, </span>
-                  {item.count}
-                  <span className="sr-only"> open</span>
-                </span>
+                <>
+                  {/* One hidden phrase for the name ("Exceptions, 1 open"): spaces at the edges of
+                      separate hidden spans are dropped when the name is computed. */}
+                  <span className="sr-only">{`, ${item.count} open`}</span>
+                  <span
+                    aria-hidden="true"
+                    className="ml-1.5 rounded-full bg-red-100 px-1.5 py-0.5 text-xs text-red-800"
+                  >
+                    {item.count}
+                  </span>
+                </>
               )}
             </button>
           );

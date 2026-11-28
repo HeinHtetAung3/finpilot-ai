@@ -1,13 +1,27 @@
-import { Search } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { FilePlus2, ScanText } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
-import { EmptyState, ErrorBlock, LoadingBlock, ReadOnlyNotice } from '../../components/Feedback';
-import { formatMoney } from '../../lib/decimal';
+import { EmptyState, ErrorBlock, ReadOnlyNotice } from '../../components/Feedback';
+import {
+  type Column,
+  CurrencyDisplay,
+  DataTable,
+  DateDisplay,
+  FilterBar,
+  FilterSelect,
+  FilterSubmit,
+  PageHeader,
+  Pagination,
+  PrimaryLink,
+  SearchInput,
+  TableSkeleton,
+} from '../../components/ui';
 import {
   INVOICE_STATUSES,
-  MATCH_STATUSES,
   type InvoiceStatus,
+  type InvoiceSummary,
+  MATCH_STATUSES,
   type MatchStatus,
 } from '../../types/invoice';
 import { useHasRole } from '../session/roles';
@@ -15,7 +29,58 @@ import { useSuppliers } from '../suppliers/supplierQueries';
 import { InvoiceStatusBadge, MatchStatusBadge } from './InvoiceBadges';
 import { useInvoices } from './invoiceQueries';
 import { INVOICE_STATUS_DISPLAY, MATCH_STATUS_DISPLAY } from './invoiceStatus';
-import { Pagination } from '../../components/ui';
+
+const COLUMNS: Column<InvoiceSummary>[] = [
+  {
+    key: 'reference',
+    header: 'Reference',
+    className: 'font-mono whitespace-nowrap',
+    cell: (i) => (
+      <Link to={`/app/invoices/${i.id}`} className="font-medium text-brand-700 hover:underline">
+        {i.reference}
+      </Link>
+    ),
+  },
+  {
+    key: 'supplier',
+    header: 'Supplier / number',
+    cell: (i) => (
+      <>
+        {i.supplier.name}
+        <span className="block font-mono text-xs text-ink-muted">{i.invoiceNumber}</span>
+      </>
+    ),
+  },
+  {
+    key: 'po',
+    header: 'PO',
+    className: 'font-mono whitespace-nowrap',
+    cell: (i) => i.purchaseOrder?.poNumber ?? '—',
+  },
+  {
+    key: 'date',
+    header: 'Invoice date',
+    className: 'whitespace-nowrap',
+    cell: (i) => <DateDisplay value={i.invoiceDate} mode="date" />,
+  },
+  {
+    key: 'total',
+    header: 'Total (stated)',
+    numeric: true,
+    className: 'whitespace-nowrap',
+    cell: (i) => <CurrencyDisplay amount={i.totalAmount} currency={i.currency} />,
+  },
+  {
+    key: 'status',
+    header: 'Status',
+    cell: (i) => (
+      <span className="flex flex-wrap gap-1">
+        <InvoiceStatusBadge status={i.status} />
+        <MatchStatusBadge status={i.matchStatus} />
+      </span>
+    ),
+  },
+];
 
 const oneOf = <T extends string>(values: readonly T[], value: string | null): T | undefined =>
   values.includes(value as T) ? (value as T) : undefined;
@@ -46,43 +111,38 @@ export function InvoicesListPage() {
     setParams(merged);
   };
 
-  const onSearch = (event: FormEvent) => {
-    event.preventDefault();
-    update({ q: search.trim(), page: 0 });
+  const clear = () => {
+    setSearch('');
+    setParams(new URLSearchParams());
   };
 
   const filtered =
     q !== '' || status !== undefined || matchStatus !== undefined || supplierId !== undefined;
   const data = invoices.data;
-  const select = 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm';
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Invoices</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Supplier invoices entered as printed. Matching against the purchase order and receipts
-            decides whether one may be submitted.
-          </p>
-        </div>
-        {canManage && (
-          <div className="flex flex-wrap gap-2">
-            <Link
-              to="/app/extractions"
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
-            >
-              Read from document
-            </Link>
-            <Link
-              to="/app/invoices/new"
-              className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800"
-            >
-              New invoice
-            </Link>
-          </div>
-        )}
-      </div>
+      <PageHeader
+        title="Invoices"
+        description="Supplier invoices entered as printed. Matching against the purchase order and receipts decides whether one may be submitted."
+        actions={
+          canManage && (
+            <>
+              <Link
+                to="/app/extractions"
+                className="inline-flex items-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-ink hover:bg-page focus-visible:outline-2 focus-visible:outline-brand-600"
+              >
+                <ScanText aria-hidden="true" className="h-4 w-4" />
+                Read from document
+              </Link>
+              <PrimaryLink to="/app/invoices/new">
+                <FilePlus2 aria-hidden="true" className="h-4 w-4" />
+                New invoice
+              </PrimaryLink>
+            </>
+          )
+        }
+      />
 
       {!canManage && (
         <ReadOnlyNotice>
@@ -90,188 +150,91 @@ export function InvoicesListPage() {
         </ReadOnlyNotice>
       )}
 
-      <form
-        role="search"
-        onSubmit={onSearch}
-        className="grid gap-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto] lg:items-end"
+      <FilterBar
+        label="Filter invoices"
+        onSubmit={() => update({ q: search.trim(), page: 0 })}
+        onClear={clear}
+        active={filtered}
       >
-        <div>
-          <label htmlFor="invoice-search" className="block text-sm font-medium text-slate-800">
-            Reference or invoice number
-          </label>
-          <div className="relative">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 mt-0.5 h-4 w-4 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              id="invoice-search"
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              maxLength={50}
-              placeholder="e.g. AP-000001 or CF-88231"
-              className={`${select} pl-9`}
-            />
-          </div>
-        </div>
-        <div>
-          <label htmlFor="invoice-status" className="block text-sm font-medium text-slate-800">
-            Status
-          </label>
-          <select
-            id="invoice-status"
-            value={status ?? ''}
-            onChange={(event) => update({ status: event.target.value, page: 0 })}
-            className={select}
-          >
-            <option value="">All</option>
-            {INVOICE_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {INVOICE_STATUS_DISPLAY[s].label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="invoice-match" className="block text-sm font-medium text-slate-800">
-            Matching
-          </label>
-          <select
-            id="invoice-match"
-            value={matchStatus ?? ''}
-            onChange={(event) => update({ matchStatus: event.target.value, page: 0 })}
-            className={select}
-          >
-            <option value="">All</option>
-            {MATCH_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {MATCH_STATUS_DISPLAY[s].label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="invoice-supplier" className="block text-sm font-medium text-slate-800">
-            Supplier
-          </label>
-          <select
-            id="invoice-supplier"
-            value={supplierId ?? ''}
-            onChange={(event) => update({ supplierId: event.target.value, page: 0 })}
-            className={select}
-          >
-            <option value="">All</option>
-            {suppliers.data?.items.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button
-          type="submit"
-          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
+        <SearchInput
+          label="Reference or invoice number"
+          showLabel
+          className="min-w-52 flex-[2]"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          maxLength={50}
+          placeholder="e.g. AP-000001 or CF-88231"
+        />
+        <FilterSelect
+          label="Status"
+          className="min-w-36 flex-1"
+          value={status ?? ''}
+          onChange={(event) => update({ status: event.target.value, page: 0 })}
         >
-          Search
-        </button>
-      </form>
+          <option value="">All</option>
+          {INVOICE_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {INVOICE_STATUS_DISPLAY[s].label}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect
+          label="Matching"
+          className="min-w-36 flex-1"
+          value={matchStatus ?? ''}
+          onChange={(event) => update({ matchStatus: event.target.value, page: 0 })}
+        >
+          <option value="">All</option>
+          {MATCH_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {MATCH_STATUS_DISPLAY[s].label}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect
+          label="Supplier"
+          className="min-w-40 flex-1"
+          value={supplierId ?? ''}
+          onChange={(event) => update({ supplierId: event.target.value, page: 0 })}
+        >
+          <option value="">All</option>
+          {suppliers.data?.items.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSubmit>Search</FilterSubmit>
+      </FilterBar>
 
       {invoices.isPending ? (
-        <LoadingBlock label="Loading invoices…" />
+        <TableSkeleton label="Loading invoices…" columns={6} />
       ) : invoices.isError ? (
         <ErrorBlock error={invoices.error} onRetry={() => void invoices.refetch()} />
-      ) : data && data.items.length === 0 ? (
-        filtered ? (
-          <EmptyState title="No invoices match your filters.">
-            <button
-              type="button"
-              onClick={() => {
-                setSearch('');
-                setParams(new URLSearchParams());
-              }}
-              className="font-medium text-brand-700 underline"
-            >
-              Clear filters
-            </button>
-          </EmptyState>
-        ) : (
-          <EmptyState title="No invoices yet.">
-            {canManage ? 'Enter the first one with “New invoice”.' : null}
-          </EmptyState>
-        )
       ) : (
         data && (
           <>
-            <div
-              className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm"
-              aria-busy={invoices.isFetching}
-            >
-              <table className="stack-table w-full text-left text-sm">
-                <caption className="sr-only">Invoices</caption>
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <th scope="col" className="px-4 py-2 font-medium">
-                      Reference
-                    </th>
-                    <th scope="col" className="px-4 py-2 font-medium">
-                      Supplier / number
-                    </th>
-                    <th scope="col" className="px-4 py-2 font-medium">
-                      PO
-                    </th>
-                    <th scope="col" className="px-4 py-2 font-medium">
-                      Invoice date
-                    </th>
-                    <th scope="col" className="px-4 py-2 text-right font-medium">
-                      Total (stated)
-                    </th>
-                    <th scope="col" className="px-4 py-2 font-medium">
-                      Status
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {data.items.map((invoice) => (
-                    <tr key={invoice.id} className="hover:bg-slate-50">
-                      <td data-label="Reference" className="px-4 py-2 font-mono whitespace-nowrap">
-                        <Link
-                          to={`/app/invoices/${invoice.id}`}
-                          className="font-medium text-brand-800 hover:underline"
-                        >
-                          {invoice.reference}
-                        </Link>
-                      </td>
-                      <td data-label="Supplier / number" className="px-4 py-2">
-                        {invoice.supplier.name}
-                        <span className="block font-mono text-xs text-slate-500">
-                          {invoice.invoiceNumber}
-                        </span>
-                      </td>
-                      <td data-label="PO" className="px-4 py-2 font-mono whitespace-nowrap">
-                        {invoice.purchaseOrder?.poNumber ?? '—'}
-                      </td>
-                      <td data-label="Invoice date" className="px-4 py-2 whitespace-nowrap">
-                        {invoice.invoiceDate}
-                      </td>
-                      <td
-                        data-label="Total (stated)"
-                        className="px-4 py-2 text-right whitespace-nowrap tabular-nums"
-                      >
-                        {formatMoney(invoice.totalAmount, invoice.currency)}
-                      </td>
-                      <td data-label="Status" className="px-4 py-2">
-                        <div className="flex flex-wrap gap-1">
-                          <InvoiceStatusBadge status={invoice.status} />
-                          <MatchStatusBadge status={invoice.matchStatus} />
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <Pagination page={data.page} noun="invoice" onPage={(p) => update({ page: p })} />
+            <DataTable
+              caption="Invoices"
+              columns={COLUMNS}
+              rows={data.items}
+              rowKey={(i) => i.id}
+              busy={invoices.isFetching}
+              empty={
+                filtered ? (
+                  <EmptyState title="No invoices match your filters.">
+                    Change the filters above, or clear them.
+                  </EmptyState>
+                ) : (
+                  <EmptyState title="No invoices yet.">
+                    {canManage ? 'Enter the first one with “New invoice”.' : null}
+                  </EmptyState>
+                )
+              }
+            />
+            {data.items.length > 0 && (
+              <Pagination page={data.page} noun="invoice" onPage={(p) => update({ page: p })} />
+            )}
           </>
         )
       )}
