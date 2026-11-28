@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -74,6 +74,38 @@ describe('audit history', () => {
     expect(items[2]).toHaveTextContent('System (demo data)');
     expect(within(items[2]).queryByRole('link')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /delete|edit/i })).not.toBeInTheDocument();
+  });
+
+  it('shows the same events as a table, kept in the URL and through clearing the filters', async () => {
+    mockFetch({
+      ...SESSION,
+      [URL]: ok(page([APPROVED, SEEDED])),
+      'GET /api/v1/audit-events?entityType=INVOICE': ok(page([APPROVED])),
+    });
+    const { router } = renderApp('/app/audit?entityType=INVOICE');
+    await screen.findByRole('list', { name: 'Audit events' });
+    expect(screen.getByRole('button', { name: 'Timeline' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Table' }));
+    const table = screen.getByRole('table', { name: 'Audit events' });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual(['When', 'Action', 'Record', 'Identity', 'Summary']);
+    expect(within(table).getAllByRole('row')[1]).toHaveTextContent('Invoice approved');
+    expect(router.state.location.search).toBe('?entityType=INVOICE&view=table');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() =>
+      expect(screen.getByRole('table', { name: 'Audit events' })).toHaveTextContent(
+        'Demo data created',
+      ),
+    );
+    expect(router.state.location.search).toBe('?view=table');
   });
 
   it('filters through the URL, returns to page 1 and can be cleared', async () => {

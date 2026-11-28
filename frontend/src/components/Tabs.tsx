@@ -5,6 +5,8 @@ export interface TabItem<K extends string> {
   label: string;
   /** Optional small count after the label, e.g. open exceptions. */
   count?: number;
+  /** What the count counts, read after the number: "open" (default), "pending", … */
+  countLabel?: string;
 }
 
 /**
@@ -81,7 +83,7 @@ export function Tabs<K extends string>({
                 <>
                   {/* One hidden phrase for the name ("Exceptions, 1 open"): spaces at the edges of
                       separate hidden spans are dropped when the name is computed. */}
-                  <span className="sr-only">{`, ${item.count} open`}</span>
+                  <span className="sr-only">{`, ${item.count} ${item.countLabel ?? 'open'}`}</span>
                   <span
                     aria-hidden="true"
                     className="ml-1.5 rounded-full bg-red-100 px-1.5 py-0.5 text-xs text-red-800"

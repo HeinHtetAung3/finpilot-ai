@@ -196,17 +196,22 @@ describe('approval queue', () => {
     });
     const { router } = renderApp('/app/approvals');
 
-    const list = await screen.findByRole('list', { name: 'Approvals' });
-    const items = within(list).getAllByRole('listitem');
+    const table = await screen.findByRole('table', { name: 'Approvals' });
+    const items = within(table).getAllByRole('row').slice(1);
     expect(items[0]).toHaveTextContent('£588.00');
     expect(items[0]).toHaveTextContent('Submitted by Jordan Lee (AP Clerk)');
     expect(items[0]).toHaveTextContent('You can decide this request');
     expect(items[1]).toHaveTextContent('You submitted this; another approver must decide');
     expect(within(items[0]).getByRole('link')).toHaveAttribute('href', '/app/approvals/req-4');
+    // The pending tab says how many wait, for every identity.
+    expect(await screen.findByRole('tab', { name: 'Pending, 2 pending' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     // The navigation badge counts pending requests for identities that can approve.
     expect(await screen.findByRole('link', { name: 'Approvals, 2 pending' })).toBeInTheDocument();
 
-    await userEvent.selectOptions(screen.getByLabelText('Status'), 'APPROVED');
+    await userEvent.click(screen.getByRole('tab', { name: 'Approved' }));
     expect(await screen.findByText('No requests match your filter.')).toBeInTheDocument();
     expect(router.state.location.search).toBe('?status=APPROVED');
   });
@@ -256,9 +261,14 @@ describe('approval request', () => {
     );
     routes[URL] = ok(APPROVED_DETAIL);
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(posts(fetchMock)).toHaveLength(0);
+    expect(await answerConfirm(true)).toContain('Approve AP-000004 for £588.00?');
 
-    expect(await screen.findByText(/Decisions are final/)).toHaveTextContent(
+    expect(await screen.findByText(/Decisions are final\./)).toHaveTextContent(
       'Approved by Sam Rivera (Approver)',
+    );
+    expect(screen.getByRole('region', { name: 'Notifications' })).toHaveTextContent(
+      'AP-000004 approved.',
     );
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
     expect(posts(fetchMock)).toEqual([
@@ -280,8 +290,23 @@ describe('approval request', () => {
     renderApp('/app/approvals/req-4');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    await answerConfirm(true);
     await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
     expect(posts(fetchMock)[0].body).toBeUndefined();
+  });
+
+  it('decides nothing when the confirmation is cancelled', async () => {
+    const fetchMock = mockFetch({
+      ...session(APPROVER),
+      [URL]: ok(detail()),
+      'POST /api/v1/approval-requests/req-4/approve': ok(APPROVED_DETAIL),
+    });
+    renderApp('/app/approvals/req-4');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    await answerConfirm(false);
+    expect(posts(fetchMock)).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
   });
 
   it('needs a real reason to reject', async () => {
@@ -300,6 +325,7 @@ describe('approval request', () => {
     await userEvent.clear(screen.getByLabelText('Comment or reason'));
     await userEvent.type(screen.getByLabelText('Comment or reason'), 'Price was not agreed.');
     await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(await answerConfirm(true)).toContain('Reason: “Price was not agreed.”');
     await waitFor(() =>
       expect(posts(fetchMock)).toEqual([
         {
@@ -329,6 +355,7 @@ describe('approval request', () => {
 
     expect(await screen.findByText(/the server refuses your decision/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await answerConfirm(true);
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Maker-checker: you submitted this invoice. Another approver must decide.',
     );
@@ -352,6 +379,7 @@ describe('approval request', () => {
     renderApp('/app/approvals/req-4');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    await answerConfirm(true);
     await screen.findByRole('alert');
     routes[URL] = ok(detail({ submittedBy: actorRef(MANAGER) }));
     await userEvent.selectOptions(screen.getByLabelText('Acting as'), APPROVER.id);
@@ -379,8 +407,9 @@ describe('approval request', () => {
       decision: { ...APPROVED_DETAIL.decision!, decidedBy: actorRef(MANAGER) },
     });
     await userEvent.click(approve);
+    await answerConfirm(true);
 
-    expect(await screen.findByText(/Decisions are final/)).toHaveTextContent('Morgan Diaz');
+    expect(await screen.findByText(/Decisions are final\./)).toHaveTextContent('Morgan Diaz');
     expect(screen.getByRole('alert')).toHaveTextContent('already changed by someone else');
   });
 
@@ -396,7 +425,7 @@ describe('approval request', () => {
     );
   });
 
-  it('has no decision form for a clerk or another approver than the assigned one', async () => {
+  it('disables the decision for a clerk or another approver than the assigned one, saying why', async () => {
     mockFetch({
       ...session(CLERK),
       [URL]: ok(detail({ canDecide: false, blockedReason: 'NOT_APPROVER' })),
@@ -413,11 +442,15 @@ describe('approval request', () => {
     const { router } = renderApp('/app/approvals/req-4');
 
     expect(await screen.findByText(/Switch to the Approver or Finance Manager/)).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reject' })).toHaveAccessibleDescription(
+      /Switch to the Approver or Finance Manager identity to decide/,
+    );
+    expect(screen.queryByLabelText('Comment or reason')).not.toBeInTheDocument();
 
     await router.navigate('/app/approvals/req-6');
     expect(await screen.findByText(/assigned to Sam Rivera/)).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
 
     await router.navigate('/app/approvals/unknown');
     expect(

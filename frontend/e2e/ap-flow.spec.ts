@@ -63,7 +63,9 @@ test('blocked invoice → receipt → re-match → submit → approve → paymen
     .first()
     .click();
   await page.getByRole('button', { name: 'Approve' }).click();
-  await expect(page.getByText(/Decisions are final/)).toHaveCount(0);
+  await expect(page.getByRole('alertdialog')).toContainText('Approve AP-000002 for €2,142.00?');
+  await confirmAction(page);
+  await expect(page.getByText(/Approved by Sam Rivera/)).toBeVisible();
 
   // The clerk hands it over for payment (a status only: the demo never pays).
   await actAs(page, 'Jordan Lee — AP Clerk');

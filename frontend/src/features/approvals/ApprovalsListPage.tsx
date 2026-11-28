@@ -1,32 +1,118 @@
 import { Link, useSearchParams } from 'react-router';
 
-import { EmptyState, ErrorBlock, LoadingBlock } from '../../components/Feedback';
+import { EmptyState, ErrorBlock } from '../../components/Feedback';
 import { StatusBadge } from '../../components/StatusBadge';
-import { formatMoney } from '../../lib/decimal';
+import { TabPanel, Tabs } from '../../components/Tabs';
+import {
+  type Column,
+  CurrencyDisplay,
+  DataTable,
+  DateDisplay,
+  PageHeader,
+  Pagination,
+  TableSkeleton,
+} from '../../components/ui';
 import type { ApprovalListParams, ApprovalSummary } from '../../types/approval';
 import { useSession } from '../session/SessionContext';
 import { actorLabel, APPROVAL_STATUS_DISPLAY, BLOCK_HINTS } from './approvalLabels';
-import { useApprovals } from './approvalQueries';
-import { Pagination } from '../../components/ui';
+import { useApprovals, usePendingApprovalCount } from './approvalQueries';
 
-const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const;
+type QueueKey = NonNullable<ApprovalListParams['status']>;
+const STATUSES: QueueKey[] = ['PENDING', 'APPROVED', 'REJECTED', 'ALL'];
+const TAB_LABELS: Record<QueueKey, string> = {
+  PENDING: 'Pending',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+  ALL: 'All',
+};
+
+function nextStep(a: ApprovalSummary) {
+  if (a.decision) {
+    return (
+      <span className="text-ink-muted">
+        {APPROVAL_STATUS_DISPLAY[a.decision.decision].label} by {actorLabel(a.decision.decidedBy)}
+        {a.decision.reason && `: “${a.decision.reason}”`}
+      </span>
+    );
+  }
+  if (a.status !== 'PENDING') return null;
+  return a.blockedReason === null ? (
+    <span className="font-medium text-brand-700">You can decide this request</span>
+  ) : (
+    a.blockedReason !== 'DECIDED' && (
+      <span className="text-ink-muted">{BLOCK_HINTS[a.blockedReason]}</span>
+    )
+  );
+}
+
+const COLUMNS: Column<ApprovalSummary>[] = [
+  {
+    key: 'invoice',
+    header: 'Invoice',
+    cell: (a) => (
+      <>
+        <Link
+          to={`/app/approvals/${a.id}`}
+          className="font-mono font-medium text-brand-700 hover:underline"
+          aria-label={`Request for ${a.invoice.reference}, revision ${a.invoiceRevision}`}
+        >
+          {a.invoice.reference}
+        </Link>
+        {a.invoiceRevision > 1 && (
+          <span className="block text-xs text-ink-muted">revision {a.invoiceRevision}</span>
+        )}
+      </>
+    ),
+  },
+  { key: 'supplier', header: 'Supplier', cell: (a) => a.invoice.supplierName ?? '—' },
+  {
+    key: 'amount',
+    header: 'Amount',
+    numeric: true,
+    className: 'whitespace-nowrap',
+    cell: (a) => <CurrencyDisplay amount={a.invoice.totalAmount} currency={a.invoice.currency} />,
+  },
+  {
+    key: 'submitted',
+    header: 'Submitted',
+    cell: (a) => (
+      <>
+        Submitted by {actorLabel(a.submittedBy)}
+        <span className="block text-xs text-ink-muted">
+          <DateDisplay value={a.submittedAt} mode="relative" />
+          {a.assignedApprover && ` · assigned to ${a.assignedApprover.displayName}`}
+        </span>
+      </>
+    ),
+  },
+  {
+    key: 'status',
+    header: 'Status',
+    cell: (a) => {
+      const display = APPROVAL_STATUS_DISPLAY[a.status];
+      return <StatusBadge tone={display.tone} label={display.label} />;
+    },
+  },
+  { key: 'next', header: 'Decision', cell: nextStep },
+];
 
 /**
- * `/app/approvals`: the approval queue (BR-09). Pending requests by default, oldest first; filter and page in the URL.
- * Every identity may read it. Who may decide is computed by the server per identity.
+ * `/app/approvals`: the approval queue (BR-09) in tabs (Pending, Approved, Rejected, All; `?status=`), pending first,
+ * oldest first. Every identity may read it. Who may decide is computed by the server per identity.
  */
 export function ApprovalsListPage() {
   const [params, setParams] = useSearchParams();
   useSession(); // re-render (and refetch) on an identity switch: who may decide depends on the identity
   const rawStatus = params.get('status');
-  const status: NonNullable<ApprovalListParams['status']> = STATUSES.includes(rawStatus as never)
-    ? (rawStatus as NonNullable<ApprovalListParams['status']>)
+  const status: QueueKey = STATUSES.includes(rawStatus as QueueKey)
+    ? (rawStatus as QueueKey)
     : 'PENDING';
   const page = Math.max(0, Number(params.get('page') ?? 0) || 0);
   const approvals = useApprovals({ status, page });
+  const pending = usePendingApprovalCount(true);
   const data = approvals.data;
 
-  const update = (next: { status?: string; page?: number }) => {
+  const update = (next: { status?: QueueKey; page?: number }) => {
     const merged = new URLSearchParams(params);
     if (next.status !== undefined) {
       if (next.status === 'PENDING') merged.delete('status');
@@ -34,110 +120,69 @@ export function ApprovalsListPage() {
     }
     if (next.page) merged.set('page', String(next.page));
     else merged.delete('page');
-    setParams(merged);
+    setParams(merged, { replace: next.status !== undefined });
   };
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Approvals</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Matched invoices waiting for a decision. Nobody can decide an invoice they submitted
-          themselves (maker-checker).
-        </p>
-      </div>
+      <PageHeader
+        title="Approvals"
+        description="Matched invoices waiting for a decision. Nobody can decide an invoice they submitted themselves (maker-checker)."
+      />
 
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-4">
-        <label htmlFor="approval-status" className="block text-sm font-medium text-slate-800">
-          Status
-        </label>
-        <select
-          id="approval-status"
-          value={status}
-          onChange={(event) => update({ status: event.target.value })}
-          className="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-        >
-          <option value="PENDING">Pending</option>
-          <option value="APPROVED">Approved</option>
-          <option value="REJECTED">Rejected</option>
-          <option value="ALL">All</option>
-        </select>
-      </div>
-
-      {approvals.isPending ? (
-        <LoadingBlock label="Loading approvals…" />
-      ) : approvals.isError ? (
-        <ErrorBlock error={approvals.error} onRetry={() => void approvals.refetch()} />
-      ) : data && data.items.length === 0 ? (
-        <EmptyState
-          title={status === 'PENDING' ? 'No pending approvals.' : 'No requests match your filter.'}
-        >
-          {status === 'PENDING' && (
-            <p>As the AP Clerk, submit a matched draft invoice to fill the queue.</p>
-          )}
-        </EmptyState>
-      ) : (
-        data && (
-          <>
-            <ul className="space-y-3" aria-label="Approvals" aria-busy={approvals.isFetching}>
-              {data.items.map((a) => (
-                <ApprovalItem key={a.id} approval={a} />
-              ))}
-            </ul>
-            <Pagination page={data.page} noun="request" onPage={(p) => update({ page: p })} />
-          </>
-        )
-      )}
+      <Tabs
+        label="Approval requests"
+        items={STATUSES.map((s) => ({
+          key: s,
+          label: TAB_LABELS[s],
+          count: s === 'PENDING' ? pending : undefined,
+          countLabel: 'pending',
+        }))}
+        selected={status}
+        onSelect={(key) => update({ status: key, page: 0 })}
+      >
+        {(panel) => (
+          <TabPanel panel={panel}>
+            {approvals.isPending ? (
+              <TableSkeleton label="Loading approvals…" columns={6} />
+            ) : approvals.isError ? (
+              <ErrorBlock error={approvals.error} onRetry={() => void approvals.refetch()} />
+            ) : (
+              data && (
+                <div className="space-y-4">
+                  <DataTable
+                    caption="Approvals"
+                    columns={COLUMNS}
+                    rows={data.items}
+                    rowKey={(a) => a.id}
+                    busy={approvals.isFetching}
+                    empty={
+                      <EmptyState
+                        title={
+                          status === 'PENDING'
+                            ? 'No pending approvals.'
+                            : 'No requests match your filter.'
+                        }
+                      >
+                        {status === 'PENDING' && (
+                          <p>As the AP Clerk, submit a matched draft invoice to fill the queue.</p>
+                        )}
+                      </EmptyState>
+                    }
+                  />
+                  {data.items.length > 0 && (
+                    <Pagination
+                      page={data.page}
+                      noun="request"
+                      onPage={(p) => update({ page: p })}
+                    />
+                  )}
+                </div>
+              )
+            )}
+          </TabPanel>
+        )}
+      </Tabs>
     </div>
-  );
-}
-
-function ApprovalItem({ approval: a }: { approval: ApprovalSummary }) {
-  const display = APPROVAL_STATUS_DISPLAY[a.status];
-  return (
-    <li className="rounded-2xl border border-slate-200 bg-white shadow-sm p-4 text-sm hover:border-slate-300">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-medium text-slate-900">
-          <Link
-            to={`/app/approvals/${a.id}`}
-            className="font-mono text-brand-800 hover:underline"
-            aria-label={`Request for ${a.invoice.reference}, revision ${a.invoiceRevision}`}
-          >
-            {a.invoice.reference}
-          </Link>
-          {a.invoiceRevision > 1 && (
-            <span className="font-normal text-slate-500"> · revision {a.invoiceRevision}</span>
-          )}
-          {a.invoice.supplierName && (
-            <span className="font-normal text-slate-600"> · {a.invoice.supplierName}</span>
-          )}
-        </p>
-        <div className="flex items-center gap-3">
-          <span className="font-medium whitespace-nowrap tabular-nums">
-            {formatMoney(a.invoice.totalAmount, a.invoice.currency)}
-          </span>
-          <StatusBadge tone={display.tone} label={display.label} />
-        </div>
-      </div>
-      <p className="mt-1 text-slate-600">
-        Submitted by {actorLabel(a.submittedBy)} on {new Date(a.submittedAt).toLocaleString()}
-        {a.assignedApprover && ` · assigned to ${a.assignedApprover.displayName}`}
-      </p>
-      {a.decision && (
-        <p className="mt-1 text-slate-600">
-          {APPROVAL_STATUS_DISPLAY[a.decision.decision].label} by {actorLabel(a.decision.decidedBy)}
-          {a.decision.reason && `: “${a.decision.reason}”`}
-        </p>
-      )}
-      {a.status === 'PENDING' && (
-        <p
-          className={`mt-1 text-xs ${a.canDecide ? 'font-medium text-brand-800' : 'text-slate-500'}`}
-        >
-          {a.blockedReason === null
-            ? 'You can decide this request'
-            : a.blockedReason !== 'DECIDED' && BLOCK_HINTS[a.blockedReason]}
-        </p>
-      )}
-    </li>
   );
 }
