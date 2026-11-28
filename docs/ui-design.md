@@ -221,3 +221,137 @@ Both screens are optional: every workflow remains fully usable without AI.
 ## 11. Not in scope
 
 Charts beyond KPI cards, dark mode, multi-language UI.
+
+---
+
+## 12. Premium UI specification and roadmap (proposed 2026-11-28, awaiting approval)
+
+Source: the "FinPilot AI — Premium UI/UX design & implementation" brief and the supplied screen mockup. This section
+audits the current frontend against the brief, fixes the design system and lists what is missing. **Nothing below is
+built until it is approved**; the existing business rules (§4.1, §5, business-workflows) are not changed by it.
+
+### 12.1 Audit of the current frontend (as of commit `258604d`)
+
+| Area | State |
+|---|---|
+| Stack | React 19, TypeScript, Vite 8, Tailwind 4, React Router (data router, per-feature lazy chunks), TanStack Query, React Hook Form + Zod, Vitest, Playwright. Approved UI dependencies: `lucide-react` 1.72.0, `@fontsource-variable/inter` 5.3.0. No component library. |
+| Shell | Navy sidebar with icons and counts (`AppNav`), phone drawer, top bar with identity switcher and API status (`AppHeader`), demo banner, assistant panel on every page, skip link, page titles. Sidebar is fixed from `md` up; it does not collapse on tablets. |
+| Shared components | `Brand`, `AppNav`, `AppHeader`, `ActorSwitcher`, `ConnectivityIndicator`, `DemoBanner`, `DocumentPreview`, `Feedback` (`LoadingBlock`, `ErrorBlock`, `EmptyState`, `ReadOnlyNotice`), `FormField`, `StatusBadge`, `Tabs`, dashboard `BarChart`/`Donut`. |
+| Repeated patterns that should be components | Page headers (every page), pagination (8 copies), search + filter forms (5), data tables with phone cards (6), `window.confirm` for destructive actions (9 places), dates formatted ad hoc (26 `toLocale…` calls), success messages written inline (no toasts), "← Back" links instead of breadcrumbs. |
+| API clients | Session, system, suppliers, purchase orders, goods receipts, invoices (+ documents), matching (+ explanation), exceptions, approvals, audit, extractions, assistant, dashboard. |
+| Screens | All 14 screens of the brief exist except **Reports & analytics**. Details per screen in §12.4. |
+
+### 12.2 Design tokens (from the brief)
+
+Defined once in `index.css` (`@theme`) and used by name; components never use raw colour values.
+
+| Token | Value | Use |
+|---|---|---|
+| `sidebar` / `sidebar-2` | `#101B36` / `#172544` | Sidebar background / hover and active surfaces |
+| `brand` (600) / `brand-hover` (700) | `#6D4AFF` / `#5937DE` | Primary buttons, links, active navigation, focus rings; a full 50–950 scale is derived around `#6D4AFF` |
+| `accent` | `#2563EB` | Secondary emphasis, informational charts |
+| `page` | `#F7F9FC` | Page background |
+| `card` | `#FFFFFF` | Cards, tables, dialogs |
+| `ink` / `ink-muted` | `#172033` / `#667085` | Primary and secondary text (both ≥ 4.5:1 on `page` and `card`) |
+| `line` | `#E5EAF2` | Borders and dividers |
+| `success` / `warning` / `danger` / `info` | `#16A34A` / `#D97706` / `#DC2626` / `#2563EB` | Status pills, alerts, chart series; always with a text label |
+
+**Typography:** Inter. Page title 24/32 semibold (28/36 from `lg`); section title 18/28 semibold; card heading 14/20 semibold;
+body 14/20; table 13–14/20; supporting 12/16. Numbers in tables and cards use tabular figures.
+**Spacing and shape:** 4 px grid; page padding 16 px (phone) / 24 px (from `md`); cards 16–20 px padding, 16 px radius,
+1 px `line` border and a soft shadow; controls 8 px radius, 36–40 px high.
+**Motion:** colour and shadow transitions of 150 ms only; respects `prefers-reduced-motion`; no decorative animation.
+
+### 12.3 Component inventory and architecture
+
+`src/components/ui/` holds the generic, data-free building blocks; feature folders keep data fetching and business
+wording. Every component is typed, keyboard-usable and has a Vitest test.
+
+| Component | Status | Notes |
+|---|---|---|
+| `AppSidebar` | Exists as `AppNav` + layout; **add** collapse to an icon rail on tablets (`md`–`lg`), state remembered per browser | |
+| `AppHeader` | Exists; **add** breadcrumbs slot and the workspace indicator | |
+| `DemoWorkspaceSelector` | **New, as an indicator, not a selector**: a visitor owns exactly one workspace (security-design §9). Shows the synthetic workspace label, seed version and time left, links to Settings | Deviation from the brief, see §12.6 |
+| `DemoRoleSelector` | Exists as `ActorSwitcher` (identity colour + confirmation) | Restyle only |
+| `PageHeader`, `Breadcrumbs` | **New**; replace per-page headers and "← Back" links | |
+| `StatCard` | Exists inside the dashboard; **extract** for dashboard, matching, reports | |
+| `StatusBadge` | Exists; **move** to tokens | |
+| `DataTable` | **New**: typed columns, header labels reused as phone card labels, sortable headers where the API sorts, row links, empty and loading rows | Replaces 6 hand-written tables |
+| `SearchInput`, `FilterBar` | **New**; the search icon pattern already exists in 3 lists | |
+| `Pagination` | **New**; replaces 8 copies | |
+| `EmptyState`, `LoadingSkeleton`, `ErrorState` | Exist as `Feedback`; **add** skeleton rows for tables and cards | |
+| `ConfirmDialog` | **New**, accessible modal (focus trap, Escape, return focus); replaces the 9 `window.confirm` calls; type-to-confirm variant for reset | |
+| `FormField` | Exists | |
+| `CurrencyDisplay`, `DateDisplay` | **New** wrappers over `formatMoney` and one date/time format (relative "2 h ago" with the exact time in a tooltip and `<time>`) | |
+| `ToastNotifications` | **New**, no library: polite live region, auto-dismiss, success messages after create/save/submit/decide/reset | |
+| `ActivityTimeline` | **New**; used by audit, invoice audit trail, exception and approval history, dashboard activity | |
+| Charts | Exist (`BarChart`, `Donut`, SVG); **add** a horizontal bar for supplier spend (reports) | No chart library |
+
+### 12.4 Screens: existing vs. missing
+
+| # | Screen | Exists | Missing against the brief |
+|---|---|---|---|
+| 1 | Landing | Hero, CTA, 4 feature cards | Workflow visualisation (PO → receipt → invoice → matching → approval), technology/architecture section, footer links, "active in this demo" vs "optional / switched off" labels |
+| 2 | Dashboard | KPI cards, volume and status charts, scenarios, activity, role actions | Date-range selector (needs API, §12.6), workspace indicator, quick-actions panel, activity as timeline |
+| 3 | Suppliers | List, search, status filter, create, detail, edit, deactivate/reactivate, validation, pagination, states | Currency filter (needs a `currency` query parameter), `ConfirmDialog` |
+| 4 | Purchase orders | List, filters, search, create/edit with line editor, issue, cancel, close, detail with receiving progress | Receiving history as timeline, `ConfirmDialog`, shared table |
+| 5 | Goods receipts | List, receive form with ordered/received/remaining, validation, detail | Partial-receipt badges in the list, shared table |
+| 6 | Invoices | List, filters, create/edit, detail tabs (Overview, Line items, Matching, Documents, History), documents, lifecycle actions | Separate **Exceptions** tab, rename History → **Audit trail** (timeline), breadcrumbs |
+| 7 | AI extraction | Drop zone, samples, preview, field review with confidence, corrections, confirm, failure states, quota | Step indicator (uploading → reading → review); no fake percentage, because the server reads synchronously |
+| 8 | Three-way matching | Overview page, per-invoice comparison, rule results, reason codes, explanations, run history | Summary cards via `StatCard`, shared table |
+| 9 | Exceptions | List, status/reason filters, detail, notes, history, link to fix | Table layout, severity column (all are blocking today), guided "Fix the data → run matching again" panel, rematch shortcut to the invoice's Matching tab |
+| 10 | Approvals | Queue with status filter, review page with evidence, approve, reject with reason, history | Queue as tabs (Pending/Approved/Rejected/All) with a table, reject-reason dialog, decision confirmation dialog, approver indicator |
+| 11 | Audit history | Filterable list (entity, action, actor, dates), entity links | Table/timeline toggle, search box |
+| 12 | Assistant | Page + panel, suggestions, loading, errors, sources, AI vs rules labelling | Remaining AI questions (needs API, §12.6) |
+| 13 | **Reports & analytics** | — | Whole screen (needs API, §12.6) |
+| 14 | Workspace settings | Identity, time left, seed version, reset (type-to-confirm), end demo | AI usage summary (needs API), demo limitations list, `ConfirmDialog` |
+
+### 12.5 Navigation map
+
+Sidebar groups (desktop; the drawer on phones shows the same groups):
+**Overview** — Dashboard, Reports* · **Procurement** — Suppliers, Purchase orders, Receipts ·
+**Payables** — Invoices, Document readings, Matching, Exceptions, Approvals · **Insight** — Assistant, Audit ·
+**Workspace** — Settings. (*after approval of §12.6.) Every detail page has breadcrumbs back to its list.
+
+### 12.6 Conflicts with the brief and decisions needed
+
+| # | Brief asks | Constraint | Proposal |
+|---|---|---|---|
+| D1 | Hero "AI-Powered Finance Operations" | AI is built but **switched off** in this demo (no key); CLAUDE.md: no AI-decided approvals, don't show unavailable features as real | Keep that headline only with a visible subline: "Deterministic matching and approvals. AI reads documents and answers questions — optional, switched off in this demo." Feature cards marked *Active* / *Optional* |
+| D2 | Reports & analytics | No reporting API exists | **New read-only endpoint** `GET /api/v1/reports?from=&to=`: invoice totals per currency, status split, matching rate, exception rate by reason, supplier spend per currency, approval cycle time. Workspace-scoped, isolation-tested; no export |
+| D3 | Dashboard date-range selector | Summary counts are current statuses, not period figures | Add `from`/`to` to the summary for **invoice-date-based** figures (volume, totals); status counts stay "now" and say so |
+| D4 | AI usage and quota in assistant and settings | Only reading quota is exposed | **New read-only endpoint** `GET /api/v1/ai/usage`: this workspace's remaining readings, explanations and questions (no budget or cost data) |
+| D5 | Workspace selector | One workspace per visitor by design | Indicator instead of a selector |
+| D6 | Exception "resolution workflow" and severity | Exceptions clear only by correcting data and matching again; all current findings are blocking (business-workflows §4) | Guided fix-and-rematch panel; no manual resolve or waive button; severity shown as is |
+| D7 | Upload and extraction progress | Reading is one synchronous request | Honest step indicator, no percentage |
+| D8 | Approve/reject buttons | Already on the review page; maker-checker on the server | Add confirmation and reason dialogs; buttons shown disabled with the reason when the identity may not decide |
+
+### 12.7 Responsive and accessibility rules
+
+- **Phone (< 768 px):** drawer navigation, stacked cards, tables as labelled cards, full-width primary actions,
+  44 px touch targets. **Tablet (768–1023 px):** sidebar collapses to an icon rail (labels as tooltips and accessible
+  names), two-column card grids, wide tables scroll horizontally inside their card. **Desktop:** full sidebar,
+  content up to 1280 px wide.
+- WCAG 2.1 AA: text contrast ≥ 4.5:1, colour never the only signal, visible focus on every control, logical heading
+  order, landmarks, one `h1` per page, skip link, page titles, dialogs with focus trap and focus return, live
+  regions for toasts and async results, tables with captions and scoped headers, charts with text alternatives,
+  `prefers-reduced-motion` respected. Checked by keyboard walk-through per screen; automated axe checks only if the
+  dependency is approved.
+
+### 12.8 Implementation roadmap (each slice: plan → build → tests → browser check desktop and phone → commit)
+
+| Slice | Content | Backend |
+|---|---|---|
+| U1 | Tokens from §12.2, typography, `components/ui` (PageHeader, Breadcrumbs, StatCard, DataTable, SearchInput, FilterBar, Pagination, skeletons, ConfirmDialog, Toasts, Currency/DateDisplay, ActivityTimeline), collapsible sidebar, workspace indicator | — |
+| U2 | Landing page (D1 wording, workflow visual, technology section, footer) | — |
+| U3 | Dashboard (quick actions, timeline; date range if D3 approved) | D3 |
+| U4 | Suppliers, purchase orders, receipts on the shared components; supplier currency filter | small `currency` filter |
+| U5 | Invoices list and detail (Exceptions and Audit trail tabs) | — |
+| U6 | Matching and exceptions (table, fix-and-rematch panel) | — |
+| U7 | Approvals (tabs, dialogs, approver indicator) and audit (table/timeline) | — |
+| U8 | AI extraction steps, assistant quota (D4) | D4 |
+| U9 | Reports & analytics (D2), workspace settings (usage, limitations) | D2, D4 |
+| U10 | Responsive and accessibility pass across all screens, Playwright updates | — |
+
+Every slice keeps all existing tests passing and adds tests for what it adds. No new dependencies are planned beyond the
+two already approved.
