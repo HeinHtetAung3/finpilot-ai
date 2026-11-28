@@ -17,6 +17,7 @@ test('the main pages fit a phone screen', async ({ page }) => {
   await expectNoSidewaysScroll(page);
 
   for (const path of [
+    '/app/reports',
     '/app/suppliers',
     '/app/purchase-orders',
     '/app/goods-receipts',
