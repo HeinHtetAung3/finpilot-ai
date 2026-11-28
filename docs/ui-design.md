@@ -350,7 +350,7 @@ Sidebar groups (desktop; the drawer on phones shows the same groups):
 | U6 ✅ | Matching and exceptions (table, fix-and-rematch panel) | — |
 | U7 ✅ | Approvals (tabs, dialogs, approver indicator) and audit (table/timeline) | — |
 | U8 ✅ | AI extraction steps, assistant quota (D4) | D4 |
-| U9 | Reports & analytics (D2), workspace settings (usage, limitations) | D2, D4 |
+| U9 ✅ | Reports & analytics (D2), workspace settings (usage, limitations) | D2, D4 |
 | U10 | Responsive and accessibility pass across all screens, Playwright updates | — |
 
 **U1 as built:** tokens in `index.css`; `src/components/ui/` with `PageHeader`, `Breadcrumbs`, `StatCard`,
@@ -413,6 +413,14 @@ that keyword rules answer every question without a limit; it is read again after
 a four-step indicator (choose a document → read it → check the fields → confirm as a draft) on the start page (step 2
 while the request runs) and on the reading (check, or all done once confirmed), with no percentage (D7), plus
 breadcrumbs. The usage summary for workspace settings comes in U9.
+
+**U9 as built:** `GET /api/v1/reports` (D2, api-design §3.13; the period rules now live in one `InvoicePeriod`
+used by the dashboard too). `/app/reports` ("Reports" under Overview, every identity): the dashboard's period
+selector (now `PeriodSelector`), totals per currency as cards, invoice status and matching results as labelled
+horizontal bars (`Bars`: text first, bars decorative) with the matching rate of the invoices matching has judged,
+exceptions by reason (raised, still open), approval time (decided, waiting, average, longest) and the amount invoiced
+per supplier and currency (rejected left out). No export. Workspace settings gained "AI in this workspace" (from
+`/ai/usage`) and "What this demo does not do".
 
 Every slice keeps all existing tests passing and adds tests for what it adds. No new dependencies are planned beyond the
 two already approved.
