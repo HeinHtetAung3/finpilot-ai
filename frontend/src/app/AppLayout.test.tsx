@@ -147,6 +147,62 @@ describe('workspace navigation', () => {
   });
 });
 
+describe('menu groups and filter', () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  const mainNav = () => screen.getByRole('navigation', { name: 'Main' });
+
+  it('closes and opens a group, remembers it, and keeps the current page’s group open', async () => {
+    mockFetch({ '/api/v1/demo/session': { status: 200, body: demoSession() } });
+    const first = renderApp('/app/audit');
+
+    const procurement = await within(
+      await screen.findByRole('navigation', { name: 'Main' }),
+    ).findByRole('button', { name: 'Procurement' });
+    expect(procurement).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(procurement);
+    expect(procurement).toHaveAttribute('aria-expanded', 'false');
+    // Hidden where labels show (from lg up, CSS); the tablet icon rail keeps every icon.
+    expect(document.getElementById(procurement.getAttribute('aria-controls') ?? '')).toHaveClass(
+      'lg:hidden',
+    );
+
+    // The Insight group holds the current page (Audit), so it stays open.
+    await userEvent.click(within(mainNav()).getByRole('button', { name: 'Insight' }));
+    expect(within(mainNav()).getByRole('button', { name: 'Insight' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+
+    first.unmount();
+    renderApp('/app/audit');
+    expect(
+      await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', {
+        name: 'Procurement',
+      }),
+    ).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('filters the menu by name', async () => {
+    mockFetch({ '/api/v1/demo/session': { status: 200, body: demoSession() } });
+    renderApp('/app/audit');
+
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    await userEvent.type(within(nav).getByLabelText('Filter menu'), 'rec');
+
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['Receipts']);
+    await userEvent.clear(within(nav).getByLabelText('Filter menu'));
+    await userEvent.type(within(nav).getByLabelText('Filter menu'), 'zzz');
+    expect(within(nav).getByText('No menu item matches “zzz”.')).toBeInTheDocument();
+  });
+});
+
 describe('sidebar and workspace', () => {
   afterEach(() => {
     window.localStorage.clear();
