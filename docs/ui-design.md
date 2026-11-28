@@ -224,7 +224,7 @@ Charts beyond KPI cards, dark mode, multi-language UI.
 
 ---
 
-## 12. Premium UI specification and roadmap (proposed 2026-11-28, awaiting approval)
+## 12. Premium UI specification and roadmap (approved 2026-11-28)
 
 Source: the "FinPilot AI — Premium UI/UX design & implementation" brief and the supplied screen mockup. This section
 audits the current frontend against the brief, fixes the design system and lists what is missing. **Nothing below is
@@ -342,7 +342,7 @@ Sidebar groups (desktop; the drawer on phones shows the same groups):
 
 | Slice | Content | Backend |
 |---|---|---|
-| U1 | Tokens from §12.2, typography, `components/ui` (PageHeader, Breadcrumbs, StatCard, DataTable, SearchInput, FilterBar, Pagination, skeletons, ConfirmDialog, Toasts, Currency/DateDisplay, ActivityTimeline), collapsible sidebar, workspace indicator | — |
+| U1 ✅ | Tokens from §12.2, typography, `components/ui` (PageHeader, Breadcrumbs, StatCard, DataTable, SearchInput, FilterBar, Pagination, skeletons, ConfirmDialog, Toasts, Currency/DateDisplay, ActivityTimeline), collapsible sidebar, workspace indicator | — |
 | U2 | Landing page (D1 wording, workflow visual, technology section, footer) | — |
 | U3 | Dashboard (quick actions, timeline; date range if D3 approved) | D3 |
 | U4 | Suppliers, purchase orders, receipts on the shared components; supplier currency filter | small `currency` filter |
@@ -352,6 +352,14 @@ Sidebar groups (desktop; the drawer on phones shows the same groups):
 | U8 | AI extraction steps, assistant quota (D4) | D4 |
 | U9 | Reports & analytics (D2), workspace settings (usage, limitations) | D2, D4 |
 | U10 | Responsive and accessibility pass across all screens, Playwright updates | — |
+
+**U1 as built:** tokens in `index.css`; `src/components/ui/` with `PageHeader`, `Breadcrumbs`, `StatCard`,
+`DataTable`, `SearchInput`, `FilterBar`, `Pagination`, `Skeleton`/`TableSkeleton`/`CardSkeleton`, `ConfirmProvider` +
+`useConfirm`, `ToastProvider` + `useToast`, `CurrencyDisplay`, `DateDisplay` (with `lib/dates.ts`) and
+`ActivityTimeline`. All 10 `window.confirm` calls now use the confirmation dialog (focus on Cancel, Tab kept inside,
+Escape cancels, page inert, focus returns); all 8 list pages use `Pagination`. The sidebar is grouped as in §12.5,
+is an icon rail on tablets and can be collapsed on desktop (remembered per browser); the header shows the workspace
+indicator. Pages adopt `PageHeader`, `DataTable`, `FilterBar`, toasts and the timeline in their own slices (U2–U9).
 
 Every slice keeps all existing tests passing and adds tests for what it adds. No new dependencies are planned beyond the
 two already approved.
