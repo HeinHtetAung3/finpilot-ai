@@ -13,6 +13,7 @@ export function listSuppliers(params: SupplierListParams, signal?: AbortSignal) 
   const query = new URLSearchParams();
   if (params.q) query.set('q', params.q);
   if (params.status) query.set('status', params.status);
+  if (params.currency) query.set('currency', params.currency);
   if (params.page) query.set('page', String(params.page));
   if (params.size) query.set('size', String(params.size));
   if (params.sort) query.set('sort', params.sort);

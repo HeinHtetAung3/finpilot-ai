@@ -9,6 +9,7 @@ import type { LineProgress } from '../../types/goodsReceipt';
 import { usePurchaseOrder } from '../purchaseOrders/purchaseOrderQueries';
 import { useHasRole } from '../session/roles';
 import { useOrderReceiving, usePostGoodsReceipt } from './goodsReceiptQueries';
+import { useToast } from '../../components/ui';
 
 /** Today's date in the visitor's time zone as `YYYY-MM-DD`. */
 function today(): string {
@@ -79,6 +80,7 @@ interface ReceiveFormProps {
 
 function ReceiveForm({ purchaseOrderId, orderDate, lines, onReload }: ReceiveFormProps) {
   const navigate = useNavigate();
+  const toast = useToast();
   const post = usePostGoodsReceipt(purchaseOrderId);
   const [receivedDate, setReceivedDate] = useState(today);
   const [notes, setNotes] = useState('');
@@ -139,6 +141,7 @@ function ReceiveForm({ purchaseOrderId, orderDate, lines, onReload }: ReceiveFor
           })),
         },
       });
+      toast.success(`Receipt ${receipt.receiptNumber} posted.`);
       navigate(`/app/goods-receipts/${receipt.id}`);
     } catch (error) {
       const code = problemCode(error);

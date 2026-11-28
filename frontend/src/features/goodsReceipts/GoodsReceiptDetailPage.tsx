@@ -3,7 +3,21 @@ import { Link, useParams } from 'react-router';
 import { ErrorBlock, LoadingBlock } from '../../components/Feedback';
 import { ApiError } from '../../lib/apiClient';
 import { formatQuantity } from '../../lib/decimal';
+import { type Column, DataTable, DateDisplay, PageHeader } from '../../components/ui';
+import type { GoodsReceiptLine } from '../../types/goodsReceipt';
 import { useGoodsReceipt } from './goodsReceiptQueries';
+
+const LINE_COLUMNS: Column<GoodsReceiptLine>[] = [
+  { key: 'line', header: 'PO line', numeric: true, cell: (line) => line.lineNumber },
+  { key: 'item', header: 'Item', cell: (line) => line.description },
+  {
+    key: 'received',
+    header: 'Received',
+    numeric: true,
+    className: 'whitespace-nowrap',
+    cell: (line) => `${formatQuantity(line.quantityReceived)} ${line.unitOfMeasure}`,
+  },
+];
 
 /** `/app/goods-receipts/:id`: a posted receipt. Receipts are immutable, so there are no actions. */
 export function GoodsReceiptDetailPage() {
@@ -32,72 +46,54 @@ export function GoodsReceiptDetailPage() {
   const r = receipt.data;
   return (
     <div className="max-w-3xl space-y-6">
-      <Link to="/app/goods-receipts" className="text-sm font-medium text-brand-700 hover:underline">
-        ← Goods receipts
-      </Link>
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          <span className="font-mono">{r.receiptNumber}</span>
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          For{' '}
-          <Link
-            to={`/app/purchase-orders/${r.purchaseOrder.id}`}
-            className="font-mono text-brand-800 hover:underline"
-          >
-            {r.purchaseOrder.poNumber}
-          </Link>{' '}
-          · received {r.receivedDate}
-        </p>
-      </div>
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Goods receipts', to: '/app/goods-receipts' },
+          { label: r.receiptNumber },
+        ]}
+        title={<span className="font-mono">{r.receiptNumber}</span>}
+        description={
+          <>
+            For{' '}
+            <Link
+              to={`/app/purchase-orders/${r.purchaseOrder.id}`}
+              className="font-mono text-brand-700 hover:underline"
+            >
+              {r.purchaseOrder.poNumber}
+            </Link>{' '}
+            · received <DateDisplay value={r.receivedDate} mode="date" />
+          </>
+        }
+      />
 
       <section
         aria-labelledby="gr-details"
-        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+        className="rounded-2xl border border-line bg-card p-5 shadow-sm"
       >
-        <h2 id="gr-details" className="font-semibold text-slate-900">
+        <h2 id="gr-details" className="font-semibold text-ink">
           Details
         </h2>
         <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-          <dt className="text-slate-500">Received date</dt>
-          <dd>{r.receivedDate}</dd>
-          <dt className="text-slate-500">Notes</dt>
+          <dt className="text-ink-muted">Received date</dt>
+          <dd>
+            <DateDisplay value={r.receivedDate} mode="date" />
+          </dd>
+          <dt className="text-ink-muted">Notes</dt>
           <dd className="whitespace-pre-line">{r.notes ?? '—'}</dd>
-          <dt className="text-slate-500">Posted</dt>
-          <dd>{new Date(r.createdAt).toLocaleString()}</dd>
+          <dt className="text-ink-muted">Posted</dt>
+          <dd>
+            <DateDisplay value={r.createdAt} />
+          </dd>
         </dl>
       </section>
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full text-left text-sm">
-          <caption className="sr-only">Received lines</caption>
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-            <tr>
-              <th scope="col" className="px-4 py-2 font-medium">
-                PO line
-              </th>
-              <th scope="col" className="px-4 py-2 font-medium">
-                Item
-              </th>
-              <th scope="col" className="px-4 py-2 text-right font-medium">
-                Received
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {r.lines.map((line) => (
-              <tr key={line.id}>
-                <td className="px-4 py-2 tabular-nums">{line.lineNumber}</td>
-                <td className="px-4 py-2">{line.description}</td>
-                <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">
-                  {formatQuantity(line.quantityReceived)} {line.unitOfMeasure}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="text-xs text-slate-500">
+      <DataTable
+        caption="Received lines"
+        columns={LINE_COLUMNS}
+        rows={r.lines}
+        rowKey={(line) => line.id}
+      />
+      <p className="text-xs text-ink-muted">
         Posted receipts cannot be edited or deleted; returns are out of scope for this demo.
       </p>
     </div>

@@ -15,6 +15,7 @@ import {
   toPurchaseOrderRequest,
   type PurchaseOrderFormValues,
 } from './purchaseOrderSchema';
+import { useToast } from '../../components/ui';
 
 /** Today's date in the visitor's time zone as `YYYY-MM-DD`. */
 function today(): string {
@@ -35,6 +36,7 @@ function ClerkOnly() {
 /** `/app/purchase-orders/new`: creates a draft (numbered by the server, e.g. PO-000006). */
 export function PurchaseOrderCreatePage() {
   const navigate = useNavigate();
+  const toast = useToast();
   const create = useCreatePurchaseOrder();
   const canManage = useHasRole('AP_CLERK');
   const defaults: PurchaseOrderFormValues = {
@@ -62,6 +64,7 @@ export function PurchaseOrderCreatePage() {
           onCancel={() => navigate('/app/purchase-orders')}
           onSubmit={async (values) => {
             const created = await create.mutateAsync(toPurchaseOrderRequest(values));
+            toast.success(`Purchase order ${created.poNumber} created as a draft.`);
             navigate(`/app/purchase-orders/${created.id}`);
           }}
         />
@@ -94,6 +97,7 @@ function toFormValues(po: PurchaseOrder): PurchaseOrderFormValues {
 export function PurchaseOrderEditPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const toast = useToast();
   const order = usePurchaseOrder(id);
   const update = useUpdatePurchaseOrder(id);
   const canManage = useHasRole('AP_CLERK');
@@ -128,6 +132,7 @@ export function PurchaseOrderEditPage() {
           onReloadLatest={() => void order.refetch()}
           onSubmit={async (values) => {
             await update.mutateAsync({ ...toPurchaseOrderRequest(values), version: po.version });
+            toast.success(`${po.poNumber} saved.`);
             navigate(`/app/purchase-orders/${po.id}`);
           }}
         />

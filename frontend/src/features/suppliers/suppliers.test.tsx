@@ -63,6 +63,35 @@ describe('supplier list', () => {
     expect(await screen.findByText('ORBIT-04')).toBeInTheDocument();
   });
 
+  it('filters by default currency', async () => {
+    const fetchMock = mockFetch({
+      ...SESSION,
+      'GET /api/v1/suppliers': { status: 200, body: page([HARBOR, ORBIT]) },
+      'GET /api/v1/suppliers?currency=GBP': { status: 200, body: page([HARBOR]) },
+    });
+    const { router } = renderApp('/app/suppliers');
+    await screen.findByRole('table', { name: 'Suppliers' });
+
+    await userEvent.selectOptions(screen.getByLabelText('Currency'), 'GBP');
+
+    await waitFor(() => expect(screen.queryByText('ORBIT-04')).not.toBeInTheDocument());
+    expect(screen.getByText('HARBOR-01')).toBeInTheDocument();
+    expect(router.state.location.search).toBe('?currency=GBP');
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/v1/suppliers?currency=GBP');
+  });
+
+  it('ignores an unknown currency in the address', async () => {
+    const fetchMock = mockFetch({
+      ...SESSION,
+      'GET /api/v1/suppliers': { status: 200, body: page([HARBOR, ORBIT]) },
+    });
+    renderApp('/app/suppliers?currency=JPY');
+
+    await screen.findByRole('table', { name: 'Suppliers' });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/v1/suppliers');
+    expect(screen.getByLabelText('Currency')).toHaveValue('');
+  });
+
   it('is read-only for the approver', async () => {
     mockFetch({
       'GET /api/v1/demo/session': { status: 200, body: demoSession(APPROVER) },
@@ -138,6 +167,9 @@ describe('create supplier', () => {
 
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(`/app/suppliers/${created.id}`),
+    );
+    expect(screen.getByRole('region', { name: 'Notifications' })).toHaveTextContent(
+      'Supplier ACME-77 created.',
     );
     const post = fetchMock.mock.calls.findIndex(([, init]) => init?.method === 'POST');
     expect(requestHeaders(fetchMock, post)['X-CSRF-Token']).toBe('csrf-clerk');

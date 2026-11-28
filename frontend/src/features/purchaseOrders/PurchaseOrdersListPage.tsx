@@ -1,16 +1,64 @@
-import { Search } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { Plus } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
-import { EmptyState, ErrorBlock, LoadingBlock, ReadOnlyNotice } from '../../components/Feedback';
-import { formatMoney } from '../../lib/decimal';
-import { PO_STATUSES, type PurchaseOrderStatus } from '../../types/purchaseOrder';
+import { EmptyState, ErrorBlock, ReadOnlyNotice } from '../../components/Feedback';
+import {
+  type Column,
+  CurrencyDisplay,
+  DataTable,
+  DateDisplay,
+  FilterBar,
+  FilterSelect,
+  FilterSubmit,
+  PageHeader,
+  Pagination,
+  PrimaryLink,
+  SearchInput,
+  TableSkeleton,
+} from '../../components/ui';
+import {
+  PO_STATUSES,
+  type PurchaseOrderStatus,
+  type PurchaseOrderSummary,
+} from '../../types/purchaseOrder';
 import { useHasRole } from '../session/roles';
 import { useSuppliers } from '../suppliers/supplierQueries';
 import { PoStatusBadge } from './PoStatusBadge';
 import { poStatusLabel } from './poStatus';
 import { usePurchaseOrders } from './purchaseOrderQueries';
-import { Pagination } from '../../components/ui';
+
+const COLUMNS: Column<PurchaseOrderSummary>[] = [
+  {
+    key: 'number',
+    header: 'Number',
+    className: 'font-mono whitespace-nowrap',
+    cell: (o) => (
+      <Link
+        to={`/app/purchase-orders/${o.id}`}
+        className="font-medium text-brand-700 hover:underline"
+      >
+        {o.poNumber}
+      </Link>
+    ),
+  },
+  { key: 'supplier', header: 'Supplier', cell: (o) => o.supplier.name },
+  {
+    key: 'date',
+    header: 'Order date',
+    className: 'whitespace-nowrap',
+    cell: (o) => <DateDisplay value={o.orderDate} mode="date" />,
+  },
+  { key: 'lines', header: 'Lines', numeric: true, cell: (o) => o.lineCount },
+  {
+    key: 'total',
+    header: 'Total (net)',
+    numeric: true,
+    className: 'whitespace-nowrap',
+    cell: (o) => <CurrencyDisplay amount={o.totalAmount} currency={o.currency} />,
+  },
+  { key: 'status', header: 'Status', cell: (o) => <PoStatusBadge status={o.status} /> },
+];
 
 const isStatus = (value: string | null): value is PurchaseOrderStatus =>
   PO_STATUSES.includes(value as PurchaseOrderStatus);
@@ -42,9 +90,9 @@ export function PurchaseOrdersListPage() {
     setParams(merged);
   };
 
-  const onSearch = (event: FormEvent) => {
-    event.preventDefault();
-    update({ q: search.trim(), page: 0 });
+  const clear = () => {
+    setSearch('');
+    setParams(new URLSearchParams());
   };
 
   const filtered = q !== '' || status !== undefined || supplierId !== undefined;
@@ -52,23 +100,18 @@ export function PurchaseOrdersListPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Purchase orders</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Orders to fictional suppliers. Issued orders are frozen and are what invoices are
-            matched against.
-          </p>
-        </div>
-        {canManage && (
-          <Link
-            to="/app/purchase-orders/new"
-            className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800"
-          >
-            New purchase order
-          </Link>
-        )}
-      </div>
+      <PageHeader
+        title="Purchase orders"
+        description="Orders to fictional suppliers. Issued orders are frozen and are what invoices are matched against."
+        actions={
+          canManage && (
+            <PrimaryLink to="/app/purchase-orders/new">
+              <Plus aria-hidden="true" className="h-4 w-4" />
+              New purchase order
+            </PrimaryLink>
+          )
+        }
+      />
 
       {!canManage && (
         <ReadOnlyNotice>
@@ -76,164 +119,81 @@ export function PurchaseOrdersListPage() {
         </ReadOnlyNotice>
       )}
 
-      <form
-        role="search"
-        onSubmit={onSearch}
-        className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-4"
+      <FilterBar
+        label="Filter purchase orders"
+        onSubmit={() => update({ q: search.trim(), page: 0 })}
+        onClear={clear}
+        active={filtered}
       >
-        <div className="min-w-40 flex-1">
-          <label htmlFor="po-search" className="block text-sm font-medium text-slate-800">
-            PO number
-          </label>
-          <div className="relative">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 mt-0.5 h-4 w-4 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              id="po-search"
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              maxLength={50}
-              placeholder="e.g. PO-000001"
-              className="mt-1 w-full rounded-lg border border-slate-300 py-2 pr-3 pl-9 text-sm"
-            />
-          </div>
-        </div>
-        <div>
-          <label htmlFor="po-status" className="block text-sm font-medium text-slate-800">
-            Status
-          </label>
-          <select
-            id="po-status"
-            value={status ?? ''}
-            onChange={(event) => update({ status: event.target.value, page: 0 })}
-            className="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          >
-            <option value="">All</option>
-            {PO_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {poStatusLabel(s)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="min-w-40">
-          <label htmlFor="po-supplier" className="block text-sm font-medium text-slate-800">
-            Supplier
-          </label>
-          <select
-            id="po-supplier"
-            value={supplierId ?? ''}
-            onChange={(event) => update({ supplierId: event.target.value, page: 0 })}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          >
-            <option value="">All</option>
-            {suppliers.data?.items.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button
-          type="submit"
-          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
+        <SearchInput
+          label="PO number"
+          showLabel
+          className="min-w-40 flex-1"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          maxLength={50}
+          placeholder="e.g. PO-000001"
+        />
+        <FilterSelect
+          label="Status"
+          value={status ?? ''}
+          onChange={(event) => update({ status: event.target.value, page: 0 })}
         >
-          Search
-        </button>
-      </form>
+          <option value="">All</option>
+          {PO_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {poStatusLabel(s)}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect
+          label="Supplier"
+          className="min-w-40"
+          value={supplierId ?? ''}
+          onChange={(event) => update({ supplierId: event.target.value, page: 0 })}
+        >
+          <option value="">All</option>
+          {suppliers.data?.items.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSubmit>Search</FilterSubmit>
+      </FilterBar>
 
       {orders.isPending ? (
-        <LoadingBlock label="Loading purchase orders…" />
+        <TableSkeleton label="Loading purchase orders…" columns={6} />
       ) : orders.isError ? (
         <ErrorBlock error={orders.error} onRetry={() => void orders.refetch()} />
-      ) : data && data.items.length === 0 ? (
-        filtered ? (
-          <EmptyState title="No purchase orders match your filters.">
-            <button
-              type="button"
-              onClick={() => {
-                setSearch('');
-                setParams(new URLSearchParams());
-              }}
-              className="font-medium text-brand-700 underline"
-            >
-              Clear filters
-            </button>
-          </EmptyState>
-        ) : (
-          <EmptyState title="No purchase orders yet.">
-            {canManage ? 'Create the first one with “New purchase order”.' : null}
-          </EmptyState>
-        )
       ) : (
         data && (
           <>
-            <div
-              className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm"
-              aria-busy={orders.isFetching}
-            >
-              <table className="stack-table w-full text-left text-sm">
-                <caption className="sr-only">Purchase orders</caption>
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <th scope="col" className="px-4 py-2 font-medium">
-                      Number
-                    </th>
-                    <th scope="col" className="px-4 py-2 font-medium">
-                      Supplier
-                    </th>
-                    <th scope="col" className="px-4 py-2 font-medium">
-                      Order date
-                    </th>
-                    <th scope="col" className="px-4 py-2 text-right font-medium">
-                      Lines
-                    </th>
-                    <th scope="col" className="px-4 py-2 text-right font-medium">
-                      Total (net)
-                    </th>
-                    <th scope="col" className="px-4 py-2 font-medium">
-                      Status
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {data.items.map((order) => (
-                    <tr key={order.id} className="hover:bg-slate-50">
-                      <td data-label="Number" className="px-4 py-2 font-mono whitespace-nowrap">
-                        <Link
-                          to={`/app/purchase-orders/${order.id}`}
-                          className="font-medium text-brand-800 hover:underline"
-                        >
-                          {order.poNumber}
-                        </Link>
-                      </td>
-                      <td data-label="Supplier" className="px-4 py-2">
-                        {order.supplier.name}
-                      </td>
-                      <td data-label="Order date" className="px-4 py-2 whitespace-nowrap">
-                        {order.orderDate}
-                      </td>
-                      <td data-label="Lines" className="px-4 py-2 text-right tabular-nums">
-                        {order.lineCount}
-                      </td>
-                      <td
-                        data-label="Total (net)"
-                        className="px-4 py-2 text-right whitespace-nowrap tabular-nums"
-                      >
-                        {formatMoney(order.totalAmount, order.currency)}
-                      </td>
-                      <td data-label="Status" className="px-4 py-2">
-                        <PoStatusBadge status={order.status} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <Pagination page={data.page} noun="purchase order" onPage={(p) => update({ page: p })} />
+            <DataTable
+              caption="Purchase orders"
+              columns={COLUMNS}
+              rows={data.items}
+              rowKey={(o) => o.id}
+              busy={orders.isFetching}
+              empty={
+                filtered ? (
+                  <EmptyState title="No purchase orders match your filters.">
+                    Change the filters above, or clear them.
+                  </EmptyState>
+                ) : (
+                  <EmptyState title="No purchase orders yet.">
+                    {canManage ? 'Create the first one with “New purchase order”.' : null}
+                  </EmptyState>
+                )
+              }
+            />
+            {data.items.length > 0 && (
+              <Pagination
+                page={data.page}
+                noun="purchase order"
+                onPage={(p) => update({ page: p })}
+              />
+            )}
           </>
         )
       )}

@@ -5,6 +5,7 @@ import { useHasRole } from '../session/roles';
 import { SupplierForm, type SupplierFormValues } from './SupplierForm';
 import { toSupplierFields } from './supplierSchema';
 import { useCreateSupplier, useSupplier, useUpdateSupplier } from './supplierQueries';
+import { useToast } from '../../components/ui';
 
 const EMPTY: SupplierFormValues = {
   supplierCode: '',
@@ -27,6 +28,7 @@ function ClerkOnly() {
 /** `/app/suppliers/new` */
 export function SupplierCreatePage() {
   const navigate = useNavigate();
+  const toast = useToast();
   const create = useCreateSupplier();
   const canManage = useHasRole('AP_CLERK');
 
@@ -47,6 +49,7 @@ export function SupplierCreatePage() {
               supplierCode: values.supplierCode.toUpperCase(),
               ...toSupplierFields(values),
             });
+            toast.success(`Supplier ${created.supplierCode} created.`);
             navigate(`/app/suppliers/${created.id}`);
           }}
         />
@@ -61,6 +64,7 @@ export function SupplierCreatePage() {
 export function SupplierEditPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const toast = useToast();
   const supplier = useSupplier(id);
   const update = useUpdateSupplier(id);
   const canManage = useHasRole('AP_CLERK');
@@ -96,6 +100,7 @@ export function SupplierEditPage() {
           onReloadLatest={() => void supplier.refetch()}
           onSubmit={async (values) => {
             await update.mutateAsync({ ...toSupplierFields(values), version: s.version });
+            toast.success(`${s.supplierCode} saved.`);
             navigate(`/app/suppliers/${s.id}`);
           }}
         />

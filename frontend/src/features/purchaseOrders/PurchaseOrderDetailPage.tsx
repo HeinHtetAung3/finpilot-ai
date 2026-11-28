@@ -16,7 +16,7 @@ import {
   useIssuePurchaseOrder,
   usePurchaseOrder,
 } from './purchaseOrderQueries';
-import { useConfirm } from '../../components/ui';
+import { DateDisplay, PageHeader, useConfirm, useToast } from '../../components/ui';
 
 type Message = { kind: 'success' | 'error'; text: string };
 
@@ -29,6 +29,16 @@ export function PurchaseOrderDetailPage() {
   const order = usePurchaseOrder(id);
   const canManage = useHasRole('AP_CLERK');
   const [message, setMessage] = useState<Message>();
+  const toast = useToast();
+  // Successes are confirmed with a toast; failures stay on the page, next to what they are about.
+  const show = (next: Message | undefined) => {
+    if (next?.kind === 'success') {
+      toast.success(next.text);
+      setMessage(undefined);
+    } else {
+      setMessage(next);
+    }
+  };
 
   if (order.isPending) return <LoadingBlock label="Loading purchase order…" />;
   if (order.isError) {
@@ -63,38 +73,38 @@ export function PurchaseOrderDetailPage() {
 
   return (
     <div className="max-w-5xl space-y-6">
-      <Link
-        to="/app/purchase-orders"
-        className="text-sm font-medium text-brand-700 hover:underline"
-      >
-        ← Purchase orders
-      </Link>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="flex flex-wrap items-center gap-3 text-2xl font-bold tracking-tight text-slate-900">
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Purchase orders', to: '/app/purchase-orders' },
+          { label: po.poNumber },
+        ]}
+        title={
+          <span className="flex flex-wrap items-center gap-3">
             <span className="font-mono">{po.poNumber}</span>
             <PoStatusBadge status={po.status} />
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          </span>
+        }
+        description={
+          <>
             <Link
               to={`/app/suppliers/${po.supplier.id}`}
-              className="text-brand-800 hover:underline"
+              className="text-brand-700 hover:underline"
             >
               {po.supplier.name}
             </Link>{' '}
             <span className="font-mono">({po.supplier.supplierCode})</span>
-          </p>
-        </div>
-        {canManage && (
-          <Actions po={po} onMessage={setMessage} onFailure={onFailure} key={po.version} />
-        )}
-      </div>
+          </>
+        }
+        actions={
+          canManage && <Actions po={po} onMessage={show} onFailure={onFailure} key={po.version} />
+        }
+      />
 
       {message && (
         <p
           role={message.kind === 'error' ? 'alert' : 'status'}
           className={`rounded-lg px-4 py-2 text-sm ${
-            message.kind === 'error' ? 'bg-rose-50 text-rose-800' : 'bg-emerald-50 text-emerald-800'
+            message.kind === 'error' ? 'bg-red-50 text-red-800' : 'bg-green-50 text-green-800'
           }`}
         >
           {message.text}
@@ -109,39 +119,49 @@ export function PurchaseOrderDetailPage() {
 
       <section
         aria-labelledby="po-details"
-        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+        className="rounded-2xl border border-line bg-card p-5 shadow-sm"
       >
         <h2 id="po-details" className="font-semibold text-slate-900">
           Details
         </h2>
         <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-          <dt className="text-slate-500">Order date</dt>
-          <dd>{po.orderDate}</dd>
-          <dt className="text-slate-500">Expected delivery</dt>
-          <dd>{po.expectedDeliveryDate ?? '—'}</dd>
-          <dt className="text-slate-500">Currency</dt>
+          <dt className="text-ink-muted">Order date</dt>
+          <dd>
+            <DateDisplay value={po.orderDate} mode="date" />
+          </dd>
+          <dt className="text-ink-muted">Expected delivery</dt>
+          <dd>
+            {po.expectedDeliveryDate ? (
+              <DateDisplay value={po.expectedDeliveryDate} mode="date" />
+            ) : (
+              '—'
+            )}
+          </dd>
+          <dt className="text-ink-muted">Currency</dt>
           <dd>{po.currency}</dd>
-          <dt className="text-slate-500">Notes</dt>
+          <dt className="text-ink-muted">Notes</dt>
           <dd className="whitespace-pre-line">{po.notes ?? '—'}</dd>
           {po.issuedAt && (
             <>
-              <dt className="text-slate-500">Issued</dt>
-              <dd>{new Date(po.issuedAt).toLocaleString()}</dd>
+              <dt className="text-ink-muted">Issued</dt>
+              <dd>
+                <DateDisplay value={po.issuedAt} />
+              </dd>
             </>
           )}
           {po.cancelledAt && (
             <>
-              <dt className="text-slate-500">Cancelled</dt>
+              <dt className="text-ink-muted">Cancelled</dt>
               <dd>
-                {new Date(po.cancelledAt).toLocaleString()} — {po.cancelReason}
+                <DateDisplay value={po.cancelledAt} /> — {po.cancelReason}
               </dd>
             </>
           )}
           {po.closedAt && (
             <>
-              <dt className="text-slate-500">Closed</dt>
+              <dt className="text-ink-muted">Closed</dt>
               <dd>
-                {new Date(po.closedAt).toLocaleString()} — {po.closeReason}
+                <DateDisplay value={po.closedAt} /> — {po.closeReason}
               </dd>
             </>
           )}

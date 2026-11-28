@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 
 import { ErrorBlock, LoadingBlock } from '../../components/Feedback';
+import { ActivityTimeline } from '../../components/ui';
 import { formatQuantity, percentOf } from '../../lib/decimal';
 import { useOrderReceiving } from './goodsReceiptQueries';
 
@@ -20,7 +21,7 @@ export function ReceivingSection({
 
   return (
     <section aria-labelledby="po-receiving" className="space-y-3">
-      <h2 id="po-receiving" className="font-semibold text-slate-900">
+      <h2 id="po-receiving" className="font-semibold text-ink">
         Receiving
       </h2>
       {receiving.isPending ? (
@@ -29,7 +30,7 @@ export function ReceivingSection({
         <ErrorBlock error={receiving.error} onRetry={() => void receiving.refetch()} />
       ) : (
         <>
-          <ul className="space-y-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-4">
+          <ul className="space-y-3 rounded-2xl border border-line bg-card p-4 shadow-sm">
             {receiving.data.lines.map((line) => {
               const percent = percentOf(line.quantityReceived, line.quantityOrdered);
               const label = `Line ${line.lineNumber} received`;
@@ -58,7 +59,7 @@ export function ReceivingSection({
                     className="h-2 overflow-hidden rounded-full bg-slate-100"
                   >
                     <div
-                      className={`h-full rounded-full ${percent >= 100 ? 'bg-emerald-500' : 'bg-sky-500'}`}
+                      className={`h-full rounded-full ${percent >= 100 ? 'bg-success' : 'bg-brand-600'}`}
                       style={{ width: `${percent}%` }}
                     />
                   </div>
@@ -70,39 +71,28 @@ export function ReceivingSection({
           {receiving.data.receipts.length === 0 ? (
             <p className="text-sm text-slate-600">No goods have been received yet.</p>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <table className="w-full text-left text-sm">
-                <caption className="sr-only">Goods receipts for this order</caption>
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <th scope="col" className="px-4 py-2 font-medium">
-                      Receipt
-                    </th>
-                    <th scope="col" className="px-4 py-2 font-medium">
-                      Received
-                    </th>
-                    <th scope="col" className="px-4 py-2 text-right font-medium">
-                      Lines
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {receiving.data.receipts.map((receipt) => (
-                    <tr key={receipt.id}>
-                      <td className="px-4 py-2 font-mono whitespace-nowrap">
-                        <Link
-                          to={`/app/goods-receipts/${receipt.id}`}
-                          className="font-medium text-brand-800 hover:underline"
-                        >
-                          {receipt.receiptNumber}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-2 whitespace-nowrap">{receipt.receivedDate}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{receipt.lineCount}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="rounded-2xl border border-line bg-card p-5 shadow-sm">
+              <h3 className="mb-4 text-sm font-semibold text-ink">Receiving history</h3>
+              <ActivityTimeline
+                label="Goods receipts for this order"
+                items={receiving.data.receipts.map((receipt) => ({
+                  id: receipt.id,
+                  // When the goods arrived, not when the receipt was keyed in.
+                  at: receipt.receivedDate,
+                  tone: 'success',
+                  title: (
+                    <>
+                      <Link
+                        to={`/app/goods-receipts/${receipt.id}`}
+                        className="font-mono text-brand-700 hover:underline"
+                      >
+                        {receipt.receiptNumber}
+                      </Link>{' '}
+                      · {receipt.lineCount} line{receipt.lineCount === 1 ? '' : 's'} received
+                    </>
+                  ),
+                }))}
+              />
             </div>
           )}
         </>

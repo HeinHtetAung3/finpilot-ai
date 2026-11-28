@@ -37,6 +37,8 @@ export interface UpdateSupplierRequest extends SupplierFields {
 export interface SupplierListParams {
   q?: string;
   status?: SupplierStatus;
+  /** A default currency; omitted for all. */
+  currency?: CurrencyCode;
   page?: number;
   size?: number;
   sort?: string;

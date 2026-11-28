@@ -113,7 +113,8 @@ describe('receiving on the purchase order detail', () => {
     const bar = await screen.findByRole('progressbar', { name: 'Line 1 received' });
     expect(bar).toHaveAttribute('aria-valuenow', '60');
     expect(screen.getByText(/6 of 10 EA received · 4 open/)).toBeInTheDocument();
-    const receipts = screen.getByRole('table', { name: 'Goods receipts for this order' });
+    const receipts = await screen.findByRole('list', { name: 'Goods receipts for this order' });
+    expect(receipts).toHaveTextContent('GR-000002 · ');
     expect(within(receipts).getByRole('link', { name: 'GR-000002' })).toHaveAttribute(
       'href',
       '/app/goods-receipts/gr-2',
@@ -197,6 +198,12 @@ describe('receive goods form', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/app/goods-receipts/gr-5'));
     expect(await screen.findByRole('heading', { name: 'GR-000005' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Notifications' })).toHaveTextContent(
+      'Receipt GR-000005 posted.',
+    );
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent(
+      'Goods receipts',
+    );
     const [, init] = posts(fetchMock)[0];
     const headers = init?.headers as Record<string, string>;
     expect(headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);

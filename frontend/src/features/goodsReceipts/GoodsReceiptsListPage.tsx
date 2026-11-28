@@ -1,9 +1,56 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
-import { EmptyState, ErrorBlock, LoadingBlock } from '../../components/Feedback';
+import { EmptyState, ErrorBlock } from '../../components/Feedback';
+import {
+  type Column,
+  DataTable,
+  DateDisplay,
+  FilterBar,
+  FilterInput,
+  FilterSubmit,
+  PageHeader,
+  Pagination,
+  TableSkeleton,
+} from '../../components/ui';
+import type { GoodsReceiptSummary } from '../../types/goodsReceipt';
 import { useGoodsReceipts } from './goodsReceiptQueries';
-import { Pagination } from '../../components/ui';
+
+const COLUMNS: Column<GoodsReceiptSummary>[] = [
+  {
+    key: 'receipt',
+    header: 'Receipt',
+    className: 'font-mono whitespace-nowrap',
+    cell: (r) => (
+      <Link
+        to={`/app/goods-receipts/${r.id}`}
+        className="font-medium text-brand-700 hover:underline"
+      >
+        {r.receiptNumber}
+      </Link>
+    ),
+  },
+  {
+    key: 'po',
+    header: 'Purchase order',
+    className: 'font-mono whitespace-nowrap',
+    cell: (r) => (
+      <Link
+        to={`/app/purchase-orders/${r.purchaseOrder.id}`}
+        className="text-brand-700 hover:underline"
+      >
+        {r.purchaseOrder.poNumber}
+      </Link>
+    ),
+  },
+  {
+    key: 'received',
+    header: 'Received',
+    className: 'whitespace-nowrap',
+    cell: (r) => <DateDisplay value={r.receivedDate} mode="date" />,
+  },
+  { key: 'lines', header: 'Lines', numeric: true, cell: (r) => r.lineCount },
+];
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const dateParam = (value: string | null) => (value && ISO_DATE.test(value) ? value : undefined);
@@ -29,9 +76,9 @@ export function GoodsReceiptsListPage() {
     setParams(merged);
   };
 
-  const onFilter = (event: FormEvent) => {
-    event.preventDefault();
-    update({ from: range.from, to: range.to, page: 0 });
+  const clear = () => {
+    setRange({ from: '', to: '' });
+    setParams(new URLSearchParams());
   };
 
   const data = receipts.data;
@@ -39,129 +86,56 @@ export function GoodsReceiptsListPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Goods receipts</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Deliveries recorded against purchase orders. To record one, open an issued purchase order
-          and choose “Receive goods”.
-        </p>
-      </div>
+      <PageHeader
+        title="Goods receipts"
+        description="Deliveries recorded against purchase orders. To record one, open an issued purchase order and choose “Receive goods”."
+      />
 
-      <form
-        role="search"
-        onSubmit={onFilter}
-        className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white shadow-sm p-4"
+      <FilterBar
+        label="Filter goods receipts"
+        onSubmit={() => update({ from: range.from, to: range.to, page: 0 })}
+        onClear={clear}
+        active={filtered}
       >
-        <div>
-          <label htmlFor="gr-from" className="block text-sm font-medium text-slate-800">
-            Received from
-          </label>
-          <input
-            id="gr-from"
-            type="date"
-            value={range.from}
-            onChange={(event) => setRange((r) => ({ ...r, from: event.target.value }))}
-            className="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label htmlFor="gr-to" className="block text-sm font-medium text-slate-800">
-            Received to
-          </label>
-          <input
-            id="gr-to"
-            type="date"
-            value={range.to}
-            onChange={(event) => setRange((r) => ({ ...r, to: event.target.value }))}
-            className="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <button
-          type="submit"
-          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
-        >
-          Filter
-        </button>
-      </form>
+        <FilterInput
+          label="Received from"
+          type="date"
+          value={range.from}
+          onChange={(event) => setRange((r) => ({ ...r, from: event.target.value }))}
+        />
+        <FilterInput
+          label="Received to"
+          type="date"
+          value={range.to}
+          onChange={(event) => setRange((r) => ({ ...r, to: event.target.value }))}
+        />
+        <FilterSubmit>Filter</FilterSubmit>
+      </FilterBar>
 
       {receipts.isPending ? (
-        <LoadingBlock label="Loading goods receipts…" />
+        <TableSkeleton label="Loading goods receipts…" columns={4} />
       ) : receipts.isError ? (
         <ErrorBlock error={receipts.error} onRetry={() => void receipts.refetch()} />
-      ) : data && data.items.length === 0 ? (
-        <EmptyState title={filtered ? 'No receipts in this date range.' : 'No goods receipts yet.'}>
-          {filtered && (
-            <button
-              type="button"
-              onClick={() => {
-                setRange({ from: '', to: '' });
-                setParams(new URLSearchParams());
-              }}
-              className="font-medium text-brand-700 underline"
-            >
-              Clear filters
-            </button>
-          )}
-        </EmptyState>
       ) : (
         data && (
           <>
-            <div
-              className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm"
-              aria-busy={receipts.isFetching}
-            >
-              <table className="stack-table w-full text-left text-sm">
-                <caption className="sr-only">Goods receipts</caption>
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <th scope="col" className="px-4 py-2 font-medium">
-                      Receipt
-                    </th>
-                    <th scope="col" className="px-4 py-2 font-medium">
-                      Purchase order
-                    </th>
-                    <th scope="col" className="px-4 py-2 font-medium">
-                      Received
-                    </th>
-                    <th scope="col" className="px-4 py-2 text-right font-medium">
-                      Lines
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {data.items.map((receipt) => (
-                    <tr key={receipt.id} className="hover:bg-slate-50">
-                      <td data-label="Receipt" className="px-4 py-2 font-mono whitespace-nowrap">
-                        <Link
-                          to={`/app/goods-receipts/${receipt.id}`}
-                          className="font-medium text-brand-800 hover:underline"
-                        >
-                          {receipt.receiptNumber}
-                        </Link>
-                      </td>
-                      <td
-                        data-label="Purchase order"
-                        className="px-4 py-2 font-mono whitespace-nowrap"
-                      >
-                        <Link
-                          to={`/app/purchase-orders/${receipt.purchaseOrder.id}`}
-                          className="text-brand-800 hover:underline"
-                        >
-                          {receipt.purchaseOrder.poNumber}
-                        </Link>
-                      </td>
-                      <td data-label="Received" className="px-4 py-2 whitespace-nowrap">
-                        {receipt.receivedDate}
-                      </td>
-                      <td data-label="Lines" className="px-4 py-2 text-right tabular-nums">
-                        {receipt.lineCount}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <Pagination page={data.page} noun="receipt" onPage={(p) => update({ page: p })} />
+            <DataTable
+              caption="Goods receipts"
+              columns={COLUMNS}
+              rows={data.items}
+              rowKey={(r) => r.id}
+              busy={receipts.isFetching}
+              empty={
+                <EmptyState
+                  title={filtered ? 'No receipts in this date range.' : 'No goods receipts yet.'}
+                >
+                  {filtered ? 'Change the dates above, or clear them.' : null}
+                </EmptyState>
+              }
+            />
+            {data.items.length > 0 && (
+              <Pagination page={data.page} noun="receipt" onPage={(p) => update({ page: p })} />
+            )}
           </>
         )
       )}

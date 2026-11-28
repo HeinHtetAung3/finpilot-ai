@@ -7,7 +7,7 @@ import { ApiError } from '../../lib/apiClient';
 import { describeApiError, problemCode } from '../../lib/problems';
 import { useHasRole } from '../session/roles';
 import { useChangeSupplierStatus, useSupplier } from './supplierQueries';
-import { useConfirm } from '../../components/ui';
+import { DateDisplay, PageHeader, PrimaryLink, useConfirm, useToast } from '../../components/ui';
 
 /** `/app/suppliers/:id`: supplier details with edit and deactivate/reactivate for clerks. */
 export function SupplierDetailPage() {
@@ -15,8 +15,9 @@ export function SupplierDetailPage() {
   const supplier = useSupplier(id);
   const changeStatus = useChangeSupplierStatus(id);
   const confirm = useConfirm();
+  const toast = useToast();
   const canManage = useHasRole('AP_CLERK');
-  const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string }>();
+  const [error, setError] = useState<string>();
 
   if (supplier.isPending) return <LoadingBlock label="Loading supplier…" />;
   if (supplier.isError) {
@@ -46,73 +47,59 @@ export function SupplierDetailPage() {
       active
         ? {
             title: `Deactivate ${s.supplierCode}?`,
-            message: 'It can no longer be used for new purchase orders or invoices. History is kept.',
+            message:
+              'It can no longer be used for new purchase orders or invoices. History is kept.',
             confirmLabel: 'Deactivate supplier',
             tone: 'danger',
           }
         : { title: `Reactivate ${s.supplierCode}?`, confirmLabel: 'Reactivate supplier' },
     );
     if (!ok) return;
-    setMessage(undefined);
+    setError(undefined);
     try {
       await changeStatus.mutateAsync(action);
-      setMessage({
-        kind: 'success',
-        text: `${s.supplierCode} ${active ? 'deactivated' : 'reactivated'}.`,
-      });
-    } catch (error) {
-      setMessage({
-        kind: 'error',
-        text:
-          problemCode(error) === 'INVALID_STATE'
-            ? 'The supplier status changed in the meantime. The page now shows the current status.'
-            : describeApiError(error),
-      });
+      toast.success(`${s.supplierCode} ${active ? 'deactivated' : 'reactivated'}.`);
+    } catch (problem) {
+      setError(
+        problemCode(problem) === 'INVALID_STATE'
+          ? 'The supplier status changed in the meantime. The page now shows the current status.'
+          : describeApiError(problem),
+      );
       void supplier.refetch();
     }
   };
 
   return (
     <div className="max-w-3xl space-y-6">
-      <Link to="/app/suppliers" className="text-sm font-medium text-brand-700 hover:underline">
-        ← Suppliers
-      </Link>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{s.name}</h1>
-          <p className="mt-1 flex items-center gap-3 text-sm text-slate-600">
+      <PageHeader
+        breadcrumbs={[{ label: 'Suppliers', to: '/app/suppliers' }, { label: s.supplierCode }]}
+        title={s.name}
+        description={
+          <span className="flex items-center gap-3">
             <span className="font-mono">{s.supplierCode}</span>
             <StatusBadge tone={active ? 'up' : 'pending'} label={active ? 'Active' : 'Inactive'} />
-          </p>
-        </div>
-        {canManage && (
-          <div className="flex gap-2">
-            <Link
-              to={`/app/suppliers/${s.id}/edit`}
-              className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800"
-            >
-              Edit
-            </Link>
-            <button
-              type="button"
-              onClick={() => void onToggle()}
-              disabled={changeStatus.isPending}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
-            >
-              {active ? 'Deactivate' : 'Reactivate'}
-            </button>
-          </div>
-        )}
-      </div>
+          </span>
+        }
+        actions={
+          canManage && (
+            <>
+              <PrimaryLink to={`/app/suppliers/${s.id}/edit`}>Edit</PrimaryLink>
+              <button
+                type="button"
+                onClick={() => void onToggle()}
+                disabled={changeStatus.isPending}
+                className="rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-ink hover:bg-page focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-60"
+              >
+                {active ? 'Deactivate' : 'Reactivate'}
+              </button>
+            </>
+          )
+        }
+      />
 
-      {message && (
-        <p
-          role={message.kind === 'error' ? 'alert' : 'status'}
-          className={`rounded-lg px-4 py-2 text-sm ${
-            message.kind === 'error' ? 'bg-rose-50 text-rose-800' : 'bg-emerald-50 text-emerald-800'
-          }`}
-        >
-          {message.text}
+      {error && (
+        <p role="alert" className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-800">
+          {error}
         </p>
       )}
 
@@ -124,26 +111,30 @@ export function SupplierDetailPage() {
 
       <section
         aria-labelledby="supplier-details"
-        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+        className="rounded-2xl border border-line bg-card p-5 shadow-sm"
       >
-        <h2 id="supplier-details" className="font-semibold text-slate-900">
+        <h2 id="supplier-details" className="font-semibold text-ink">
           Details
         </h2>
         <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-          <dt className="text-slate-500">Contact</dt>
+          <dt className="text-ink-muted">Contact</dt>
           <dd>{s.contactName ?? '—'}</dd>
-          <dt className="text-slate-500">E-mail</dt>
+          <dt className="text-ink-muted">E-mail</dt>
           <dd>{s.contactEmail ?? '—'}</dd>
-          <dt className="text-slate-500">Default currency</dt>
+          <dt className="text-ink-muted">Default currency</dt>
           <dd>{s.defaultCurrency}</dd>
-          <dt className="text-slate-500">Payment terms</dt>
+          <dt className="text-ink-muted">Payment terms</dt>
           <dd>{s.paymentTermsDays} days</dd>
-          <dt className="text-slate-500">Last updated</dt>
-          <dd>{new Date(s.updatedAt).toLocaleString()}</dd>
+          <dt className="text-ink-muted">Last updated</dt>
+          <dd>
+            <DateDisplay value={s.updatedAt} />
+          </dd>
           {s.deactivatedAt && (
             <>
-              <dt className="text-slate-500">Deactivated</dt>
-              <dd>{new Date(s.deactivatedAt).toLocaleString()}</dd>
+              <dt className="text-ink-muted">Deactivated</dt>
+              <dd>
+                <DateDisplay value={s.deactivatedAt} />
+              </dd>
             </>
           )}
         </dl>
