@@ -90,6 +90,6 @@ test('a demo that ends while it is used returns the visitor to the start', async
   await expect(
     page.getByText('Your demo session has ended. Start a new one to continue.'),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Try the demo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try Interactive Demo' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
 });

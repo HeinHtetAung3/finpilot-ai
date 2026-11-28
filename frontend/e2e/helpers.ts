@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 /** Starts a fresh demo (its own seeded workspace) and waits for the workspace page. */
 export async function startDemo(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Try the demo' }).click();
+  await page.getByRole('button', { name: 'Try Interactive Demo' }).click();
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByLabel('Acting as')).toBeVisible();
 }

@@ -19,7 +19,7 @@ describe('demo session flow', () => {
     });
     renderApp('/');
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Try the demo' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Try Interactive Demo' }));
 
     expect(await screen.findByText(/Welcome, Jordan Lee\./)).toBeInTheDocument();
     expect(screen.getByLabelText('Acting as')).toHaveDisplayValue('Jordan Lee — AP Clerk');
@@ -41,7 +41,7 @@ describe('demo session flow', () => {
     mockFetch({ 'GET /api/v1/demo/session': NO_SESSION });
     const { router } = renderApp('/app');
 
-    expect(await screen.findByRole('button', { name: 'Try the demo' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Try Interactive Demo' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
   });
 
@@ -104,7 +104,7 @@ describe('demo session flow', () => {
     });
     renderApp('/');
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Try the demo' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Try Interactive Demo' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/demo is busy/i);
   });
@@ -125,7 +125,7 @@ describe('a demo that ends while it is used', () => {
     expect(
       await screen.findByText('Your demo session has ended. Start a new one to continue.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Try the demo' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try Interactive Demo' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
   });
 
