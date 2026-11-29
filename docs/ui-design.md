@@ -436,5 +436,25 @@ new dependency; not added).
 E2E now runs against a production build served by `vite preview` (`dist-e2e`): the dev server sometimes stopped
 silently under two test browsers on Windows; with the build, 5 of 5 full runs passed.
 
+### 12.9 Redesign after the reference screenshot (R1–R4, 2026-11-28)
+
+Your decisions: light **and** dark theme with a switch (system setting until chosen); the dashboard becomes a personal
+work queue (charts to Reports); a grouped, collapsible sidebar with a menu filter; done before deployment. The
+FinPilot AI name and logo stay; only the layout and style were taken from the reference.
+
+- **R1 Themes:** `.dark` on `<html>` (Tailwind `@custom-variant dark`), set before the first paint by
+  `public/theme-init.js` (a file: the CSP forbids inline scripts) and kept in sync by `lib/theme.ts`; a Sun/Moon
+  button in the header. Dark values for the tokens; the slate and status scales are reversed from Tailwind's own values
+  (pale badges become dark with light text); a new `link` token for brand-coloured text; fixed colours for the sidebar,
+  the dialog backdrop and three solid buttons (`danger-hover`, `warning-strong`).
+- **R2 Sidebar:** group headers open and close (remembered; the current page's group stays open; the tablet rail keeps
+  all icons), and a "Filter menu" box.
+- **R3** `GET /api/v1/work-queue` (api-design §3.14).
+- **R4 Dashboard "Your work":** what waits for the current identity today, with Refresh; four cards (to decide or
+  finish, overdue, due in 7 days, with another person; amounts per currency); "Waiting for you" table by section
+  (Procurement, Payables, Approvals) with count, oldest age and date, totals and one next-step link per kind of work;
+  recent activity and the scenarios. The weekly volume chart moved to Reports (same period selector); the status donut
+  and the dashboard's period selector were removed (Reports has both figures).
+
 Every slice keeps all existing tests passing and adds tests for what it adds. No new dependencies are planned beyond the
 two already approved.
