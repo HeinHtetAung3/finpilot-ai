@@ -94,16 +94,13 @@ test('a demo that ends while it is used returns the visitor to the start', async
   await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
 });
 
-test('the dashboard period changes the invoice-date figures, not the status counts', async ({
+test('the report period changes the invoice-date figures and the weekly volume', async ({
   page,
 }) => {
   await startDemo(page);
-  const figures = page.getByRole('region', { name: 'Figures' });
-  await expect(figures.getByRole('link', { name: /Open exceptions/ })).toHaveText(
-    /^Open exceptions2/,
-  );
+  await page.goto('/app/reports');
   // The seed dates its 7 invoices within the last 8 weeks (the default period).
-  await expect(page.getByLabel('This period')).toContainText('Invoices dated in the period7');
+  await expect(page.getByRole('img', { name: /^7 invoices dated/ })).toBeVisible();
 
   await page.getByRole('button', { name: '26 weeks' }).click();
   await expect(page).toHaveURL(/\?period=26w$/);
@@ -111,11 +108,10 @@ test('the dashboard period changes the invoice-date figures, not the status coun
     'aria-pressed',
     'true',
   );
-  await expect(page.getByLabel('This period')).toContainText('Invoices dated in the period7');
   await expect(page.getByRole('img', { name: /^7 invoices dated/ })).toBeVisible();
-  await expect(figures.getByRole('link', { name: /Open exceptions/ })).toHaveText(
-    /^Open exceptions2/,
-  );
+  await expect(
+    page.getByRole('list', { name: 'Totals per currency' }).getByRole('listitem'),
+  ).toHaveCount(3);
 });
 
 test('reports show the seeded figures per currency, from the main navigation', async ({ page }) => {

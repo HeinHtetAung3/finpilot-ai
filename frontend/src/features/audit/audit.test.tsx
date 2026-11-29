@@ -178,7 +178,7 @@ describe('audit history', () => {
     expect(loads()).toBe(1);
 
     await router.navigate('/app');
-    await screen.findByText(/Welcome, Jordan Lee\./);
+    await screen.findByText(/What is waiting for Jordan Lee /);
     await router.navigate('/app/audit');
     await screen.findByRole('list', { name: 'Audit events' });
     await vi.waitFor(() => expect(loads()).toBe(2));

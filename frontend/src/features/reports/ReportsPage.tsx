@@ -20,6 +20,7 @@ import { PeriodSelector } from '../dashboard/PeriodSelector';
 import { DISCREPANCY_INFO } from '../matching/discrepancyLabels';
 import { Bars } from './Bars';
 import { formatMinutes } from './formatMinutes';
+import { VolumeChart } from './VolumeChart';
 
 /** Reports are always read fresh: every change in the workspace can move them. */
 function useReport(query: string) {
@@ -68,7 +69,8 @@ export function ReportsPage() {
   const [params, setParams] = useSearchParams();
   const requested = params.get('period');
   const period: PeriodKey = isPeriodKey(requested) ? requested : DEFAULT_PERIOD;
-  const report = useReport(periodQuery(period, new Date()));
+  const query = periodQuery(period, new Date());
+  const report = useReport(query);
 
   return (
     <div className="space-y-6">
@@ -90,13 +92,21 @@ export function ReportsPage() {
       ) : report.isError ? (
         <ErrorBlock error={report.error} onRetry={() => void report.refetch()} />
       ) : (
-        <Body report={report.data} updating={report.isPlaceholderData} />
+        <Body report={report.data} updating={report.isPlaceholderData} query={query} />
       )}
     </div>
   );
 }
 
-function Body({ report: r, updating }: { report: Report; updating: boolean }) {
+function Body({
+  report: r,
+  updating,
+  query,
+}: {
+  report: Report;
+  updating: boolean;
+  query: string;
+}) {
   const range = `${formatDate(r.from)} – ${formatDate(r.to)}`;
   const decidedOrBlocked = r.matching.matched + r.matching.exception;
   return (
@@ -126,6 +136,8 @@ function Body({ report: r, updating }: { report: Report; updating: boolean }) {
               </li>
             ))}
           </ul>
+
+          <VolumeChart query={query} />
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Panel title="Invoice status" note="Current status of these invoices">

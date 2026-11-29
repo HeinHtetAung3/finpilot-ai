@@ -479,6 +479,32 @@ period's invoices' requests, submission to decision in whole minutes (null when 
 the seeded figures against plain sums, a period with one moved invoice while another workspace's invoice has the same
 date, invalid periods and access.
 
+### 3.14 Work queue (redesign R3)
+
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| GET | `/work-queue` | Any | What waits for the identity the visitor is acting as, from the caller's workspace |
+
+```json
+{ "today": "2026-11-28", "toDo": 5,
+  "overdue":           { "count": 0, "since": null, "totalsByCurrency": [] },
+  "dueSoon":           { "count": 0, "since": null, "totalsByCurrency": [] },
+  "withAnotherPerson": { "count": 2, "since": "…", "totalsByCurrency": [ { "currency": "GBP", "amount": "742.80" } ] },
+  "stages": [ { "key": "INVOICES_BLOCKED", "count": 2, "since": "…",
+                "totalsByCurrency": [ { "currency": "EUR", "amount": "2142.00" }, { "currency": "USD", "amount": "567.00" } ] } ] }
+```
+
+Stages, only for the roles the identity holds and only when something waits, in workflow order. AP clerk:
+`PURCHASE_ORDERS_TO_ISSUE` (drafts; total = sum of lines rounded to 2 decimals), `READINGS_TO_CHECK` (read, not
+reviewed; no amount), `INVOICES_TO_MATCH` (drafts not run or outdated), `INVOICES_BLOCKED` (drafts with exceptions),
+`INVOICES_TO_SUBMIT` (matched drafts), `INVOICES_TO_REVISE` (rejected), `INVOICES_TO_HAND_OVER` (approved). Approver:
+`APPROVALS_TO_DECIDE` (pending, not submitted by this identity, unassigned or assigned to it).
+`withAnotherPerson`: pending approval requests this identity cannot decide (all of them without the approver role).
+`overdue` / `dueSoon`: open invoices (draft, pending approval, approved) due before today / today to today + 7 (UTC).
+`since`: creation for drafts and readings, submission for approval requests, the invoice's last change otherwise
+(invoices keep no time per status). The client maps keys to wording and links. `WorkQueueIT` covers clerk, approver,
+manager (no own decisions), due dates with closed invoices and another workspace left out, and access.
+
 ## 4. Authorization matrix
 
 | Capability | AP_CLERK | APPROVER |

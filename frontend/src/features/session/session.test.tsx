@@ -21,7 +21,7 @@ describe('demo session flow', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Try Interactive Demo' }));
 
-    expect(await screen.findByText(/Welcome, Jordan Lee\./)).toBeInTheDocument();
+    expect(await screen.findByText(/What is waiting for Jordan Lee /)).toBeInTheDocument();
     expect(screen.getByLabelText('Acting as')).toHaveDisplayValue('Jordan Lee — AP Clerk');
     // Starting a demo needs no CSRF token (there is no session yet).
     const startCall = fetchMock.mock.calls.findIndex(([, init]) => init?.method === 'POST');
@@ -62,7 +62,7 @@ describe('demo session flow', () => {
       "Switch to Sam Rivera (Approver)?You'll see approval actions instead of clerk actions.",
     );
 
-    expect(await screen.findByText(/Welcome, Sam Rivera\./)).toBeInTheDocument();
+    expect(await screen.findByText(/What is waiting for Sam Rivera /)).toBeInTheDocument();
     const putCall = fetchMock.mock.calls.findIndex(([, init]) => init?.method === 'PUT');
     expect(requestHeaders(fetchMock, putCall)['X-CSRF-Token']).toBe('csrf-clerk');
     expect(JSON.parse(fetchMock.mock.calls[putCall][1]?.body as string)).toEqual({

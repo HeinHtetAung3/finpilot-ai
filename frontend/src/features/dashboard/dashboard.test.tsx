@@ -7,8 +7,8 @@ import { renderApp } from '../../test/renderApp';
 import { APPROVER, demoSession } from '../../test/sessionFixtures';
 import { page } from '../../test/supplierFixtures';
 import type { DashboardSummary } from '../../types/dashboard';
+import type { WorkQueue } from '../../types/workQueue';
 import type { InvoiceSummary } from '../../types/invoice';
-import { periodQuery } from './period';
 
 const SUMMARY: DashboardSummary = {
   invoices: { draft: 3, pendingApproval: 2, approved: 1, rejected: 0, paymentReady: 1 },
@@ -76,23 +76,68 @@ const SEEDED = [
   invoice('AP-000005', { status: 'PENDING_APPROVAL', matchStatus: 'MATCHED' }),
 ];
 
+const CLERK_QUEUE: WorkQueue = {
+  today: '2026-11-28',
+  toDo: 5,
+  overdue: { count: 1, since: null, totalsByCurrency: [{ currency: 'USD', amount: '820.80' }] },
+  dueSoon: { count: 0, since: null, totalsByCurrency: [] },
+  withAnotherPerson: {
+    count: 2,
+    since: '2026-11-20T10:00:00Z',
+    totalsByCurrency: [{ currency: 'GBP', amount: '742.80' }],
+  },
+  stages: [
+    {
+      key: 'PURCHASE_ORDERS_TO_ISSUE',
+      count: 1,
+      since: '2026-11-11T09:00:00Z',
+      totalsByCurrency: [{ currency: 'GBP', amount: '131.25' }],
+    },
+    {
+      key: 'INVOICES_BLOCKED',
+      count: 2,
+      since: '2026-10-30T09:00:00Z',
+      totalsByCurrency: [
+        { currency: 'EUR', amount: '2142.00' },
+        { currency: 'USD', amount: '567.00' },
+      ],
+    },
+    { key: 'READINGS_TO_CHECK', count: 1, since: '2026-11-28T08:00:00Z', totalsByCurrency: [] },
+  ],
+};
+
+const APPROVER_QUEUE: WorkQueue = {
+  ...CLERK_QUEUE,
+  toDo: 2,
+  withAnotherPerson: { count: 0, since: null, totalsByCurrency: [] },
+  stages: [
+    {
+      key: 'APPROVALS_TO_DECIDE',
+      count: 2,
+      since: '2026-11-20T10:00:00Z',
+      totalsByCurrency: [{ currency: 'GBP', amount: '742.80' }],
+    },
+  ],
+};
+
 function setup({
-  summary = SUMMARY,
+  queue = CLERK_QUEUE,
   invoices = SEEDED,
   approver = false,
-  summaryStatus = 200,
+  queueStatus = 200,
 }: {
-  summary?: DashboardSummary;
+  queue?: WorkQueue;
   invoices?: InvoiceSummary[];
   approver?: boolean;
-  summaryStatus?: number;
+  queueStatus?: number;
 } = {}) {
   const fetchMock = mockFetch({
     'GET /api/v1/demo/session': {
       status: 200,
       body: approver ? demoSession(APPROVER) : demoSession(),
     },
-    'GET /api/v1/dashboard/summary': { status: summaryStatus, body: summary },
+    'GET /api/v1/work-queue': { status: queueStatus, body: queue },
+    'GET /api/v1/dashboard/summary': { status: 200, body: SUMMARY },
     'GET /api/v1/invoices?size=100': { status: 200, body: page(invoices) },
   });
   renderApp('/app');
@@ -102,60 +147,86 @@ function setup({
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
-describe('dashboard', () => {
-  it('shows the live figures with totals per currency, each linking to its list', async () => {
+describe('dashboard: your work', () => {
+  it('shows the four figures for the clerk, with amounts per currency', async () => {
     setup();
 
-    const figures = await screen.findByRole('region', { name: 'Figures' });
-    const waiting = within(figures).getByRole('link', { name: /Waiting for approval/ });
-    expect(waiting).toHaveTextContent('2');
-    expect(waiting).toHaveTextContent('£742.80');
-    expect(waiting).not.toHaveTextContent('€');
-    expect(waiting).toHaveAttribute('href', '/app/approvals');
-    const ready = within(figures).getByRole('link', { name: /Payment-ready/ });
-    expect(ready).toHaveTextContent('€2,142.00');
-    expect(ready).not.toHaveTextContent('£');
-    expect(ready).toHaveAttribute('href', '/app/invoices?status=PAYMENT_READY');
-    expect(within(figures).getByRole('link', { name: /Open exceptions/ })).toHaveTextContent(
-      '2Blocking submission',
-    );
-    expect(within(figures).getByRole('link', { name: /^Invoices/ })).toHaveTextContent(
-      '3 draft · 1 approved · 0 rejected',
-    );
-    expect(figures).toHaveTextContent('Purchase orders: 2 open, 2 received, 1 draft');
+    const figures = await screen.findByRole('region', { name: 'Your figures' });
+    const cards = within(figures).getAllByRole('listitem');
+    expect(cards.map((c) => c.textContent)).toEqual([
+      'To decide or finish53 kinds of work',
+      'Overdue1$820.80Open invoices past their due date',
+      'Due in 7 days0Open invoices due by next week',
+      'With another person2£742.80Approval requests someone else decides',
+    ]);
   });
 
-  it('offers the clerk a new invoice and the approver the approvals with their count', async () => {
+  it('lists what waits by section, with age, totals and one next step each', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-28T12:00:00Z'), shouldAdvanceTime: true });
     setup();
-    expect(await screen.findByRole('link', { name: 'New invoice' })).toHaveAttribute(
-      'href',
-      '/app/invoices/new',
-    );
-    expect(screen.queryByRole('link', { name: /Review approvals/ })).not.toBeInTheDocument();
-    const actions = screen.getByRole('list', { name: 'Quick actions' });
-    // Links are named by their action; the hint underneath is decoration.
-    for (const name of [
-      'New invoice',
-      'Read a document',
-      'New purchase order',
-      'Fix exceptions (2)',
-      'Open the assistant',
-      'Audit history',
-    ]) {
-      expect(await within(actions).findByRole('link', { name })).toBeInTheDocument();
-    }
-    expect(within(actions).getAllByRole('link')).toHaveLength(6);
+
+    const table = await screen.findByRole('table', { name: 'Work waiting for you, by stage' });
+    const rows = within(table).getAllByRole('row');
+    expect(rows.map((r) => r.querySelector('th, td')?.textContent)).toEqual([
+      'Stage',
+      'Procurement',
+      'Purchase orders to issueDrafts not yet sent to the supplier',
+      'Payables',
+      'Invoices blocked by exceptionsCorrect the data, then match again',
+      'Document readings to checkRead, but not yet confirmed or discarded',
+    ]);
+    expect(rows[2]).toHaveTextContent('17 dayssince Nov 11, 2026');
+    expect(rows[2]).toHaveTextContent('£131.25');
+    expect(rows[4]).toHaveTextContent('€2,142.00 · $567.00');
+    expect(rows[5]).toHaveTextContent('todaysince Nov 28, 2026');
+    expect(rows[5]).toHaveTextContent('No amount');
+    expect(
+      within(table).getByRole('link', { name: 'Issue: Purchase orders to issue' }),
+    ).toHaveAttribute('href', '/app/purchase-orders?status=DRAFT');
+    expect(
+      within(table).getByRole('link', { name: 'Fix: Invoices blocked by exceptions' }),
+    ).toHaveAttribute('href', '/app/exceptions');
   });
 
-  it('gives the approver the review button instead', async () => {
-    setup({ approver: true });
-    expect(await screen.findByRole('link', { name: 'Review approvals (2)' })).toHaveAttribute(
-      'href',
-      '/app/approvals',
+  it('shows the approver only the requests they may decide', async () => {
+    setup({ approver: true, queue: APPROVER_QUEUE });
+
+    const table = await screen.findByRole('table', { name: 'Work waiting for you, by stage' });
+    expect(within(table).getByRole('rowheader', { name: 'Approvals' })).toBeInTheDocument();
+    expect(within(table).queryByRole('rowheader', { name: 'Payables' })).not.toBeInTheDocument();
+    expect(
+      within(table).getByRole('link', { name: 'Review: Approval requests to decide' }),
+    ).toHaveAttribute('href', '/app/approvals');
+  });
+
+  it('says so when nothing waits', async () => {
+    setup({ queue: { ...CLERK_QUEUE, toDo: 0, stages: [] } });
+
+    expect(await screen.findByText(/Nothing is waiting for you right now/)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Your figures' })).toHaveTextContent(
+      'Nothing waiting for you',
     );
-    expect(screen.queryByRole('link', { name: 'New invoice' })).not.toBeInTheDocument();
+  });
+
+  it('reads the queue again on Refresh', async () => {
+    const fetchMock = setup();
+    await screen.findByRole('table', { name: 'Work waiting for you, by stage' });
+    const loads = () =>
+      fetchMock.mock.calls.filter(([url]) => String(url) === '/api/v1/work-queue').length;
+    const before = loads();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(loads()).toBe(before + 1));
+  });
+
+  it('shows an error with retry instead of figures when the queue fails', async () => {
+    setup({ queueStatus: 500 });
+
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(screen.queryByRole('region', { name: 'Your figures' })).not.toBeInTheDocument();
   });
 
   it('links the scenarios to the seeded records and marks what the data shows as done', async () => {
@@ -208,87 +279,8 @@ describe('dashboard', () => {
     );
   });
 
-  it('shows an error with retry instead of numbers when the summary fails', async () => {
-    setup({ summaryStatus: 500 });
-
-    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-    expect(screen.queryByRole('region', { name: 'Figures' })).not.toBeInTheDocument();
-  });
-
   it('is the Dashboard entry of the main navigation', async () => {
     setup();
     expect(await screen.findByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/app');
-  });
-});
-
-describe('dashboard period', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it('shows the figures of the default period and asks for another one with from and to', async () => {
-    // Which dates "4 weeks" means is worked out in period.test.ts; here only that they are asked for.
-    const fourWeeksQuery = periodQuery('4w', new Date());
-    const fourWeeks: DashboardSummary = {
-      ...SUMMARY,
-      period: { from: '2026-11-02', to: '2026-11-28', invoiceCount: 4, totalsByCurrency: [] },
-      invoiceVolume: SUMMARY.invoiceVolume.slice(4),
-    };
-    const fetchMock = mockFetch({
-      'GET /api/v1/demo/session': { status: 200, body: demoSession() },
-      'GET /api/v1/dashboard/summary': { status: 200, body: SUMMARY },
-      [`GET /api/v1/dashboard/summary${fourWeeksQuery}`]: { status: 200, body: fourWeeks },
-      'GET /api/v1/invoices?size=100': { status: 200, body: page(SEEDED) },
-    });
-    const { router } = renderApp('/app');
-
-    const period = await screen.findByLabelText('This period');
-    expect(period).toHaveTextContent('Invoices dated in the period7');
-    expect(period).toHaveTextContent('€2,142.00 · £1,330.80');
-    expect(screen.getByRole('button', { name: '8 weeks' })).toHaveAttribute('aria-pressed', 'true');
-
-    await userEvent.click(screen.getByRole('button', { name: '4 weeks' }));
-
-    await waitFor(() =>
-      expect(screen.getByLabelText('This period')).toHaveTextContent(
-        'Invoices dated in the period4',
-      ),
-    );
-    expect(screen.getByLabelText('This period')).toHaveTextContent('None');
-    expect(screen.getByTestId('period-range')).toHaveTextContent('Nov 2, 2026 – Nov 28, 2026');
-    expect(router.state.location.search).toBe('?period=4w');
-    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
-      `/api/v1/dashboard/summary${fourWeeksQuery}`,
-    );
-    // Status figures stay "as of now".
-    expect(screen.getByRole('region', { name: 'Figures' })).toHaveTextContent('Status right now');
-  });
-});
-
-describe('dashboard charts', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it('draws the weekly volume and the status split from the summary, readable without seeing them', async () => {
-    mockFetch({
-      'GET /api/v1/demo/session': { status: 200, body: demoSession() },
-      'GET /api/v1/dashboard/summary': { status: 200, body: SUMMARY },
-      'GET /api/v1/invoices?size=100': { status: 200, body: page(SEEDED) },
-    });
-    renderApp('/app');
-
-    const volume = await screen.findByRole('img', { name: /^7 invoices dated/ });
-    expect(volume).toHaveAccessibleName(
-      '7 invoices dated Oct 5, 2026 – Nov 28, 2026, weeks of 5 Oct to 23 Nov.',
-    );
-    expect(screen.getByText('Week of 2026-11-16: 3')).toBeInTheDocument();
-
-    const donut = screen.getByRole('img', { name: /invoices: 3 draft/ });
-    expect(donut).toHaveAccessibleName(
-      '7 invoices: 3 draft, 2 waiting for approval, 1 approved, 1 payment-ready, 0 rejected.',
-    );
-    const legend = screen.getByRole('list', { name: 'Legend' });
-    expect(within(legend).getByText('Draft').closest('li')).toHaveTextContent('Draft3(43%)');
   });
 });

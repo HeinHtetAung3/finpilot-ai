@@ -11,16 +11,12 @@ test('blocked invoice → receipt → re-match → submit → approve → paymen
 }) => {
   await startDemo(page);
 
-  // The dashboard starts from the seed (v8): 2 waiting for approval, 2 open exceptions, 1 payment-ready (USD).
-  const figures = page.getByRole('region', { name: 'Figures' });
-  await expect(figures.getByRole('link', { name: /Waiting for approval/ })).toHaveText(
-    /^Waiting for approval2/,
-  );
-  await expect(figures.getByRole('link', { name: /Open exceptions/ })).toHaveText(
-    /^Open exceptions2/,
-  );
-  await expect(figures.getByRole('link', { name: /Payment-ready/ })).toHaveText(
-    /^Payment-ready1\$583\.20/,
+  // The clerk's work queue starts from the seed (v8): 2 invoices blocked, both approvals with someone else.
+  const queue = page.getByRole('table', { name: 'Work waiting for you, by stage' });
+  const blocked = queue.getByRole('row', { name: /Invoices blocked by exceptions/ });
+  await expect(blocked).toContainText('€2,142.00 · $567.00');
+  await expect(page.getByRole('region', { name: 'Your figures' })).toContainText(
+    'With another person2£742.80',
   );
 
   // AP-000002 bills 10 of PO-000002, only 6 were received.
@@ -93,13 +89,9 @@ test('blocked invoice → receipt → re-match → submit → approve → paymen
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Dashboard' })
     .click();
-  await expect(figures.getByRole('link', { name: /Open exceptions/ })).toHaveText(
-    /^Open exceptions1/,
-  );
-  // AP-000002 (EUR) joins the seeded AP-000006 (USD); currencies are listed alphabetically, never added.
-  await expect(figures.getByRole('link', { name: /Payment-ready/ })).toHaveText(
-    /^Payment-ready2€2,142\.00 · \$583\.20/,
-  );
+  // AP-000002 is no longer blocked; only AP-000003 (USD) is left.
+  await expect(blocked).toContainText('$567.00');
+  await expect(blocked).not.toContainText('€');
   const scenarios = page.getByRole('list', { name: 'Scenarios' });
   await expect(scenarios.getByRole('listitem').nth(1)).toContainText('Done');
   await expect(page.getByRole('list', { name: 'Recent activity' })).toContainText(

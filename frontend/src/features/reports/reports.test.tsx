@@ -116,6 +116,35 @@ describe('reports', () => {
   });
 });
 
+describe('reports: weekly volume', () => {
+  it('draws the invoices per week of the period, readable without seeing the chart', async () => {
+    mockFetch({
+      ...SESSION,
+      'GET /api/v1/reports': { status: 200, body: REPORT },
+      'GET /api/v1/dashboard/summary': {
+        status: 200,
+        body: {
+          period: { from: '2026-11-02', to: '2026-11-28', invoiceCount: 4, totalsByCurrency: [] },
+          invoiceVolume: [
+            { weekStart: '2026-11-02', invoices: 0 },
+            { weekStart: '2026-11-09', invoices: 0 },
+            { weekStart: '2026-11-16', invoices: 3 },
+            { weekStart: '2026-11-23', invoices: 1 },
+          ],
+          recentActivity: [],
+        },
+      },
+    });
+    renderApp('/app/reports');
+
+    const chart = await screen.findByRole('img', { name: /^4 invoices dated/ });
+    expect(chart).toHaveAccessibleName(
+      '4 invoices dated Nov 2, 2026 – Nov 28, 2026, weeks of 2 Nov to 23 Nov.',
+    );
+    expect(screen.getByText('Week of 2026-11-16: 3')).toBeInTheDocument();
+  });
+});
+
 describe('formatMinutes', () => {
   it('reads as minutes, hours or days', () => {
     expect(formatMinutes(0)).toBe('0 min');
