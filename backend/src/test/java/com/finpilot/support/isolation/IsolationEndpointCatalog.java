@@ -505,6 +505,11 @@ public final class IsolationEndpointCatalog {
                 List.of(new Attack("B reads its work queue (only B's records, see WorkQueueIT)",
                         w -> w.api().send("GET", "/api/v1/work-queue", w.attacker().token(), null, null), 200))));
 
+        entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/work-queue/tasks"), Exposure.CALLER_SESSION,
+                List.of(new Attack("B reads its task list (only B's records, see WorkQueueIT)",
+                        w -> w.api().send("GET", "/api/v1/work-queue/tasks", w.attacker().token(), null, null),
+                        200))));
+
         entries.add(new Entry(new ApiEndpoint("GET", "/api/v1/reports"), Exposure.CALLER_SESSION,
                 List.of(new Attack("B reads the reports (only B's invoices, see ReportIT)",
                         w -> w.api().send("GET", "/api/v1/reports", w.attacker().token(), null, null), 200))));

@@ -4,6 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +35,7 @@ import tools.jackson.databind.JsonNode;
 class WorkQueueIT {
 
     private static final String QUEUE = "/api/v1/work-queue";
+    private static final String TASKS = "/api/v1/work-queue/tasks";
 
     @LocalServerPort
     private int port;
@@ -132,6 +137,83 @@ class WorkQueueIT {
         assertThat(api.send("GET", QUEUE, switchTo(session, "Approver").token(), null, null).status())
                 .isEqualTo(200);
         assertThat(api.send("GET", QUEUE, null, null, null).status()).isIn(401, 403);
+        assertThat(api.send("GET", TASKS, null, null, null).status()).isIn(401, 403);
+    }
+
+    @Test
+    void theTaskListHasOneRowPerRecordBehindEachStage() {
+        // Switching issues a new session token, so each switch starts from the previous one.
+        DemoSession who = session;
+        for (String title : List.of("AP Clerk", "Approver", "Finance Manager")) {
+            who = switchTo(who, title);
+            JsonNode q = queue(who);
+            JsonNode t = tasks(who);
+
+            Map<String, Long> perKind = new TreeMap<>();
+            t.get("tasks").forEach(task -> perKind.merge(task.get("kind").asString(), 1L, Long::sum));
+            Map<String, Long> perStage = new TreeMap<>();
+            q.get("stages").forEach(s -> perStage.put(s.get("key").asString(), s.get("count").asLong()));
+            assertThat(perKind).as(title).isNotEmpty().isEqualTo(perStage);
+            assertThat(t.get("truncated").asBoolean()).isFalse();
+        }
+    }
+
+    @Test
+    void aTaskNamesItsRecordSupplierAndAmount() {
+        JsonNode t = tasks(session);
+
+        JsonNode order = first(t, "PURCHASE_ORDERS_TO_ISSUE");
+        assertThat(order.get("reference").asString()).startsWith("PO-");
+        assertThat(order.get("supplier").isNull()).isFalse();
+        assertThat(order.get("amount").toString()).isEqualTo("{\"currency\":\"GBP\",\"amount\":\"131.25\"}");
+        JsonNode blocked = first(t, "INVOICES_BLOCKED");
+        assertThat(blocked.get("reference").asString()).startsWith("AP-");
+        assertThat(blocked.get("supplier").asString()).isNotBlank();
+        assertThat(blocked.get("since").isNull()).isFalse();
+        // Oldest first.
+        List<String> since = new ArrayList<>();
+        t.get("tasks").forEach(task -> since.add(task.get("since").asString()));
+        assertThat(since).isSorted();
+    }
+
+    @Test
+    void anApproversTasksAreExactlyTheRequestsTheyMayDecide() {
+        DemoSession approver = switchTo(session, "Approver");
+        List<String> decidable = new ArrayList<>();
+        for (JsonNode request : api.send("GET", "/api/v1/approval-requests", approver.token(), null, null)
+                .jsonBody().get("items")) {
+            if (request.get("canDecide").asBoolean()) {
+                decidable.add(request.get("id").asString());
+            }
+        }
+
+        List<String> ids = new ArrayList<>();
+        tasks(approver).get("tasks").forEach(task -> ids.add(task.get("recordId").asString()));
+
+        assertThat(ids).isNotEmpty().containsExactlyInAnyOrderElementsOf(decidable);
+    }
+
+    @Test
+    void theTaskListShowsOnlyRecordsOfTheCallersWorkspace() {
+        DemoSession other = api.startDemo();
+        UUID otherWorkspace = TestSessions.workspaceOf(jdbc, other.token());
+        // Something in the other workspace that would be a task in this one too.
+        jdbc.update("UPDATE invoices SET match_status = 'OUTDATED' WHERE workspace_id = ? AND reference = 'AP-000001'",
+                otherWorkspace);
+
+        for (JsonNode task : tasks(session).get("tasks")) {
+            String table = switch (task.get("kind").asString()) {
+                case "PURCHASE_ORDERS_TO_ISSUE" -> "purchase_orders";
+                case "READINGS_TO_CHECK" -> "ai_extraction_runs";
+                case "APPROVALS_TO_DECIDE" -> "approval_requests";
+                default -> "invoices";
+            };
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table + " WHERE workspace_id = ? AND id = ?",
+                    Long.class, workspace, UUID.fromString(task.get("recordId").asString())))
+                    .as(task.toString()).isEqualTo(1);
+        }
+        assertThat(first(tasks(other), "INVOICES_TO_MATCH").get("reference").asString()).isEqualTo("AP-000001");
+        assertThat(tasks(session).get("tasks").findValuesAsString("kind")).doesNotContain("INVOICES_TO_MATCH");
     }
 
     private void setDates(UUID ws, String reference, LocalDate invoiceDate, LocalDate dueDate) {
@@ -143,6 +225,21 @@ class WorkQueueIT {
         Response response = api.send("GET", QUEUE, who.token(), null, null);
         assertThat(response.status()).as(response.body()).isEqualTo(200);
         return response.jsonBody();
+    }
+
+    private JsonNode tasks(DemoSession who) {
+        Response response = api.send("GET", TASKS, who.token(), null, null);
+        assertThat(response.status()).as(response.body()).isEqualTo(200);
+        return response.jsonBody();
+    }
+
+    private static JsonNode first(JsonNode tasks, String kind) {
+        for (JsonNode task : tasks.get("tasks")) {
+            if (task.get("kind").asString().equals(kind)) {
+                return task;
+            }
+        }
+        throw new AssertionError("no task " + kind + " in " + tasks);
     }
 
     private static JsonNode stage(JsonNode queue, String key) {

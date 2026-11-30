@@ -7,6 +7,8 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -36,6 +38,22 @@ public class WorkQueueService {
     static final String OPEN_INVOICE = "status IN ('DRAFT', 'PENDING_APPROVAL', 'APPROVED')";
     static final int DUE_SOON_DAYS = 7;
 
+    /**
+     * The AP clerk's invoice stages in workflow order, each with its condition on {@code invoices} (unqualified column
+     * names). Shared with {@link WorkTaskService}, so the counts and the task list always agree.
+     */
+    static final Map<String, String> CLERK_INVOICE_STAGES = linked(
+            "INVOICES_TO_MATCH", "status = 'DRAFT' AND match_status IN ('NOT_RUN', 'OUTDATED')",
+            "INVOICES_BLOCKED", "status = 'DRAFT' AND match_status = 'EXCEPTION'",
+            "INVOICES_TO_SUBMIT", "status = 'DRAFT' AND match_status = 'MATCHED'",
+            "INVOICES_TO_REVISE", "status = 'REJECTED'",
+            "INVOICES_TO_HAND_OVER", "status = 'APPROVED'");
+
+    /** Draft purchase orders waiting to be issued (on {@code purchase_orders po}). */
+    static final String PURCHASE_ORDER_TO_ISSUE = "po.status = 'DRAFT'";
+    /** Readings waiting for a human check (on {@code ai_extraction_runs}, unqualified). */
+    static final String READING_TO_CHECK = "status = 'SUCCEEDED' AND review_status = 'NOT_REVIEWED'";
+
     private final JdbcClient jdbc;
     private final Clock clock;
 
@@ -54,11 +72,7 @@ public class WorkQueueService {
         if (principal.hasRole(DemoRole.AP_CLERK)) {
             add(stages, purchaseOrdersToIssue(w));
             add(stages, readingsToCheck(w));
-            add(stages, invoices(w, "INVOICES_TO_MATCH", "status = 'DRAFT' AND match_status IN ('NOT_RUN', 'OUTDATED')"));
-            add(stages, invoices(w, "INVOICES_BLOCKED", "status = 'DRAFT' AND match_status = 'EXCEPTION'"));
-            add(stages, invoices(w, "INVOICES_TO_SUBMIT", "status = 'DRAFT' AND match_status = 'MATCHED'"));
-            add(stages, invoices(w, "INVOICES_TO_REVISE", "status = 'REJECTED'"));
-            add(stages, invoices(w, "INVOICES_TO_HAND_OVER", "status = 'APPROVED'"));
+            CLERK_INVOICE_STAGES.forEach((key, condition) -> add(stages, invoices(w, key, condition)));
         }
         boolean approver = principal.hasRole(DemoRole.APPROVER);
         if (approver) {
@@ -105,7 +119,8 @@ public class WorkQueueService {
                        min(po.created_at) AS since
                   FROM purchase_orders po
                   JOIN purchase_order_items li ON li.workspace_id = po.workspace_id AND li.purchase_order_id = po.id
-                 WHERE po.workspace_id = :w AND po.status = 'DRAFT'
+                 WHERE po.workspace_id = :w AND\s""" + PURCHASE_ORDER_TO_ISSUE + """
+
                  GROUP BY po.currency""")
                 .param("w", w)
                 .query((rs, n) -> new Row(rs.getString("currency"), rs.getLong("n"), rs.getBigDecimal("amount"),
@@ -118,7 +133,8 @@ public class WorkQueueService {
         List<Row> rows = jdbc.sql("""
                 SELECT count(*) AS n, min(created_at) AS since
                   FROM ai_extraction_runs
-                 WHERE workspace_id = :w AND status = 'SUCCEEDED' AND review_status = 'NOT_REVIEWED'
+                 WHERE workspace_id = :w AND\s""" + READING_TO_CHECK + """
+
                 HAVING count(*) > 0""")
                 .param("w", w)
                 .query((rs, n) -> new Row(null, rs.getLong("n"), null, rs.getObject("since", OffsetDateTime.class)))
@@ -126,22 +142,35 @@ public class WorkQueueService {
         return stage("READINGS_TO_CHECK", rows);
     }
 
-    private enum Who {
+    enum Who {
         DECIDABLE, NOT_DECIDABLE, ALL
     }
 
     /**
-     * Pending approval requests. DECIDABLE: those an approver identity may decide (not submitted by it, unassigned or
-     * assigned to it); NOT_DECIDABLE: the rest; ALL: every one (for identities without the approver role).
+     * Which pending approval requests (on {@code approval_requests a}, parameter {@code :actor}). DECIDABLE: those an
+     * approver identity may decide (not submitted by it, unassigned or assigned to it); NOT_DECIDABLE: the rest; ALL:
+     * every one (for identities without the approver role).
      */
-    private Stage approvals(UUID w, UUID actor, String key, Who who) {
+    static String approvalFilter(Who who) {
         String mine = "(a.submitted_by_actor_id <> :actor"
                 + " AND (a.assigned_approver_actor_id IS NULL OR a.assigned_approver_actor_id = :actor))";
-        String filter = switch (who) {
+        return switch (who) {
             case DECIDABLE -> mine;
             case NOT_DECIDABLE -> "NOT " + mine;
             case ALL -> "(:actor IS NOT NULL)";
         };
+    }
+
+    private static Map<String, String> linked(String... keysAndValues) {
+        Map<String, String> map = new LinkedHashMap<>();
+        for (int i = 0; i < keysAndValues.length; i += 2) {
+            map.put(keysAndValues[i], keysAndValues[i + 1]);
+        }
+        return Collections.unmodifiableMap(map);
+    }
+
+    private Stage approvals(UUID w, UUID actor, String key, Who who) {
+        String filter = approvalFilter(who);
         List<Row> rows = jdbc.sql("SELECT i.currency, count(*) AS n, sum(i.total_amount) AS amount,"
                 + " min(a.submitted_at) AS since"
                 + " FROM approval_requests a JOIN invoices i ON i.workspace_id = a.workspace_id AND i.id = a.invoice_id"

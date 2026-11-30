@@ -505,6 +505,22 @@ reviewed; no amount), `INVOICES_TO_MATCH` (drafts not run or outdated), `INVOICE
 (invoices keep no time per status). The client maps keys to wording and links. `WorkQueueIT` covers clerk, approver,
 manager (no own decisions), due dates with closed invoices and another workspace left out, and access.
 
+| GET | `/work-queue/tasks` | Any | The records behind the stages, one row each (the Task list page) |
+
+```json
+{ "today": "2026-11-28", "truncated": false,
+  "tasks": [ { "kind": "INVOICES_BLOCKED", "recordId": "…", "reference": "AP-000002",
+               "supplier": "Copperfield Logistics GmbH", "dueDate": "2026-11-20",
+               "amount": { "currency": "EUR", "amount": "2142.00" }, "since": "…" } ] }
+```
+
+Same conditions as the stages (shared constants in `WorkQueueService`), so a kind has exactly as many rows as its
+stage count. `recordId` is the purchase order, reading, invoice or approval request; `reference` its number (the file
+name for a reading); `supplier`, `dueDate` and `amount` are null where they do not apply. Oldest first, at most 200
+per kind (`truncated` says when a kind had more). Read-only: the list links to the record, where the action happens
+with its usual checks. `WorkQueueIT` checks the rows against the stage counts for clerk, approver and manager, the
+approver's rows against the requests they may decide, and that every row belongs to the caller's workspace.
+
 ## 4. Authorization matrix
 
 | Capability | AP_CLERK | APPROVER |
