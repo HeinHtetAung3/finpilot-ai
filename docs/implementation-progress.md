@@ -9,8 +9,8 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 
 | | |
 |---|---|
-| **Current phase** | Phase 10 signed off 2026-11-26. Phase 11 (cloud deployment & portfolio launch) in progress: 11.1 backend part committed; Docker image build waits for Docker Desktop. |
-| **Next recommended task** | Build and test the Docker image (needs Docker Desktop running), then 11.2 CI. Awaiting your approval: a backend vulnerability scanner, the Claude live test (key in `.env`; approved up to USD 0.25), the `CLAUDE.md` milestone text, axe-core. Spring Boot 4.1.3 approved 2026-11-30, to be applied from 2026-12-03 (two-week rule). Until the live test passes, every AI feature runs without Claude (demo reader, fixed wording, keyword rules). |
+| **Current phase** | Phase 11 (cloud deployment & portfolio launch) in progress: 11.1 image and production config written (local image build blocked by Docker Desktop), 11.2 CI workflow written, 11.3 Render Blueprint written. Nothing pushed or deployed. |
+| **Next recommended task** | Get Docker Desktop starting (stale socket files in `%LOCALAPPDATA%\Docker\run`), build and smoke-test the image against a throw-away TLS PostgreSQL; then, with your approval, create the GitHub repository and push (CI runs), Neon + Render accounts, first deploy and live checks. Still awaiting approval: backend vulnerability scanner, Claude live test, `CLAUDE.md` milestone text, axe-core; Spring Boot 4.1.3 from 2026-12-03. |
 | **Blocked on** | Nothing for Phase 10. The Claude live test needs your API key in `.env`. Not approved for installation (2026-11-26): JaCoCo, OWASP dependency-check, axe-core, so coverage figures, a backend vulnerability scan and automated accessibility checks are not part of Phase 10 unless you approve them later. |
 
 ## Phase status
@@ -27,7 +27,7 @@ Phase definitions: [development-roadmap.md](development-roadmap.md) (authoritati
 | 8 — Approvals & audit history | ✅ Complete (signed off) | See Phase 8 table |
 | 9 — AI extraction & assistant | ✅ Complete (signed off; Claude live test carried over) | See Phase 9 table |
 | 10 — Testing, security & polish | ✅ Complete (signed off) | See Phase 10 table |
-| 11 | ⏳ Not started | — |
+| 11 — Deployment & portfolio | ⏳ In progress | See Phase 11 table |
 
 ### Phase 3 tasks
 
@@ -151,6 +151,15 @@ Shared pieces added for every later module: `PageResponse` / `PageRequests` (pag
 Also delivered in Phase 3 (from the security design): append-only audit trail written in the business transaction,
 per-workspace document numbering, idempotency keys, RFC 9457 errors with `code` + `requestId`, request-id
 correlation in logs and audit, per-session mutation rate limit.
+
+### Phase 11 tasks
+
+| Task | Status | Evidence | Commit |
+|---|---|---|---|
+| 11.1 One image, production profile | ⏳ image not built locally | `SinglePageAppConfig` (app and API on one origin), `application-prod.yml`, `ClientAddresses`, `ProductionSafetyCheck`; multi-stage `Dockerfile` (non-root JRE, health check). **Found 2026-11-30 and fixed:** the safety check ran after Flyway had connected, so an unencrypted URL would have sent the password before the refusal; now a `BeanFactoryPostProcessor`, guarded by `ProductionStartupTest` (fails on the old version with "Connection to 127.0.0.1:1 refused"). Local `docker build` blocked: Docker Desktop crashes on start (stale socket files it cannot remove) | backend part earlier; this commit |
+| 11.2 CI | ✅ written, not yet run | `.github/workflows/ci.yml`: backend `verify` on PostgreSQL 18.6, frontend checks + `npm audit --audit-level=high`, Playwright, image build + refusal check; actions pinned to SHAs, read-only permissions; `backend/mvnw` made executable. Runs on the first push | this commit |
+| 11.3 Render Blueprint | ⏳ written | `render.yaml` (Docker, free, Singapore, readiness health check, deploy after checks pass, generated CSRF key, database values asked once). Accounts, push and deploy need you | this commit |
+| 11.4 Portfolio material | ⏳ not started | — | — |
 
 ## Verified tests (last run 2026-11-25 on Windows, local PostgreSQL 18.7)
 

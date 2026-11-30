@@ -1,0 +1,21 @@
+# Only sources go into the image build; never secrets, build output, data or logs.
+.git
+.github
+.claude
+.env
+.env.*
+!.env.example
+*.log
+**/node_modules
+frontend/dist
+frontend/dist-e2e
+frontend/test-results
+frontend/playwright-report
+frontend/coverage
+backend/target
+backend/var
+**/.DS_Store
+**/.idea
+**/.vscode
+docs
+scripts
