@@ -35,3 +35,27 @@ export interface WorkQueue {
   /** Only stages with something waiting, in workflow order. */
   stages: WorkStage[];
 }
+
+/** Mirrors backend `WorkTaskService.Task`: one record behind a stage of the queue. */
+export interface WorkTask {
+  kind: StageKey;
+  /** The purchase order, reading, invoice or approval request the task is about. */
+  recordId: string;
+  /** Its number; the file name for a reading. */
+  reference: string;
+  supplier: string | null;
+  /** ISO date, invoices and approval requests only. */
+  dueDate: string | null;
+  amount: CurrencyAmount | null;
+  /** ISO instant it has waited since. */
+  since: string | null;
+}
+
+export interface WorkTaskList {
+  /** ISO date (UTC) due dates are compared with. */
+  today: string;
+  /** Oldest first. */
+  tasks: WorkTask[];
+  /** True when a kind had more rows than the server lists (200 per kind). */
+  truncated: boolean;
+}

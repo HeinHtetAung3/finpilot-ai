@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import {
   CalendarClock,
   Inbox,
@@ -18,7 +17,6 @@ import {
   TableSkeleton,
   type TimelineItem,
 } from '../../components/ui';
-import { apiGet } from '../../lib/apiClient';
 import { formatDate } from '../../lib/dates';
 import { useNow } from '../../lib/useNow';
 import type { DashboardSummary } from '../../types/dashboard';
@@ -28,16 +26,7 @@ import { useSession } from '../session/SessionContext';
 import { useDashboardSummary, useScenarioInvoices } from './dashboardQueries';
 import { scenarios } from './scenarios';
 import { daysSince, SECTIONS, STAGES } from './stages';
-
-/** Read fresh on every visit and on Refresh: any change in the workspace can change it. */
-function useWorkQueue(actorId: string) {
-  return useQuery({
-    queryKey: ['work-queue', actorId],
-    queryFn: ({ signal }) => apiGet<WorkQueue>('/api/v1/work-queue', { signal }),
-    staleTime: 0,
-    refetchOnMount: 'always',
-  });
-}
+import { useWorkQueue } from './workQueueQueries';
 
 /**
  * `/app` (ui-design §12.4 screen 2, redesign R4): what waits for the identity the visitor is acting as, from

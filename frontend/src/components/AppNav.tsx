@@ -9,8 +9,8 @@ import {
   History,
   LayoutDashboard,
   Lightbulb,
+  ListChecks,
   type LucideIcon,
-  Package,
   PackageCheck,
   ScanText,
   Search,
@@ -23,8 +23,10 @@ import { useId, useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
 
 import { usePendingApprovalCount } from '../features/approvals/approvalQueries';
+import { useWorkQueue, useWorkQueueFollowsChanges } from '../features/dashboard/workQueueQueries';
 import { useExceptions } from '../features/exceptions/exceptionQueries';
 import { useHasRole } from '../features/session/roles';
+import { useSession } from '../features/session/SessionContext';
 
 /**
  * How the list is shown: `drawer` (phones) always with labels; `sidebar` with labels from `lg` up and as an icon
@@ -98,10 +100,10 @@ function CountBadge({ value, tone, className }: { value: number; tone: Tone; cla
 }
 
 /**
- * The workspace navigation (ui-design §12.5): Dashboard and Reports at the top, the work areas as rows that open to
- * show their pages, Settings last. Open exceptions and pending approvals show as counts, which are also in the link
- * names for screen readers; a closed group shows the total of its counts. In the icon rail every link keeps its
- * name and a tooltip.
+ * The workspace navigation (ui-design §12.5): Dashboard and the Task list at the top, the work areas as rows that
+ * open to show their pages, Settings last. What waits for the current identity, open exceptions and pending approvals
+ * show as counts, which are also in the link names for screen readers; a closed group shows the total of its counts.
+ * In the icon rail every link keeps its name and a tooltip.
  */
 export function AppNav({
   onNavigate,
@@ -112,24 +114,28 @@ export function AppNav({
 }) {
   const pendingApprovals = usePendingApprovalCount(useHasRole('APPROVER'));
   const openExceptions = useExceptions({ status: 'OPEN', page: 0 }).data?.page.totalElements;
+  const { state } = useSession();
+  useWorkQueueFollowsChanges();
+  const waiting = useWorkQueue(state.status === 'active' ? state.session.actor.id : '', {
+    fresh: false,
+  }).data?.toDo;
   const baseId = useId();
 
   const entries: Entry[] = [
     { to: '/app', label: 'Dashboard', Icon: LayoutDashboard, end: true },
-    { to: '/app/reports', label: 'Reports', Icon: ChartColumn },
     {
-      label: 'Procurement',
-      Icon: Package,
+      to: '/app/tasks',
+      label: 'Task list',
+      Icon: ListChecks,
+      count: { value: waiting, noun: 'waiting', tone: 'sky' },
+    },
+    {
+      label: 'Accounts Payable',
+      Icon: Wallet,
       items: [
         { to: '/app/suppliers', label: 'Suppliers', Icon: Building2 },
         { to: '/app/purchase-orders', label: 'Purchase orders', Icon: ShoppingCart },
         { to: '/app/goods-receipts', label: 'Receipts', Icon: PackageCheck },
-      ],
-    },
-    {
-      label: 'Payables',
-      Icon: Wallet,
-      items: [
         { to: '/app/invoices', label: 'Invoices', Icon: FileText },
         { to: '/app/extractions', label: 'Document readings', Icon: ScanText },
         { to: '/app/matching', label: 'Matching', Icon: GitCompareArrows },
@@ -151,6 +157,7 @@ export function AppNav({
       label: 'Insight',
       Icon: Lightbulb,
       items: [
+        { to: '/app/reports', label: 'Reports', Icon: ChartColumn },
         { to: '/app/assistant', label: 'Assistant', Icon: Bot },
         { to: '/app/audit', label: 'Audit', Icon: History },
       ],

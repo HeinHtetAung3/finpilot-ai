@@ -70,6 +70,21 @@ export const STAGES: Record<
 
 export const SECTIONS: Section[] = ['Procurement', 'Payables', 'Approvals'];
 
+/** The page of the record a task is about. */
+export function taskPath(kind: StageKey, recordId: string): string {
+  const id = encodeURIComponent(recordId);
+  switch (kind) {
+    case 'PURCHASE_ORDERS_TO_ISSUE':
+      return `/app/purchase-orders/${id}`;
+    case 'READINGS_TO_CHECK':
+      return `/app/extractions/${id}`;
+    case 'APPROVALS_TO_DECIDE':
+      return `/app/approvals/${id}`;
+    default:
+      return `/app/invoices/${id}`;
+  }
+}
+
 /**
  * Calendar days since an ISO instant, in the visitor's time zone: 0 = today, 1 = yesterday. Calendar days, not
  * 24-hour periods, so the age always agrees with the date shown next to it.

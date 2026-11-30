@@ -13,6 +13,7 @@ async function expectNoSidewaysScroll(page: Page) {
 }
 
 const PAGES = [
+  '/app/tasks',
   '/app/reports',
   '/app/suppliers',
   '/app/purchase-orders',

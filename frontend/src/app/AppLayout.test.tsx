@@ -80,7 +80,7 @@ describe('workspace navigation', () => {
         .map((l) => l.textContent?.replace(/\d+$/, '')),
     ).toEqual([
       'Dashboard',
-      'Reports',
+      'Task list',
       'Suppliers',
       'Purchase orders',
       'Receipts',
@@ -89,19 +89,19 @@ describe('workspace navigation', () => {
       'Matching',
       'Exceptions',
       'Approvals',
+      'Reports',
       'Assistant',
       'Audit',
       'Settings',
     ]);
-    // Dashboard, Reports and Settings at the top level; the work areas as named groups (ui-design §12.5).
-    expect(within(nav).getByRole('list', { name: 'Procurement' })).toHaveTextContent(
-      'SuppliersPurchase ordersReceipts',
+    // Dashboard, Task list and Settings at the top level; the work areas as named groups (ui-design §12.5).
+    expect(within(nav).getByRole('list', { name: 'Accounts Payable' })).toHaveTextContent(
+      /^SuppliersPurchase ordersReceiptsInvoicesDocument readingsMatchingExceptions\d*Approvals\d*$/,
     );
-    expect(within(nav).getByRole('list', { name: 'Payables' })).toHaveTextContent(
-      /^InvoicesDocument readingsMatchingExceptions\d*Approvals\d*$/,
+    expect(within(nav).getByRole('list', { name: 'Insight' })).toHaveTextContent(
+      'ReportsAssistantAudit',
     );
-    expect(within(nav).getByRole('list', { name: 'Insight' })).toHaveTextContent('AssistantAudit');
-    expect(within(nav).queryByRole('list', { name: 'Overview' })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole('list', { name: 'Procurement' })).not.toBeInTheDocument();
     expect(
       await within(nav).findByRole('link', { name: 'Exceptions, 2 open' }),
     ).toBeInTheDocument();
@@ -162,7 +162,7 @@ describe('menu groups and filter', () => {
 
     const procurement = await within(
       await screen.findByRole('navigation', { name: 'Main' }),
-    ).findByRole('button', { name: 'Procurement' });
+    ).findByRole('button', { name: 'Accounts Payable' });
     expect(procurement).toHaveAttribute('aria-expanded', 'true');
     await userEvent.click(procurement);
     expect(procurement).toHaveAttribute('aria-expanded', 'false');
@@ -182,7 +182,7 @@ describe('menu groups and filter', () => {
     renderApp('/app/audit');
     expect(
       await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', {
-        name: 'Procurement',
+        name: 'Accounts Payable',
       }),
     ).toHaveAttribute('aria-expanded', 'false');
   });
@@ -203,11 +203,11 @@ describe('menu groups and filter', () => {
 
     const nav = await screen.findByRole('navigation', { name: 'Main' });
     await within(nav).findByRole('link', { name: 'Approvals, 3 pending' });
-    const payables = within(nav).getByRole('button', { name: 'Payables' });
+    const payables = within(nav).getByRole('button', { name: 'Accounts Payable' });
     expect(payables).not.toHaveTextContent('5');
     await userEvent.click(payables);
     expect(payables).toHaveAttribute('aria-expanded', 'false');
-    expect(payables).toHaveTextContent('Payables5');
+    expect(payables).toHaveTextContent('Accounts Payable5');
   });
 
   it('filters the menu by name', async () => {
@@ -224,12 +224,12 @@ describe('menu groups and filter', () => {
     ).toEqual(['Receipts']);
     // A group's own name keeps all its pages.
     await userEvent.clear(within(nav).getByLabelText('Filter menu'));
-    await userEvent.type(within(nav).getByLabelText('Filter menu'), 'procure');
+    await userEvent.type(within(nav).getByLabelText('Filter menu'), 'insight');
     expect(
       within(nav)
         .getAllByRole('link')
         .map((l) => l.textContent),
-    ).toEqual(['Suppliers', 'Purchase orders', 'Receipts']);
+    ).toEqual(['Reports', 'Assistant', 'Audit']);
 
     await userEvent.clear(within(nav).getByLabelText('Filter menu'));
     await userEvent.type(within(nav).getByLabelText('Filter menu'), 'zzz');
