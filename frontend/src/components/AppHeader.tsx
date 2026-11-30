@@ -54,7 +54,7 @@ export function AppHeader({
             </div>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-4">
           <ActorSwitcher />
           <NavLink to="/system-status" className={navClass}>
             System status

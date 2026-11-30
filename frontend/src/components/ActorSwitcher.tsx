@@ -61,8 +61,8 @@ export function ActorSwitcher() {
   };
 
   return (
-    <div className="flex items-center gap-2">
-      <label htmlFor={selectId} className="text-sm text-slate-600">
+    <div className="flex min-w-0 max-w-full items-center gap-2">
+      <label htmlFor={selectId} className="shrink-0 text-sm text-slate-600">
         Acting as
       </label>
       <span
@@ -76,7 +76,7 @@ export function ActorSwitcher() {
         value={actor.id}
         disabled={pending}
         onChange={(event) => void onChange(event.target.value)}
-        className="rounded-lg border border-slate-300 bg-card px-2 py-1 text-sm font-medium text-slate-900 focus-visible:outline-2 focus-visible:outline-brand-700"
+        className="min-w-0 max-w-full truncate rounded-lg border border-slate-300 bg-card px-2 py-1 text-sm font-medium text-slate-900 focus-visible:outline-2 focus-visible:outline-brand-700"
       >
         {availableActors.map((option) => (
           <option key={option.id} value={option.id}>

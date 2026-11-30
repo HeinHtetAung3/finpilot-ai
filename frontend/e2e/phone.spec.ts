@@ -12,24 +12,26 @@ async function expectNoSidewaysScroll(page: Page) {
   );
 }
 
+const PAGES = [
+  '/app/reports',
+  '/app/suppliers',
+  '/app/purchase-orders',
+  '/app/goods-receipts',
+  '/app/invoices',
+  '/app/matching',
+  '/app/exceptions',
+  '/app/approvals',
+  '/app/audit',
+  '/app/extractions',
+  '/app/assistant',
+  '/app/workspace',
+];
+
 test('the main pages fit a phone screen', async ({ page }) => {
   await startDemo(page);
   await expectNoSidewaysScroll(page);
 
-  for (const path of [
-    '/app/reports',
-    '/app/suppliers',
-    '/app/purchase-orders',
-    '/app/goods-receipts',
-    '/app/invoices',
-    '/app/matching',
-    '/app/exceptions',
-    '/app/approvals',
-    '/app/audit',
-    '/app/extractions',
-    '/app/assistant',
-    '/app/workspace',
-  ]) {
+  for (const path of PAGES) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expectNoSidewaysScroll(page);
@@ -40,6 +42,19 @@ test('the main pages fit a phone screen', async ({ page }) => {
   await openTab(page, 'Matching');
   await expect(matchingResult(page)).toContainText('1 discrepancy');
   await expectNoSidewaysScroll(page);
+});
+
+test('the main pages fit a 320 px screen, the narrowest width WCAG reflow asks for', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await startDemo(page);
+  await expectNoSidewaysScroll(page);
+  for (const path of PAGES) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+  }
 });
 
 test('on a phone the menu drawer and the assistant panel work', async ({ page }) => {
