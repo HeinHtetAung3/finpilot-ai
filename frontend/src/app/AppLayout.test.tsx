@@ -93,13 +93,15 @@ describe('workspace navigation', () => {
       'Audit',
       'Settings',
     ]);
-    // The links come in named groups (ui-design §12.5).
+    // Dashboard, Reports and Settings at the top level; the work areas as named groups (ui-design §12.5).
     expect(within(nav).getByRole('list', { name: 'Procurement' })).toHaveTextContent(
       'SuppliersPurchase ordersReceipts',
     );
-    for (const group of ['Overview', 'Payables', 'Insight', 'Workspace']) {
-      expect(within(nav).getByRole('list', { name: group })).toBeInTheDocument();
-    }
+    expect(within(nav).getByRole('list', { name: 'Payables' })).toHaveTextContent(
+      /^InvoicesDocument readingsMatchingExceptions\d*Approvals\d*$/,
+    );
+    expect(within(nav).getByRole('list', { name: 'Insight' })).toHaveTextContent('AssistantAudit');
+    expect(within(nav).queryByRole('list', { name: 'Overview' })).not.toBeInTheDocument();
     expect(
       await within(nav).findByRole('link', { name: 'Exceptions, 2 open' }),
     ).toBeInTheDocument();
@@ -185,6 +187,29 @@ describe('menu groups and filter', () => {
     ).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('shows the total of the counts it hides on a closed group', async () => {
+    mockFetch({
+      '/api/v1/demo/session': { status: 200, body: demoSession(APPROVER) },
+      '/api/v1/exceptions': {
+        status: 200,
+        body: page(Array.from({ length: 2 }, (_, i) => ({ id: `e-${i}` }))),
+      },
+      '/api/v1/approval-requests': {
+        status: 200,
+        body: page(Array.from({ length: 3 }, (_, i) => ({ id: `a-${i}` }))),
+      },
+    });
+    renderApp('/app/audit');
+
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    await within(nav).findByRole('link', { name: 'Approvals, 3 pending' });
+    const payables = within(nav).getByRole('button', { name: 'Payables' });
+    expect(payables).not.toHaveTextContent('5');
+    await userEvent.click(payables);
+    expect(payables).toHaveAttribute('aria-expanded', 'false');
+    expect(payables).toHaveTextContent('Payables5');
+  });
+
   it('filters the menu by name', async () => {
     mockFetch({ '/api/v1/demo/session': { status: 200, body: demoSession() } });
     renderApp('/app/audit');
@@ -197,6 +222,15 @@ describe('menu groups and filter', () => {
         .getAllByRole('link')
         .map((l) => l.textContent),
     ).toEqual(['Receipts']);
+    // A group's own name keeps all its pages.
+    await userEvent.clear(within(nav).getByLabelText('Filter menu'));
+    await userEvent.type(within(nav).getByLabelText('Filter menu'), 'procure');
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['Suppliers', 'Purchase orders', 'Receipts']);
+
     await userEvent.clear(within(nav).getByLabelText('Filter menu'));
     await userEvent.type(within(nav).getByLabelText('Filter menu'), 'zzz');
     expect(within(nav).getByText('No menu item matches “zzz”.')).toBeInTheDocument();

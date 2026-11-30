@@ -308,10 +308,13 @@ wording. Every component is typed, keyboard-usable and has a Vitest test.
 
 ### 12.5 Navigation map
 
-Sidebar groups (desktop; the drawer on phones shows the same groups):
-**Overview** — Dashboard, Reports* · **Procurement** — Suppliers, Purchase orders, Receipts ·
-**Payables** — Invoices, Document readings, Matching, Exceptions, Approvals · **Insight** — Assistant, Audit ·
-**Workspace** — Settings. (*after approval of §12.6.) Every detail page has breadcrumbs back to its list.
+Sidebar under a "Workspace" heading (desktop; the drawer on phones shows the same): **Dashboard** and **Reports**
+at the top level; then the work areas as rows with their own icon that open to show their pages, indented on a guide
+line: **Procurement** — Suppliers, Purchase orders, Receipts · **Payables** — Invoices, Document readings, Matching,
+Exceptions, Approvals · **Insight** — Assistant, Audit; **Settings** last. The current page is a tinted row with an
+accent bar on its left edge; a closed group shows the total of the counts it hides; filtering by a group's name keeps
+all its pages. The tablet icon rail separates the groups with a thin line. Every detail page has breadcrumbs back to
+its list.
 
 ### 12.6 Conflicts with the brief and decisions needed
 

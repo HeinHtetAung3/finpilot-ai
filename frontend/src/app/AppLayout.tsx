@@ -48,7 +48,7 @@ export function AppLayout() {
             {inDemo && (
               <aside
                 className={`sticky top-0 hidden h-screen shrink-0 flex-col overflow-y-auto bg-sidebar py-5 md:flex ${
-                  collapsed ? 'w-[76px] px-3' : 'w-[76px] px-3 lg:w-64 lg:px-4'
+                  collapsed ? 'w-[76px] px-3' : 'w-[76px] px-3 lg:w-68 lg:px-4'
                 }`}
               >
                 <div className={`mb-6 ${collapsed ? 'flex justify-center' : 'px-1'}`}>
