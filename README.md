@@ -4,267 +4,155 @@
 > demonstration of an accounts-payable (AP) workflow. It never executes payments, contacts real suppliers
 > or processes real financial data.
 
-FinPilot AI will demonstrate the AP lifecycle — supplier → purchase order → goods receipt → invoice →
-deterministic three-way matching → exceptions → maker-checker approval → payment-ready status — in an
-isolated per-visitor demo workspace.
+FinPilot AI takes an invoice from a supplier all the way to **payment-ready**, the way a finance team would:
+supplier → purchase order → goods receipt → invoice → **deterministic three-way matching** → exceptions →
+**maker-checker approval** → payment-ready. Every visitor gets a private, temporary workspace with seeded sample
+data and can act as the **AP Clerk**, the **Approver** or the **Finance Manager** to see both sides of each control.
 
-## Status
+**Live demo:** not deployed yet (Render + Neon are prepared; see [deployment](docs/deployment.md)).
 
-**Phase 1 — foundation: complete.**
-**Phase 2 — design: complete.** **Phase 3 — demo security: complete.** **Phase 4 — suppliers: implemented**
-(API and screens; awaiting sign-off): visitors start a private demo without registration and can act
-as the AP Clerk, the Approver or the Finance Manager; every action is audited. No finance features
-exist yet. See the [development roadmap](docs/development-roadmap.md) and the
-[Phase 2 implementation plan](docs/phase-2-implementation-plan.md).
+![Three-way matching: an invoice billing 10 units when only 6 were received is blocked with a plain explanation](docs/images/04-three-way-matching.png)
 
-## Documentation
+## What it shows
 
-- [Project overview](docs/project-overview.md)
-- [Business requirements](docs/business-requirements.md)
-- [Architecture](docs/architecture.md)
-- [Development roadmap](docs/development-roadmap.md)
+| Area | What a visitor can do | What it demonstrates |
+|---|---|---|
+| Demo workspace | Start without registering; switch identity; reset or end the demo | Per-visitor isolation resolved on the server, rotated session and CSRF tokens, expiry and cleanup jobs |
+| Procurement | Suppliers, purchase orders, goods receipts | Optimistic locking, lifecycle rules, no hard deletes, audit trail |
+| Invoices | Enter an invoice, or read a sample PDF and confirm the reading | Validation of lines and totals; a document reader that only *proposes* values |
+| Three-way matching | Run matching; see each line's invoiced / ordered / received / already billed | Deterministic, versioned rules (quantity, price tolerance, totals); exceptions that block submission until the data is fixed |
+| Approvals | Submit as the clerk, decide as someone else | Maker-checker on the server: nobody approves their own submission; decisions need a reason to reject |
+| Work queue | Dashboard and Task list of what is waiting for *you* | One set of stage rules feeds both the counts and the rows |
+| Reports | Headline figures, status, matching, exceptions, approval time, weekly volume, supplier totals | Server-side aggregation; amounts per currency, never added across currencies |
+| Audit | History of every change | Append-only audit written in the same transaction as the change |
+| Assistant | Ask questions about the workspace | Read-only answers; it declines to take actions |
+
+AI never decides anything: matching and approvals are rule-based and made by people. In the public demo the AI
+features run in a free, deterministic demo mode; a Claude-based reader is built in but switched off.
+
+| | |
+|---|---|
+| ![Dashboard](docs/images/02-dashboard.png) | ![Task list](docs/images/03-task-list.png) |
+| ![Approval review](docs/images/05-approval-review.png) | ![Reports](docs/images/06-reports.png) |
+
+More screens: [landing page](docs/images/01-landing.png), [audit history](docs/images/07-audit-history.png).
+Screenshots are retaken from a running demo with `node frontend/scripts/capture-screenshots.mjs`.
+
+## Engineering decisions
+
+- **Modular monolith.** One Spring Boot app with a package per business area (`supplier`, `purchaseorder`,
+  `goodsreceipt`, `invoice`, `matching`, `apexception`, `approval`, `audit`, `dashboard`, `ai`), each split into
+  `api` / `application` / `domain` / `persistence`. No microservices, queues or caches the demo does not need.
+- **Money is exact.** `BigDecimal` with fixed scale and documented rounding; amounts in different currencies are
+  never added together, anywhere.
+- **The workspace comes from the session, never from the client.** Every workspace-owned query filters by the
+  server-resolved workspace; an isolation suite calls every `/api/v1` endpoint from a second workspace and an
+  architecture test fails the build if a repository offers an unscoped lookup.
+- **Security for a public demo.** `__Host-` session cookie (`HttpOnly`, `Secure`, `SameSite=Strict`), session-bound
+  HMAC CSRF tokens rotated on identity switch, deny-by-default routes, role checks on the server, rate limits,
+  upload validation (type sniffing, size, private storage), strict Content Security Policy, RFC 9457 errors without
+  internals. Details: [security design](docs/security-design.md), [security review](docs/security-review.md).
+- **The database enforces the rules too.** Flyway migrations with CHECK constraints and composite foreign keys that
+  keep every relationship inside one workspace; Hibernate only validates the schema.
+- **One origin in production.** One Docker image serves the React app and the API, so the cookie stays first-party
+  and there is no CORS. A start-up check refuses to run without database TLS or the secure cookie.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Browser["React SPA<br/>(TypeScript, TanStack Query)"] -- "same origin: /api, cookie + CSRF header" --> API
+  subgraph App["Spring Boot (one image)"]
+    API["REST API<br/>Spring Security"] --> Modules["Business modules<br/>supplier · PO · receipt · invoice<br/>matching · exceptions · approval · audit"]
+  end
+  Modules -- "JdbcClient / JPA, Flyway" --> DB[("PostgreSQL<br/>one schema, workspace-scoped rows")]
+  Modules -. "optional, off in the demo" .-> AI["Claude API<br/>(document reading)"]
+```
+
+More: [architecture](docs/architecture.md), [database design and ERDs](docs/database-design.md),
+[API design](docs/api-design.md), [business workflows](docs/business-workflows.md).
 
 ## Tech stack
 
 | Layer | Technology |
 |---|---|
 | Backend | Java 21, Spring Boot 4.1.2 (Web MVC, Security, Data JPA, Validation, Actuator), Maven Wrapper |
-| Database | PostgreSQL 18, Flyway migrations, Hibernate `ddl-auto: validate` |
-| Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, React Router 8, TanStack Query 5, React Hook Form 7 + Zod 4 |
-| Quality | JUnit 5, AssertJ, Spring MockMvc, Mockito (mocks the session lookup and services in web-layer tests), Vitest, Testing Library, ESLint, Prettier |
+| Database | PostgreSQL 18, Flyway (14 migrations), Hibernate `ddl-auto: validate` |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4 (light and dark themes), React Router, TanStack Query, React Hook Form + Zod |
+| Tests | JUnit 5, AssertJ, MockMvc, Mockito, integration tests on real PostgreSQL; Vitest + Testing Library; Playwright (desktop and phone) |
+| Delivery | Multi-stage Dockerfile (non-root JRE), GitHub Actions CI, Render Blueprint, Neon PostgreSQL |
+
+## Tests
+
+| Suite | Count (last full run) | What it covers |
+|---|---|---|
+| Backend unit and web-slice tests | 322 | Domain rules, matching, money, security filters, controllers |
+| Backend integration tests (`*IT`) | 398 | Real PostgreSQL: migrations, constraints, every endpoint, cross-workspace isolation, maker-checker, audit, concurrency |
+| Frontend unit tests (Vitest) | 252 | Pages, forms, navigation, accessibility basics, error handling |
+| End-to-end (Playwright) | 16 | The full AP flow in a real browser on desktop and phone sizes, accessibility checks, layout at 1024 px and 320 px |
+
+New tests are checked by breaking the guarded code on purpose and confirming the test fails.
+Progress and verified results are kept in [implementation progress](docs/implementation-progress.md).
+
+## Run it locally (Windows)
+
+Prerequisites: **JDK 21**, **Node.js 24 LTS**, **PostgreSQL 18** on port 5432, **Git**. Maven and Docker are not
+required.
+
+1. **Configuration.** `Copy-Item .env.example .env`, then set `DB_PASSWORD` (12+ characters) and `CSRF_SECRET`
+   (at least 32 random bytes; the backend refuses to start without it). One way to generate it:
+
+   ```powershell
+   $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+   ```
+
+   `.env` is git-ignored; never commit it.
+2. **Databases (once).** Creates only the least-privilege `finpilot_app` role and the `finpilot_dev` and
+   `finpilot_test` databases; it never drops anything. `psql` asks for the PostgreSQL administrator password.
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\db\setup-local-databases.ps1
+   ```
+
+3. **Frontend dependencies:** `cd frontend; npm install`
+4. **Run** in two terminals:
+
+   ```powershell
+   cd backend; .\mvnw.cmd spring-boot:run      # API on http://localhost:8081, migrates finpilot_dev
+   ```
+
+   ```powershell
+   cd frontend; npm run dev                     # app on http://localhost:5173 (proxies /api to 8081)
+   ```
+
+5. Open http://localhost:5173 and choose **Try Interactive Demo**. Use the profile menu (top right) to switch
+   identity or theme, and **End demo** when you are done.
+
+**Tests:**
+
+```powershell
+cd backend; .\mvnw.cmd verify       # unit + integration tests; wipes and re-migrates finpilot_test only
+```
+
+```powershell
+cd frontend; npm run lint; npm run typecheck; npm test; npm run e2e
+```
+
+The integration and end-to-end tests share `finpilot_test`, so run them one after the other, not at the same time.
 
 ## Repository layout
 
 ```text
-backend/                 Spring Boot API (modular monolith, package com.finpilot)
-  src/main/java/com/finpilot/
-    config/              Cross-cutting configuration (UTC Clock, demo settings)
-    security/            Filter chain, session-cookie authentication, HMAC CSRF tokens
-    common/              Error model (RFC 9457 + codes), request ids, rate limiter, sequences, idempotency
-    system/api/          GET /api/v1/system/ping
-    demo/                Demo workspaces, identities, sessions and the synthetic seed framework (demo/seed)
-    supplier/            Supplier management (api / application / domain / persistence / seed)
-  src/main/resources/
-    application.yml      Environment-driven configuration (no secrets)
-    db/migration/        Flyway migrations (V1 workspaces, V2 identities and sessions, V3 audit/sequences/idempotency)
-    audit/               Append-only audit trail service
-  src/test/              Unit/slice tests (*Test) and PostgreSQL integration tests (*IT)
-frontend/                React SPA
-  src/app/               Layout, routes, not-found page
-  src/components/        Header, DEMO banner, connectivity indicator, status badge
-  src/features/session/  Landing page, session provider, route guard, workspace home and settings
-  src/features/suppliers/ Supplier list, detail, create/edit forms, API calls and query hooks
-  src/features/system/   System status page, API calls, status hook
-  src/lib/apiClient.ts   Typed fetch wrapper (timeouts, ApiError / NetworkError)
-  src/types/             API response types
-scripts/db/              One-time local PostgreSQL setup (role + databases)
-docs/                    Product, business and architecture baseline
+backend/     Spring Boot API: one package per business module (api / application / domain / persistence / seed)
+frontend/    React app: features/<area> pages, components/ui shared components, e2e/ Playwright tests
+docs/        Requirements, architecture, database, API, security, UI design, deployment, progress log
+scripts/db/  One-time local PostgreSQL setup
+Dockerfile   Production image (app + API on one origin)
+render.yaml  Render Blueprint
 ```
 
-## Prerequisites (Windows)
+## Documentation
 
-- **JDK 21** (`java -version`)
-- **Node.js 24 LTS** or newer with npm (`node -v`)
-- **PostgreSQL 18** running locally on port **5432** (Windows service `postgresql-x64-18`)
-- **Git**
-
-Maven does not need to be installed — use the Maven Wrapper (`mvnw.cmd`). Docker is not required.
-
-Ports: PostgreSQL `5432`, Spring Boot `8081`, Vite `5173`.
-
-## First-time setup (Windows PowerShell)
-
-### 1. Create your local `.env`
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Edit `.env`:
-
-- `DB_PASSWORD`: a strong, unique value (at least 12 characters).
-- `CSRF_SECRET`: at least 32 random bytes. The backend **refuses to start** without it or with the
-  placeholder. Generate one with:
-
-  ```powershell
-  $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
-  ```
-
-`.env` is git-ignored; never commit it. Both the backend and the database setup script read it.
-
-### 2. Create the database role and databases (once)
-
-This creates **only** the `finpilot_app` role (least privilege: no superuser / createdb / createrole) and
-the `finpilot_dev` and `finpilot_test` databases. It is idempotent and never drops anything.
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\db\setup-local-databases.ps1
-```
-
-`psql` prompts for the **PostgreSQL administrator** (`postgres`) password — type it into the terminal only.
-Options: `-AdminUser <name>`, `-PsqlPath "C:\Program Files\PostgreSQL\18\bin\psql.exe"`.
-
-Verify the app role can connect (prompts for the `DB_PASSWORD` value from `.env`):
-
-```powershell
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -p 5432 -U finpilot_app -d finpilot_dev -c "select current_user, current_database();"
-```
-
-### 3. Install frontend dependencies
-
-```powershell
-cd frontend
-npm install
-```
-
-## Running locally
-
-Use two terminals.
-
-**Terminal 1 — backend (http://localhost:8081):**
-
-```powershell
-cd backend
-.\mvnw.cmd spring-boot:run
-```
-
-On startup Flyway applies any pending migrations to `finpilot_dev`, then Hibernate validates the entity
-mappings against the schema. Look for `Started FinPilotApplication` in the log.
-
-**Terminal 2 — frontend (http://localhost:5173):**
-
-```powershell
-cd frontend
-npm run dev
-```
-
-Open http://localhost:5173 and click **Try the demo**. You land in your private workspace as the AP Clerk;
-use **Acting as** in the header to switch identity, **Suppliers** to browse and manage the seeded vendors,
-and **Settings** to reset or end the demo.
-A background job (every 10 minutes) expires demos after 4 hours and deletes them one hour later. **System status** (`/system-status`) shows whether the
-browser can reach the API and whether the backend (including PostgreSQL) is healthy.
-
-In development the browser only talks to Vite; Vite proxies `/api/*` and `/actuator/health` to
-`http://localhost:8081`, so no CORS configuration is needed.
-
-### Endpoints available so far
-
-| Endpoint | Access | Purpose |
-|---|---|---|
-| `GET /actuator/health` | public | `UP`/`DOWN` incl. database check; details hidden |
-| `GET /actuator/health/liveness`, `/readiness` | public | Probes for deployment platforms |
-| `GET /api/v1/system/ping` | public | API connectivity check (no database access) |
-| `POST /api/v1/demo/sessions` | public | Start a demo: private workspace, 3 identities, HttpOnly session cookie |
-| `GET /api/v1/demo/session` | session | Current identity, available identities, expiry, CSRF token |
-| `PUT /api/v1/demo/session/actor` | session + CSRF | Switch identity (rotates session cookie and CSRF token) |
-| `DELETE /api/v1/demo/session` | session + CSRF | End the demo (workspace is expired and later deleted) |
-| `POST /api/v1/demo/workspace/reset` | session + CSRF | Body `{"confirmation":"RESET"}`: fresh seeded workspace, same identity, rotated cookie (10/h) |
-| `GET /api/v1/suppliers?status=&q=&page=&size=&sort=` | session | Paged supplier list (search code/name; sort `name`, `supplierCode`, `createdAt`) |
-| `POST /api/v1/suppliers` | AP clerk + CSRF | Create (`409 DUPLICATE_SUPPLIER_CODE` if the code exists in your workspace) |
-| `GET /api/v1/suppliers/{id}` | session | Supplier detail |
-| `PUT /api/v1/suppliers/{id}` | AP clerk + CSRF | Update (send the current `version`; stale → `409 VERSION_CONFLICT`) |
-| `POST /api/v1/suppliers/{id}/deactivate`, `/reactivate` | AP clerk + CSRF | Lifecycle (no hard delete) |
-| other `/api/v1/**` | session | 401 without a valid session |
-| anything else | denied | Deny by default |
-
-State-changing requests must send the `X-CSRF-Token` header returned in the session JSON.
-Contracts: [docs/api-design.md](docs/api-design.md). Security model: [docs/security-design.md](docs/security-design.md).
-
-Quick check:
-
-```powershell
-curl.exe http://localhost:8081/actuator/health
-curl.exe http://localhost:5173/api/v1/system/ping
-```
-
-## Tests
-
-### Backend
-
-```powershell
-cd backend
-.\mvnw.cmd test     # fast unit + web-slice tests, no database needed
-.\mvnw.cmd verify   # also runs PostgreSQL integration tests (*IT) against finpilot_test
-```
-
-Integration tests use the **real** local PostgreSQL (no in-memory substitute). Each run **wipes and
-re-migrates** `finpilot_test` from empty; a guard refuses to clean any database whose name does not end
-in `_test`. They cover: all Flyway migrations applied, columns/types, CHECK and composite-FK constraints
-enforced by the database, JPA round trip, full application startup over HTTP, and the demo session lifecycle
-(cookie attributes, hash-only storage, CSRF, identity switching with token rotation, expiry, ending a demo,
-cross-workspace identity switching denied, rate limit and capacity cap), role-based method security,
-append-only and transactional audit, concurrent document numbering and idempotency-key replay.
-An architecture test fails the build if a workspace-owned repository exposes unscoped lookups or an API record
-contains a `workspaceId`.
-
-**Workspace isolation suite** (`com.finpilot.isolation`): every `/api/v1` endpoint is listed in
-`IsolationEndpointCatalog` with attacks by visitor B against visitor A; each attack must return the expected status,
-leak none of A's identifiers and leave A's data byte-for-byte unchanged. A completeness test fails if a new endpoint
-is not catalogued, and a schema test checks every workspace-owned table's foreign keys and indexes in PostgreSQL.
-
-### Frontend
-
-```powershell
-cd frontend
-npm test              # Vitest + Testing Library
-npm run lint          # ESLint
-npm run format:check  # Prettier
-npm run typecheck     # tsc
-npm run build         # production build to dist/
-npm run e2e           # Playwright end-to-end tests (see below)
-```
-
-**End-to-end tests** (`frontend/e2e`, Playwright with Chromium): the full accounts payable flow (blocked invoice →
-receipt → re-match → submit → approve → payment-ready), the approver/clerk split, workspace reset, two visitors who
-never see each other's data, the assistant, the dashboard period, the reports, every main page on a phone-sized
-screen without sideways scrolling, and a structural accessibility check of every screen on desktop and tablet (one
-`h1`, a main landmark, no skipped heading levels, named controls, alt text, unique ids, no sideways scrolling) plus a
-keyboard-only walk with a visible focus on every stop.
-Playwright starts its **own** backend on port 8082 against the disposable `finpilot_test` database and serves a
-**production build** of the frontend (`vite build` into `frontend/dist-e2e`, then `vite preview`) on port 5174, so the
-development servers, `dist` and `finpilot_dev` are not touched. (The Vite dev server, which transforms modules on
-request, occasionally stopped without any message under two test browsers on Windows.) Do not run it while the backend integration
-tests run (they wipe `finpilot_test`), and run only one end-to-end run at a time (two runs fight over the same ports
-and database). First time only: `npx playwright install chromium`.
-
-## Configuration
-
-All configuration comes from environment variables or the git-ignored `.env` file (see
-[.env.example](.env.example)). The backend imports `.env` from the repository root or the current
-directory via `spring.config.import`; real environment variables take precedence.
-
-| Variable | Default | Used by |
-|---|---|---|
-| `DB_HOST` / `DB_PORT` | `localhost` / `5432` | backend, setup script |
-| `DB_NAME` | `finpilot_dev` | backend |
-| `DB_TEST_NAME` | `finpilot_test` | integration tests |
-| `DB_USERNAME` | `finpilot_app` | backend |
-| `DB_PASSWORD` | *(none — required)* | backend, setup script |
-| `SERVER_PORT` | `8081` | backend |
-| `FINPILOT_API_ORIGIN` | `http://localhost:8081` | Vite dev proxy |
-
-## Troubleshooting
-
-- **`password authentication failed for user "finpilot_app"`** — `.env` and the database disagree.
-  Re-run the setup script; it re-applies the password from `.env`.
-- **Port 8081 or 5173 already in use** — find the process with
-  `Get-NetTCPConnection -LocalPort 8081 -State Listen` and stop it, or change `SERVER_PORT` /
-  Vite's `server.port`.
-- **Header shows "API offline"** — the backend is not running or failed to start; check its terminal.
-
-## Security notes
-
-- Deny-by-default Spring Security; only health, ping and "start demo" are public.
-- Demo sessions: opaque 256-bit random token in an `HttpOnly`, `SameSite=Strict` cookie; PostgreSQL stores
-  only its SHA-256 hash. Idle timeout 60 min, absolute lifetime 4 h.
-- The workspace and identity come only from the server-side session — never from request data.
-- CSRF: session-bound HMAC token in `X-CSRF-Token`, held in memory by the SPA (never in storage).
-- Fetch Metadata check: state-changing requests marked `cross-site`/`same-site` by the browser are rejected.
-- Rate limits: starting demos (per client IP), state-changing requests (per session), global workspace cap.
-- Role checks with `@PreAuthorize`; workspace-owned repositories only offer workspace-scoped lookups, enforced
-  by an architecture test.
-- Append-only audit trail (database trigger blocks updates), written in the same transaction as the change.
-- Every response has a server-generated `X-Request-Id`, also in error bodies, audit rows and log lines.
-- No default generated user/password; no form login or HTTP Basic.
-- Error responses are RFC 9457 problem JSON without stack traces or exception messages.
-- Database access uses a dedicated least-privilege role; credentials only in `.env` / environment.
+[Project overview](docs/project-overview.md) · [Business requirements](docs/business-requirements.md) ·
+[Architecture](docs/architecture.md) · [Development roadmap](docs/development-roadmap.md) ·
+[Interview walkthrough](docs/portfolio-walkthrough.md)
