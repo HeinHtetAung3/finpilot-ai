@@ -1,13 +1,16 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { CircleCheck, Clock, FileText, TriangleAlert } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 
 import { EmptyState, ErrorBlock } from '../../components/Feedback';
+import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
 import {
   CardSkeleton,
   type Column,
   CurrencyDisplay,
   DataTable,
   PageHeader,
+  StatCard,
 } from '../../components/ui';
 import { apiGet } from '../../lib/apiClient';
 import { formatDate } from '../../lib/dates';
@@ -17,7 +20,7 @@ import { PeriodSelector } from '../dashboard/PeriodSelector';
 import { DISCREPANCY_INFO } from '../matching/discrepancyLabels';
 import { formatMinutes } from './formatMinutes';
 import { ReportSection } from './ReportSection';
-import { VolumeTable } from './VolumeTable';
+import { WeeklyVolume } from './WeeklyVolume';
 
 /** Reports are always read fresh: every change in the workspace can move them. */
 function useReport(query: string) {
@@ -60,7 +63,7 @@ const SUPPLIER_COLUMNS: Column<Report['suppliers'][number]>[] = [
 /**
  * `/app/reports` (ui-design §12.4 screen 13, D2): figures about the invoices dated in a period, computed by the server
  * from this workspace's records on every visit. Statuses are current; amounts are per currency and never added
- * together. Every part is a table of figures, not a chart. Read-only, no export.
+ * together. Numbers and tables only, no charts: four headline figures, then the detail. Read-only, no export.
  */
 export function ReportsPage() {
   const [params, setParams] = useSearchParams();
@@ -100,19 +103,32 @@ function share(value: number, total: number): string {
   return total === 0 ? '—' : `${Math.round((value / total) * 100)}%`;
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 interface CountRow {
   label: string;
   value: number;
+  /** Pill colour; the label is always spelled out. */
+  tone: StatusTone;
 }
 
-/** Label, count and share of the total: the shape of the status and matching tables. */
+/** Label as a pill, count and share of the total: the shape of the status and matching tables. */
 function countColumns(label: string, total: number): Column<CountRow>[] {
   return [
-    { key: 'label', header: label, cell: (r) => r.label },
+    { key: 'label', header: label, cell: (r) => <StatusBadge tone={r.tone} label={r.label} /> },
     { key: 'invoices', header: 'Invoices', numeric: true, cell: (r) => r.value },
     { key: 'share', header: 'Share', numeric: true, cell: (r) => share(r.value, total) },
   ];
 }
+
+const sum = (rows: { value: number }[]) => rows.reduce((total, row) => total + row.value, 0);
+
+/** The totals row of a count table; the share of a non-empty total is 100% by definition. */
+const countFooter = (total: number) => ({
+  label: 'Total',
+  invoices: total,
+  share: total === 0 ? '—' : '100%',
+});
 
 const TOTAL_COLUMNS: Column<Report['totalsByCurrency'][number]>[] = [
   { key: 'currency', header: 'Currency', cell: (t) => t.currency },
@@ -129,7 +145,12 @@ const TOTAL_COLUMNS: Column<Report['totalsByCurrency'][number]>[] = [
 const EXCEPTION_COLUMNS: Column<Report['exceptionsByReason'][number]>[] = [
   { key: 'reason', header: 'Reason', cell: (e) => DISCREPANCY_INFO[e.code].title },
   { key: 'raised', header: 'Raised', numeric: true, cell: (e) => e.raised },
-  { key: 'open', header: 'Still open', numeric: true, cell: (e) => e.open },
+  {
+    key: 'open',
+    header: 'Still open',
+    numeric: true,
+    cell: (e) => (e.open > 0 ? <span className="font-semibold text-red-700">{e.open}</span> : 0),
+  },
   { key: 'resolved', header: 'Resolved', numeric: true, cell: (e) => e.raised - e.open },
 ];
 
@@ -151,20 +172,23 @@ function Body({
 }) {
   const range = `${formatDate(r.from)} – ${formatDate(r.to)}`;
   const status: CountRow[] = [
-    { label: 'Draft', value: r.status.draft },
-    { label: 'Waiting for approval', value: r.status.pendingApproval },
-    { label: 'Approved', value: r.status.approved },
-    { label: 'Payment-ready', value: r.status.paymentReady },
-    { label: 'Rejected', value: r.status.rejected },
+    { label: 'Draft', value: r.status.draft, tone: 'neutral' },
+    { label: 'Waiting for approval', value: r.status.pendingApproval, tone: 'warn' },
+    { label: 'Approved', value: r.status.approved, tone: 'info' },
+    { label: 'Payment-ready', value: r.status.paymentReady, tone: 'up' },
+    { label: 'Rejected', value: r.status.rejected, tone: 'down' },
   ];
-  const statusTotal = status.reduce((sum, row) => sum + row.value, 0);
+  const statusTotal = sum(status);
   const matching: CountRow[] = [
-    { label: 'Matched', value: r.matching.matched },
-    { label: 'With exceptions', value: r.matching.exception },
-    { label: 'Not yet matched', value: r.matching.notMatched },
+    { label: 'Matched', value: r.matching.matched, tone: 'up' },
+    { label: 'With exceptions', value: r.matching.exception, tone: 'down' },
+    { label: 'Not yet matched', value: r.matching.notMatched, tone: 'warn' },
   ];
-  const matchingTotal = matching.reduce((sum, row) => sum + row.value, 0);
-  const decidedOrBlocked = r.matching.matched + r.matching.exception;
+  const matchingTotal = sum(matching);
+  const judged = r.matching.matched + r.matching.exception;
+  const raised = r.exceptionsByReason.reduce((total, e) => total + e.raised, 0);
+  const open = r.exceptionsByReason.reduce((total, e) => total + e.open, 0);
+  const invoices = r.totalsByCurrency.reduce((total, t) => total + t.invoices, 0);
   const approvals = [
     { label: 'Decided', shown: String(r.approvals.decided) },
     { label: 'Waiting', shown: String(r.approvals.pending) },
@@ -187,36 +211,68 @@ function Body({
         </EmptyState>
       ) : (
         <>
-          <ReportSection
-            title="Totals per currency"
-            note="Every invoice dated in the period, any status; never added across currencies"
-          >
-            <DataTable
-              caption="Totals per currency"
-              columns={TOTAL_COLUMNS}
-              rows={r.totalsByCurrency}
-              rowKey={(t) => t.currency}
-            />
-          </ReportSection>
+          {/* The headline: four figures first, the detail below. Counts only; amounts stay per currency. */}
+          <ul aria-label="Headline figures" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <li>
+              <StatCard
+                label="Invoices"
+                value={invoices}
+                detail={`In ${r.totalsByCurrency.length} ${r.totalsByCurrency.length === 1 ? 'currency' : 'currencies'}, any status`}
+                icon={FileText}
+              />
+            </li>
+            <li>
+              <StatCard
+                label="Matched"
+                value={share(r.matching.matched, judged)}
+                detail={
+                  judged === 0
+                    ? 'Nothing matched or blocked yet'
+                    : `${r.matching.matched} of the ${judged} invoices matching has judged`
+                }
+                icon={CircleCheck}
+                tone="success"
+              />
+            </li>
+            <li>
+              <StatCard
+                label="Open exceptions"
+                value={open}
+                detail={`Of ${plural(raised, 'exception')} raised`}
+                icon={TriangleAlert}
+                tone={open > 0 ? 'danger' : 'neutral'}
+              />
+            </li>
+            <li>
+              <StatCard
+                label="Average approval time"
+                value={minutes(r.approvals.averageMinutes)}
+                detail={`${r.approvals.decided} decided, ${r.approvals.pending} waiting`}
+                icon={Clock}
+                tone="info"
+              />
+            </li>
+          </ul>
 
           <div className="grid gap-8 lg:grid-cols-2">
             <ReportSection
               title="Invoice status"
-              note={`Current status of the ${statusTotal} invoice${statusTotal === 1 ? '' : 's'}`}
+              note={`Current status of the ${plural(statusTotal, 'invoice')}`}
             >
               <DataTable
                 caption="Invoice status"
                 columns={countColumns('Status', statusTotal)}
                 rows={status}
                 rowKey={(row) => row.label}
+                footer={countFooter(statusTotal)}
               />
             </ReportSection>
             <ReportSection
               title="Three-way matching"
               note={
-                decidedOrBlocked === 0
+                judged === 0
                   ? 'Nothing matched or blocked yet'
-                  : `${share(r.matching.matched, decidedOrBlocked)} matched of the invoices matching has judged`
+                  : `${share(r.matching.matched, judged)} matched of the invoices matching has judged`
               }
             >
               <DataTable
@@ -224,6 +280,7 @@ function Body({
                 columns={countColumns('Result', matchingTotal)}
                 rows={matching}
                 rowKey={(row) => row.label}
+                footer={countFooter(matchingTotal)}
               />
             </ReportSection>
             <ReportSection
@@ -235,6 +292,7 @@ function Body({
                 columns={EXCEPTION_COLUMNS}
                 rows={r.exceptionsByReason}
                 rowKey={(e) => e.code}
+                footer={{ reason: 'Total', raised, open, resolved: raised - open }}
                 empty={
                   <p className="text-sm text-ink-muted">
                     No exceptions were raised for these invoices.
@@ -252,9 +310,20 @@ function Body({
             </ReportSection>
           </div>
 
-          {/* Two columns only: half width, like the tables above it. */}
+          <WeeklyVolume query={query} />
+
           <div className="grid gap-8 lg:grid-cols-2">
-            <VolumeTable query={query} />
+            <ReportSection
+              title="Totals per currency"
+              note="Every invoice in the period, any status; no grand total, because currencies are never added together"
+            >
+              <DataTable
+                caption="Totals per currency"
+                columns={TOTAL_COLUMNS}
+                rows={r.totalsByCurrency}
+                rowKey={(t) => t.currency}
+              />
+            </ReportSection>
           </div>
 
           <ReportSection

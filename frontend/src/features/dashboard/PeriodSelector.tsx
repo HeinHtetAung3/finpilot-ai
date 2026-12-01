@@ -1,6 +1,6 @@
 import { PERIODS, type PeriodKey } from './period';
 
-/** The 4/8/13/26-week presets as a group of toggle buttons (dashboard and reports). */
+/** The 4/8/13/26-week presets as a segmented control of toggle buttons (reports). */
 export function PeriodSelector({
   period,
   onPeriod,
@@ -9,17 +9,21 @@ export function PeriodSelector({
   onPeriod: (key: PeriodKey) => void;
 }) {
   return (
-    <div role="group" aria-label="Period" className="inline-flex rounded-lg bg-page p-0.5">
+    <div
+      role="group"
+      aria-label="Period"
+      className="inline-flex rounded-xl border border-line bg-card p-1 shadow-sm"
+    >
       {PERIODS.map((p) => (
         <button
           key={p.key}
           type="button"
           aria-pressed={period === p.key}
           onClick={() => onPeriod(p.key)}
-          className={`rounded-md px-2.5 py-1 text-xs font-medium focus-visible:outline-2 focus-visible:outline-brand-600 ${
+          className={`rounded-lg px-2 py-1.5 text-xs font-medium sm:px-3 sm:text-sm whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
             period === p.key
-              ? 'bg-card text-link shadow-sm ring-1 ring-line'
-              : 'text-ink-muted hover:text-ink'
+              ? 'bg-brand-600 text-white shadow-sm'
+              : 'text-ink-muted hover:bg-page hover:text-ink'
           }`}
         >
           {p.label}

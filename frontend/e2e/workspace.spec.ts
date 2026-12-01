@@ -100,9 +100,9 @@ test('the report period changes the invoice-date figures and the weekly volume',
   await startDemo(page);
   await page.goto('/app/reports');
   // The seed dates its 7 invoices within the last 8 weeks (the default period).
-  await expect(page.getByText('7 invoices by invoice date, any status')).toBeVisible();
-  const weeks = page.getByRole('table', { name: 'Invoices per week' }).getByRole('row');
-  await expect(weeks).toHaveCount(1 + 8); // header and one row per week
+  await expect(page.getByText(/^7 invoices by invoice date, any status/)).toBeVisible();
+  const weeks = page.getByRole('list', { name: 'Invoices per week' }).getByRole('listitem');
+  await expect(weeks).toHaveCount(8);
 
   await page.getByRole('button', { name: '26 weeks' }).click();
   await expect(page).toHaveURL(/\?period=26w$/);
@@ -110,8 +110,8 @@ test('the report period changes the invoice-date figures and the weekly volume',
     'aria-pressed',
     'true',
   );
-  await expect(weeks).toHaveCount(1 + 26);
-  await expect(page.getByText('7 invoices by invoice date, any status')).toBeVisible();
+  await expect(weeks).toHaveCount(26);
+  await expect(page.getByText(/^7 invoices by invoice date, any status/)).toBeVisible();
   await expect(
     page.getByRole('table', { name: 'Totals per currency' }).getByRole('row'),
   ).toHaveCount(1 + 3);

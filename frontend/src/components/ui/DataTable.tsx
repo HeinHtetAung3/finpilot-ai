@@ -20,6 +20,7 @@ export function DataTable<T>({
   rowKey,
   empty,
   busy = false,
+  footer,
 }: {
   caption: string;
   columns: Column<T>[];
@@ -27,6 +28,8 @@ export function DataTable<T>({
   rowKey: (row: T) => string;
   empty?: ReactNode;
   busy?: boolean;
+  /** A totals row under the rows, by column key; columns without a value stay empty. */
+  footer?: Partial<Record<string, ReactNode>>;
 }) {
   if (rows.length === 0 && empty) return <>{empty}</>;
   return (
@@ -62,6 +65,21 @@ export function DataTable<T>({
             </tr>
           ))}
         </tbody>
+        {footer && (
+          <tfoot className="border-t-2 border-line bg-page font-semibold">
+            <tr>
+              {columns.map((c) => (
+                <td
+                  key={c.key}
+                  data-label={c.header}
+                  className={`px-4 py-3 text-ink ${c.numeric ? 'text-right tabular-nums' : ''}`}
+                >
+                  <div className="min-w-0">{footer[c.key]}</div>
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );

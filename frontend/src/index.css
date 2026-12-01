@@ -211,6 +211,7 @@
   }
   .stack-table,
   .stack-table tbody,
+  .stack-table tfoot,
   .stack-table tr {
     display: block;
     width: 100%;

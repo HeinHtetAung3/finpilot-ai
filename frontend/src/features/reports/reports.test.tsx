@@ -41,7 +41,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** The cell texts of a report table, row by row (header row left out). */
+/** The cell texts of a report table, row by row (header row left out, totals row included). */
 function rowsOf(caption: string): string[][] {
   const table = screen.getByRole('table', { name: caption });
   return within(table)
@@ -65,6 +65,16 @@ describe('reports', () => {
     expect(await screen.findByTestId('report-range')).toHaveTextContent(
       'Oct 5, 2026 – Nov 28, 2026',
     );
+    // The headline: four counts first, never an amount added across currencies.
+    const headline = within(screen.getByRole('list', { name: 'Headline figures' })).getAllByRole(
+      'listitem',
+    );
+    expect(headline.map((tile) => tile.textContent)).toEqual([
+      'Invoices3In 2 currencies, any status',
+      'Matched71%5 of the 7 invoices matching has judged',
+      'Open exceptions2Of 3 exceptions raised',
+      'Average approval time2 h 5 min2 decided, 2 waiting',
+    ]);
     expect(rowsOf('Totals per currency')).toEqual([
       ['EUR', '1', '€2,142.00'],
       ['GBP', '2', '£742.80'],
@@ -77,16 +87,19 @@ describe('reports', () => {
       ['Approved', '0', '0%'],
       ['Payment-ready', '1', '14%'],
       ['Rejected', '1', '14%'],
+      ['Total', '7', '100%'],
     ]);
     expect(screen.getByText('71% matched of the invoices matching has judged')).toBeInTheDocument();
     expect(rowsOf('Three-way matching')).toEqual([
       ['Matched', '5', '71%'],
       ['With exceptions', '2', '29%'],
       ['Not yet matched', '0', '0%'],
+      ['Total', '7', '100%'],
     ]);
     expect(rowsOf('Exceptions by reason')).toEqual([
       ['Billed more than received', '2', '1', '1'],
       [expect.any(String), '1', '1', '0'],
+      ['Total', '3', '2', '1'],
     ]);
     expect(rowsOf('Approval time')).toEqual([
       ['Decided', '2'],
@@ -94,6 +107,11 @@ describe('reports', () => {
       ['Average time', '2 h 5 min'],
       ['Longest time', '2 days 2 h'],
     ]);
+    // Each status is a labelled pill, never colour alone.
+    const rejected = within(screen.getByRole('table', { name: 'Invoice status' })).getByText(
+      'Rejected',
+    );
+    expect(rejected.closest('span')).toHaveClass('bg-rose-50');
     // A report of figures, not charts.
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     const suppliers = screen.getByRole('table', { name: 'Amount invoiced per supplier' });
@@ -164,14 +182,21 @@ describe('reports: weekly volume', () => {
     });
     renderApp('/app/reports');
 
-    await screen.findByRole('table', { name: 'Invoices per week' });
-    expect(screen.getByText('4 invoices by invoice date, any status')).toBeInTheDocument();
-    expect(rowsOf('Invoices per week')).toEqual([
-      ['Nov 2, 2026', '0'],
-      ['Nov 9, 2026', '0'],
-      ['Nov 16, 2026', '3'],
-      ['Nov 23, 2026', '1'],
+    const weeks = await screen.findByRole('list', { name: 'Invoices per week' });
+    expect(
+      screen.getByText('4 invoices by invoice date, any status; weeks start on Monday'),
+    ).toBeInTheDocument();
+    expect(
+      within(weeks)
+        .getAllByRole('listitem')
+        .map((week) => week.getAttribute('aria-label')),
+    ).toEqual([
+      'Week of Nov 2, 2026: 0 invoices',
+      'Week of Nov 9, 2026: 0 invoices',
+      'Week of Nov 16, 2026: 3 invoices',
+      'Week of Nov 23, 2026: 1 invoice',
     ]);
+    expect(within(weeks).getAllByRole('listitem')[2]).toHaveTextContent('Nov 163');
   });
 });
 

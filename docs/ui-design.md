@@ -285,7 +285,7 @@ wording. Every component is typed, keyboard-usable and has a Vitest test.
 | `CurrencyDisplay`, `DateDisplay` | **New** wrappers over `formatMoney` and one date/time format (relative "2 h ago" with the exact time in a tooltip and `<time>`) | |
 | `ToastNotifications` | **New**, no library: polite live region, auto-dismiss, success messages after create/save/submit/decide/reset | |
 | `ActivityTimeline` | **New**; used by audit, invoice audit trail, exception and approval history, dashboard activity | |
-| Charts | None since 2026-12-01: on request, Reports shows every figure as a table (no chart library either) | — |
+| Charts | None since 2026-12-01: on request, Reports shows numbers and tables only (headline figures, pill-labelled count tables with totals rows, week tiles); no chart library either | — |
 
 ### 12.4 Screens: existing vs. missing
 
