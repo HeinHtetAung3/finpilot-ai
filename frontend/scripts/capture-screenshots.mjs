@@ -1,7 +1,8 @@
 // Portfolio screenshots of the running demo (synthetic data only), saved to docs/images.
 // Start the backend and the frontend first, then from frontend/:
-//   node scripts/capture-screenshots.mjs [baseUrl]      (default http://localhost:5173)
-// It starts its own demo (a fresh seeded workspace) and ends it afterwards.
+//   node scripts/capture-screenshots.mjs [baseUrl] [dark|light]   (defaults: http://localhost:5173, dark)
+// It starts its own demo (a fresh seeded workspace) and ends it afterwards. The theme follows the browser's colour
+// scheme, as a first visit does (no stored choice).
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,13 +10,14 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
 const base = process.argv[2] ?? 'http://localhost:5173';
+const theme = process.argv[3] === 'light' ? 'light' : 'dark';
 const out = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/images');
 mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch();
 const page = await browser.newPage({
   viewport: { width: 1440, height: 900 },
-  colorScheme: 'light',
+  colorScheme: theme,
 });
 
 async function shot(name) {

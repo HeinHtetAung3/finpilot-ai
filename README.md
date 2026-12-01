@@ -36,7 +36,8 @@ features run in a free, deterministic demo mode; a Claude-based reader is built 
 | ![Approval review](docs/images/05-approval-review.png) | ![Reports](docs/images/06-reports.png) |
 
 More screens: [landing page](docs/images/01-landing.png), [audit history](docs/images/07-audit-history.png).
-Screenshots are retaken from a running demo with `node frontend/scripts/capture-screenshots.mjs`.
+Screenshots show the dark theme (the app also has a light one) and are retaken from a running demo with
+`node frontend/scripts/capture-screenshots.mjs` (add `http://localhost:5173 light` for the light theme).
 
 ## Engineering decisions
 
