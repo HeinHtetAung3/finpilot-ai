@@ -58,7 +58,7 @@ test('blocked invoice → receipt → re-match → submit → approve → paymen
     .getByRole('link', { name: /Open the approval request/ })
     .first()
     .click();
-  await page.getByRole('button', { name: 'Approve' }).click();
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toContainText('Approve AP-000002 for €2,142.00?');
   await confirmAction(page);
   await expect(page.getByText(/Approved by Sam Rivera/)).toBeVisible();

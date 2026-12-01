@@ -2,9 +2,9 @@ import { Menu, X } from 'lucide-react';
 import { NavLink } from 'react-router';
 
 import { useSession } from '../features/session/SessionContext';
-import { ActorSwitcher } from './ActorSwitcher';
 import { Brand } from './Brand';
 import { ConnectivityIndicator } from './ConnectivityIndicator';
+import { ProfileMenu } from './ProfileMenu';
 import { ThemeToggle } from './ThemeToggle';
 import { WorkspaceIndicator } from './WorkspaceIndicator';
 
@@ -12,7 +12,8 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
   `text-sm font-medium ${isActive ? 'text-link' : 'text-slate-600 hover:text-slate-900'}`;
 
 /**
- * The top bar: identity, system status and connectivity. Inside a demo the brand sits in the navy sidebar on wide
+ * The top bar: connectivity and, inside a demo, the profile menu (identity, appearance, settings, end demo); before a
+ * demo, the System status link and the theme button. Inside a demo the brand sits in the navy sidebar on wide
  * screens, so here it shows only on phones (next to the menu button) and before a demo starts.
  */
 export function AppHeader({
@@ -54,13 +55,14 @@ export function AppHeader({
             </div>
           )}
         </div>
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-4">
-          <ActorSwitcher />
-          <NavLink to="/system-status" className={navClass}>
-            System status
-          </NavLink>
+        <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-4">
+          {!inDemo && (
+            <NavLink to="/system-status" className={navClass}>
+              System status
+            </NavLink>
+          )}
           <ConnectivityIndicator />
-          <ThemeToggle />
+          {inDemo ? <ProfileMenu /> : <ThemeToggle />}
         </div>
       </div>
     </header>

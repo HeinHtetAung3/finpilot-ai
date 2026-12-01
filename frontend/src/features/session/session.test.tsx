@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,6 +6,7 @@ import { mockFetch, requestHeaders } from '../../test/fetchMock';
 import { renderApp } from '../../test/renderApp';
 import { APPROVER, demoSession, NO_SESSION } from '../../test/sessionFixtures';
 import { answerConfirm } from '../../test/confirm';
+import { chooseIdentity, openProfile, profileButton } from '../../test/profile';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -22,7 +23,7 @@ describe('demo session flow', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Try Interactive Demo' }));
 
     expect(await screen.findByText(/What is waiting for Jordan Lee /)).toBeInTheDocument();
-    expect(screen.getByLabelText('Acting as')).toHaveDisplayValue('Jordan Lee — AP Clerk');
+    expect(await profileButton('Jordan Lee, AP Clerk')).toBeInTheDocument();
     // Starting a demo needs no CSRF token (there is no session yet).
     const startCall = fetchMock.mock.calls.findIndex(([, init]) => init?.method === 'POST');
     expect(requestHeaders(fetchMock, startCall)['X-CSRF-Token']).toBeUndefined();
@@ -56,13 +57,13 @@ describe('demo session flow', () => {
     });
     renderApp('/app');
 
-    const select = await screen.findByLabelText('Acting as');
-    await userEvent.selectOptions(select, APPROVER.id);
+    await chooseIdentity('Sam Rivera');
     expect(await answerConfirm(true)).toContain(
       "Switch to Sam Rivera (Approver)?You'll see approval actions instead of clerk actions.",
     );
 
     expect(await screen.findByText(/What is waiting for Sam Rivera /)).toBeInTheDocument();
+    expect(await profileButton('Sam Rivera, Approver')).toBeInTheDocument();
     const putCall = fetchMock.mock.calls.findIndex(([, init]) => init?.method === 'PUT');
     expect(requestHeaders(fetchMock, putCall)['X-CSRF-Token']).toBe('csrf-clerk');
     expect(JSON.parse(fetchMock.mock.calls[putCall][1]?.body as string)).toEqual({
@@ -147,8 +148,8 @@ describe('a demo that ends while it is used', () => {
   });
 });
 
-describe('identity switcher', () => {
-  it('shows the identity colour next to the title and switches nothing when the confirmation is cancelled', async () => {
+describe('profile menu', () => {
+  it('shows the identity colour and switches nothing when the confirmation is cancelled', async () => {
     const fetchMock = mockFetch({
       'GET /api/v1/demo/session': { status: 200, body: demoSession() },
       'PUT /api/v1/demo/session/actor': {
@@ -157,14 +158,19 @@ describe('identity switcher', () => {
       },
     });
     renderApp('/app');
-    const select = await screen.findByLabelText('Acting as');
-    expect(screen.getByTestId('identity-colour')).toHaveClass('bg-teal-500');
+    await profileButton('Jordan Lee, AP Clerk');
+    expect(screen.getByTestId('identity-colour')).toHaveClass('bg-teal-600');
     expect(screen.getByTestId('identity-colour')).toHaveAttribute('title', 'clerk');
+    expect(screen.getByTestId('identity-colour')).toHaveTextContent('JL');
 
-    await userEvent.selectOptions(select, APPROVER.id);
+    await chooseIdentity('Sam Rivera');
+    // The panel closes for the confirmation, which is a modal of its own.
+    expect(screen.queryByRole('dialog', { name: 'Profile and settings' })).not.toBeInTheDocument();
     await answerConfirm(false);
 
-    expect(select).toHaveDisplayValue('Jordan Lee — AP Clerk');
+    const panel = await openProfile();
+    expect(within(panel).getByRole('radio', { name: /^Jordan Lee,/ })).toBeChecked();
+    expect(within(panel).getByRole('radio', { name: /^Sam Rivera,/ })).not.toBeChecked();
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
   });
 
@@ -172,7 +178,44 @@ describe('identity switcher', () => {
     mockFetch({ 'GET /api/v1/demo/session': { status: 200, body: demoSession(APPROVER) } });
     renderApp('/app');
 
-    await screen.findByLabelText('Acting as');
+    await profileButton('Sam Rivera, Approver');
     expect(screen.getByTestId('identity-colour')).toHaveClass('bg-violet-600');
+  });
+
+  it('closes on Escape with focus back on the button, and when a page is opened from it', async () => {
+    mockFetch({ 'GET /api/v1/demo/session': { status: 200, body: demoSession() } });
+    const { router } = renderApp('/app');
+
+    // Focus inside the panel, as after tabbing to one of its choices.
+    within(await openProfile())
+      .getByRole('link', { name: 'Workspace settings' })
+      .focus();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Profile and settings' })).not.toBeInTheDocument();
+    expect(await profileButton()).toHaveFocus();
+
+    const panel = await openProfile();
+    await userEvent.click(within(panel).getByRole('link', { name: 'Workspace settings' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/workspace'));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Profile and settings' }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it('ends the demo from the menu after the same confirmation', async () => {
+    mockFetch({
+      'GET /api/v1/demo/session': { status: 200, body: demoSession() },
+      'DELETE /api/v1/demo/session': { status: 204 },
+    });
+    const { router } = renderApp('/app');
+
+    const panel = await openProfile();
+    await userEvent.click(within(panel).getByRole('button', { name: /^End demo/ }));
+    expect(await answerConfirm(true)).toContain('End the demo?');
+
+    expect(await screen.findByText(/Demo ended/)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
   });
 });

@@ -1,26 +1,12 @@
-import { useNavigate } from 'react-router';
-
 import { useSession } from '../features/session/SessionContext';
-import { useConfirm, useToast } from './ui';
-import { END_DEMO } from '../features/session/endDemo';
+import { useToast } from './ui';
+import { useEndDemo } from '../features/session/endDemo';
 
 /** Always-visible notice that this is a demonstration with synthetic data (BR-15, ADR-005). */
 export function DemoBanner() {
-  const { state, end } = useSession();
-  const navigate = useNavigate();
-  const confirm = useConfirm();
+  const { state } = useSession();
   const toast = useToast();
-
-  const onEnd = async () => {
-    if (!(await confirm(END_DEMO))) return;
-    try {
-      await end();
-      navigate('/');
-    } catch {
-      // A 401 already returns the visitor to the landing page via the session guard.
-      toast.error('The demo could not be ended. Please try again.');
-    }
-  };
+  const onEnd = useEndDemo(() => toast.error('The demo could not be ended. Please try again.'));
 
   return (
     <div role="note" aria-label="Demo environment" className="bg-amber-400 text-amber-950">

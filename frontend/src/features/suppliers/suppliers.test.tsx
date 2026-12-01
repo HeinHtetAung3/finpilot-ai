@@ -7,6 +7,7 @@ import { renderApp } from '../../test/renderApp';
 import { APPROVER, demoSession } from '../../test/sessionFixtures';
 import { ORBIT, page, supplier } from '../../test/supplierFixtures';
 import { answerConfirm } from '../../test/confirm';
+import { chooseIdentity } from '../../test/profile';
 
 const HARBOR = supplier();
 const SESSION = { 'GET /api/v1/demo/session': { status: 200, body: demoSession() } };
@@ -114,7 +115,7 @@ describe('supplier list', () => {
     await screen.findByRole('table', { name: 'Suppliers' });
     expect(screen.getByRole('link', { name: 'New supplier' })).toBeInTheDocument();
 
-    await userEvent.selectOptions(screen.getByLabelText('Acting as'), APPROVER.id);
+    await chooseIdentity(APPROVER.displayName);
     await answerConfirm(true);
 
     await waitFor(() =>

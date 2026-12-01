@@ -11,6 +11,7 @@ import type { Invoice } from '../../types/invoice';
 import type { MatchingResult } from '../../types/matching';
 import type { DemoActor } from '../../types/session';
 import { answerConfirm } from '../../test/confirm';
+import { chooseIdentity } from '../../test/profile';
 
 const HARBOR = supplier();
 const actorRef = (a: DemoActor) => ({ id: a.id, displayName: a.displayName, title: a.title });
@@ -382,7 +383,7 @@ describe('approval request', () => {
     await answerConfirm(true);
     await screen.findByRole('alert');
     routes[URL] = ok(detail({ submittedBy: actorRef(MANAGER) }));
-    await userEvent.selectOptions(screen.getByLabelText('Acting as'), APPROVER.id);
+    await chooseIdentity(APPROVER.displayName);
     await answerConfirm(true);
 
     await waitFor(() =>

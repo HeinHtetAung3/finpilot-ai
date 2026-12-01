@@ -1,12 +1,10 @@
 import { useId, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
 
 import { ApiError } from '../../lib/apiClient';
 import { formatTimeRemaining } from '../../lib/timeRemaining';
 import { useNow } from '../../lib/useNow';
 import { useSession } from './SessionContext';
-import { useConfirm } from '../../components/ui';
-import { END_DEMO } from './endDemo';
+import { useEndDemo } from './endDemo';
 import { PageHeader } from '../../components/ui';
 import { DemoLimitations, WorkspaceAiUsage } from './WorkspaceAiUsage';
 
@@ -24,14 +22,15 @@ function resetErrorMessage(error: unknown): string {
  * The server enforces everything (confirmation word, CSRF, rate limit); this page makes the consequences clear.
  */
 export function WorkspaceSettingsPage() {
-  const { state, reset, end } = useSession();
-  const confirm = useConfirm();
-  const navigate = useNavigate();
+  const { state, reset } = useSession();
   const now = useNow();
   const inputId = useId();
   const [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string }>();
+  const onEnd = useEndDemo(() =>
+    setMessage({ kind: 'error', text: 'The demo could not be ended. Please try again.' }),
+  );
 
   if (state.status !== 'active') return null;
   const { actor, workspace } = state.session;
@@ -53,16 +52,6 @@ export function WorkspaceSettingsPage() {
       setMessage({ kind: 'error', text: resetErrorMessage(error) });
     } finally {
       setBusy(false);
-    }
-  };
-
-  const onEnd = async () => {
-    if (!(await confirm(END_DEMO))) return;
-    try {
-      await end();
-      navigate('/');
-    } catch {
-      setMessage({ kind: 'error', text: 'The demo could not be ended. Please try again.' });
     }
   };
 

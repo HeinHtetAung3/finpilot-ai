@@ -5,13 +5,24 @@ export async function startDemo(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Try Interactive Demo' }).click();
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByLabel('Acting as')).toBeVisible();
+  await expect(profileButton(page)).toBeVisible();
+}
+
+/** The profile button in the top bar; its name says who the visitor is acting as. */
+export function profileButton(page: Page) {
+  return page.getByRole('button', { name: /^Acting as .*Profile and settings$/ });
 }
 
 export async function actAs(page: Page, who: 'Jordan Lee — AP Clerk' | 'Sam Rivera — Approver') {
-  await page.getByLabel('Acting as').selectOption({ label: who });
+  const name = who.replace(' — ', ', ');
+  await profileButton(page).click();
+  // The row, not the radio: the choice stays on the current identity until the confirmation is answered.
+  const panel = page.getByRole('dialog', { name: 'Profile and settings' });
+  await panel.locator('label', { has: page.getByRole('radio', { name }) }).click();
   await confirmAction(page);
-  await expect(page.getByLabel('Acting as').locator('option:checked')).toHaveText(who);
+  await expect(
+    page.getByRole('button', { name: `Acting as ${name}. Profile and settings` }),
+  ).toBeVisible();
 }
 
 /** Answers the app's confirmation dialog with its action button (never Cancel). */

@@ -62,7 +62,7 @@ A `RequireSession` layout route calls `GET /demo/session` once. A `401` sends th
 ┌───────────────────────────────────────────────────────────────────────────────┐
 │ [DEMO] Synthetic data only — no real payments.  Expires in 3h 42m  [Reset] [End]│  ← DemoBanner
 ├───────────────────────────────────────────────────────────────────────────────┤
-│ FinPilot AI          Acting as: ● Jordan Lee — AP Clerk  [Switch to Approver ▾]│  ← AppHeader + ActorSwitcher
+│ Demo workspace                              ● API connected   (JL) Jordan Lee ▾│  ← AppHeader + ProfileMenu
 ├──────────────┬────────────────────────────────────────────────────────────────┤
 │ Dashboard    │  Page title                               [Primary action]     │
 │ Suppliers    │  Filters / tabs                                                │
@@ -78,7 +78,7 @@ A `RequireSession` layout route calls `GET /demo/session` once. A `401` sends th
 
 - **Desktop:** fixed sidebar. **Mobile (< 768 px):** the sidebar becomes a drawer, tables become stacked cards, and primary actions stay at the bottom.
 - **Identity indicator:** a colour-coded badge (clerk teal, approver violet, manager amber) with name and title spelled out in text, so colour is never the only signal.
-- **ActorSwitcher:** a menu listing the three identities with their roles, and a confirmation: "Switch to Sam Rivera (Approver)? You'll see approval actions instead of clerk actions." On success the query cache is cleared and the current page is kept.
+- **ProfileMenu** (top right, replaced the `ActorSwitcher` select on request, 2026-12-01): a button with the identity's initials in its colour, plus name and title from `sm` up (phones show the initials; the button's accessible name always says "Acting as Jordan Lee, AP Clerk"). Its panel holds, in order: the identity and workspace time left; **Act as**, the three identities as radio choices, each switch with a confirmation: "Switch to Sam Rivera (Approver)? You'll see approval actions instead of clerk actions." (on success the query cache is cleared and the current page is kept); **Appearance** System / Dark / Light; Workspace settings and System status links; **End demo** with the same confirmation as the banner. It closes on Escape (focus back on the button), a click outside or any page change. Before a demo the header keeps the System status link and the Sun/Moon theme button.
 
 ---
 
@@ -235,8 +235,8 @@ built until it is approved**; the existing business rules (§4.1, §5, business-
 | Area | State |
 |---|---|
 | Stack | React 19, TypeScript, Vite 8, Tailwind 4, React Router (data router, per-feature lazy chunks), TanStack Query, React Hook Form + Zod, Vitest, Playwright. Approved UI dependencies: `lucide-react` 1.72.0, `@fontsource-variable/inter` 5.3.0. No component library. |
-| Shell | Navy sidebar with icons and counts (`AppNav`), phone drawer, top bar with identity switcher and API status (`AppHeader`), demo banner, assistant panel on every page, skip link, page titles. Sidebar is fixed from `md` up; it does not collapse on tablets. |
-| Shared components | `Brand`, `AppNav`, `AppHeader`, `ActorSwitcher`, `ConnectivityIndicator`, `DemoBanner`, `DocumentPreview`, `Feedback` (`LoadingBlock`, `ErrorBlock`, `EmptyState`, `ReadOnlyNotice`), `FormField`, `StatusBadge`, `Tabs`, dashboard `BarChart`/`Donut`. |
+| Shell | Navy sidebar with icons and counts (`AppNav`), phone drawer, top bar with API status and the profile menu (`AppHeader`, `ProfileMenu`), demo banner, assistant panel on every page, skip link, page titles. Sidebar is fixed from `md` up; it does not collapse on tablets. |
+| Shared components | `Brand`, `AppNav`, `AppHeader`, `ProfileMenu`, `ConnectivityIndicator`, `DemoBanner`, `DocumentPreview`, `Feedback` (`LoadingBlock`, `ErrorBlock`, `EmptyState`, `ReadOnlyNotice`), `FormField`, `StatusBadge`, `Tabs`, dashboard `BarChart`/`Donut`. |
 | Repeated patterns that should be components | Page headers (every page), pagination (8 copies), search + filter forms (5), data tables with phone cards (6), `window.confirm` for destructive actions (9 places), dates formatted ad hoc (26 `toLocale…` calls), success messages written inline (no toasts), "← Back" links instead of breadcrumbs. |
 | API clients | Session, system, suppliers, purchase orders, goods receipts, invoices (+ documents), matching (+ explanation), exceptions, approvals, audit, extractions, assistant, dashboard. |
 | Screens | All 14 screens of the brief exist except **Reports & analytics**. Details per screen in §12.4. |
@@ -272,7 +272,7 @@ wording. Every component is typed, keyboard-usable and has a Vitest test.
 | `AppSidebar` | Exists as `AppNav` + layout; **add** collapse to an icon rail on tablets (`md`–`lg`), state remembered per browser | |
 | `AppHeader` | Exists; **add** breadcrumbs slot and the workspace indicator | |
 | `DemoWorkspaceSelector` | **New, as an indicator, not a selector**: a visitor owns exactly one workspace (security-design §9). Shows the synthetic workspace label, seed version and time left, links to Settings | Deviation from the brief, see §12.6 |
-| `DemoRoleSelector` | Exists as `ActorSwitcher` (identity colour + confirmation) | Restyle only |
+| `DemoRoleSelector` | Exists as the Act as choices in `ProfileMenu` (identity colour + confirmation) | Restyle only |
 | `PageHeader`, `Breadcrumbs` | **New**; replace per-page headers and "← Back" links | |
 | `StatCard` | Exists inside the dashboard; **extract** for dashboard, matching, reports | |
 | `StatusBadge` | Exists; **move** to tokens | |
@@ -452,7 +452,8 @@ FinPilot AI name and logo stay; only the layout and style were taken from the re
 
 - **R1 Themes:** `.dark` on `<html>` (Tailwind `@custom-variant dark`), set before the first paint by
   `public/theme-init.js` (a file: the CSP forbids inline scripts) and kept in sync by `lib/theme.ts`; a Sun/Moon
-  button in the header. Dark values for the tokens; the slate and status scales are reversed from Tailwind's own values
+  button in the header before a demo, and System / Dark / Light in the profile menu inside one (System forgets the
+  stored choice and follows the operating system again). Dark values for the tokens; the slate and status scales are reversed from Tailwind's own values
   (pale badges become dark with light text); a new `link` token for brand-coloured text; fixed colours for the sidebar,
   the dialog backdrop and three solid buttons (`danger-hover`, `warning-strong`).
 - **R2 Sidebar:** group headers open and close (remembered; the current page's group stays open; the tablet rail keeps
