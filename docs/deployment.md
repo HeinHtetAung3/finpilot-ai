@@ -77,7 +77,7 @@ third-party action pinned to a commit SHA:
 | Job | What it runs |
 |---|---|
 | Backend | `./mvnw verify`: all unit (`*Test`) and integration (`*IT`) tests on a PostgreSQL 18.6 service container |
-| Frontend | `npm ci`, lint, type-check, Vitest, production build, `npm audit --audit-level=high` |
+| Frontend | `npm ci`, lint, type-check, Vitest, production build; `npm audit --omit=dev --audit-level=high` fails the run on high or critical findings in shipped code, and the full `npm audit` (development tools included) is reported as a warning without failing (decision 2026-12-01) |
 | End-to-end | Playwright (desktop and phone projects) against its own backend and PostgreSQL service |
 | Image | After backend and frontend: `docker build` of the production image (not pushed), then a check that it refuses an unencrypted database |
 

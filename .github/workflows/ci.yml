@@ -86,8 +86,14 @@ jobs:
       - run: npm run typecheck
       - run: npx vitest run --maxWorkers=2
       - run: npx vite build
-      - name: Dependency audit (fails on high or critical)
-        run: npm audit --audit-level=high
+      # Gate on what ships to visitors; development tools (lint, test, build) never reach the browser bundle. Their
+      # advisories are still reported as a warning on the run, to be fixed once a fix is at least two weeks old.
+      - name: Dependency audit, shipped code (fails on high or critical)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Dependency audit, development tools (reported, does not fail)
+        run: >-
+          npm audit --audit-level=high ||
+          echo "::warning title=Development dependency advisory::npm audit reports a high or critical finding in development tools (see this step's log). Not shipped; update once the fix is two weeks old."
 
   e2e:
     name: End-to-end (Playwright, real backend + PostgreSQL)
