@@ -72,48 +72,55 @@ export function TaskListPage() {
     : null;
 
   const columns: Column<WorkTask>[] = [
+    // Five columns: narrow enough for a 1024 px screen next to the sidebar (checked in e2e/layout.spec.ts).
     {
       key: 'record',
-      header: 'Record',
+      header: 'Record and supplier',
+      // The supplier under the number, so the table fits a laptop screen.
       cell: (t) => (
-        <Link to={taskPath(t.kind, t.recordId)} className="font-medium text-link hover:underline">
-          {t.reference}
-        </Link>
+        <>
+          <Link
+            to={taskPath(t.kind, t.recordId)}
+            className="block font-medium whitespace-nowrap text-link hover:underline"
+          >
+            {t.reference}
+          </Link>
+          {t.supplier && <span className="block text-xs text-ink-muted">{t.supplier}</span>}
+        </>
       ),
-      className: 'whitespace-nowrap',
-    },
-    { key: 'supplier', header: 'Supplier', cell: (t) => t.supplier ?? '—' },
-    {
-      key: 'due',
-      header: 'Due date',
-      cell: (t) =>
-        t.dueDate ? (
-          <span className="whitespace-nowrap">
-            {formatDate(t.dueDate)}
-            {isOverdue(t) && (
-              <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 ring-1 ring-red-200 ring-inset">
-                Overdue
-              </span>
-            )}
-          </span>
-        ) : (
-          '—'
-        ),
+      className: 'min-w-40',
     },
     {
       key: 'amount',
-      header: 'Amount',
+      header: 'Amount and due date',
       numeric: true,
-      cell: (t) =>
-        t.amount ? (
-          <CurrencyDisplay amount={t.amount.amount} currency={t.amount.currency} />
-        ) : (
-          <span className="text-ink-muted">—</span>
-        ),
+      className: 'whitespace-nowrap',
+      cell: (t) => (
+        <>
+          <span className="block">
+            {t.amount ? (
+              <CurrencyDisplay amount={t.amount.amount} currency={t.amount.currency} />
+            ) : (
+              <span className="text-ink-muted">No amount</span>
+            )}
+          </span>
+          {t.dueDate && (
+            <span className="block text-xs text-ink-muted">
+              {isOverdue(t) && (
+                <span className="mr-1.5 rounded-full bg-red-50 px-1.5 py-0.5 font-medium text-red-700 ring-1 ring-red-200 ring-inset">
+                  Overdue
+                </span>
+              )}
+              due {formatDate(t.dueDate)}
+            </span>
+          )}
+        </>
+      ),
     },
     {
       key: 'action',
       header: 'Action needed',
+      className: 'min-w-40',
       cell: (t) => (
         <>
           <span className="block font-medium">{STAGES[t.kind].title}</span>
@@ -132,7 +139,7 @@ export function TaskListPage() {
             <span className="block">
               {days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'}`}
             </span>
-            <span className="block text-xs text-ink-muted">since {formatDate(t.since)}</span>
+            <span className="block text-xs text-ink-muted">{formatDate(t.since)}</span>
           </span>
         );
       },

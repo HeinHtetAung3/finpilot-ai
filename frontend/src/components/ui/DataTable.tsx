@@ -39,7 +39,7 @@ export function DataTable<T>({
               <th
                 key={c.key}
                 scope="col"
-                className={`px-5 py-3 font-medium ${c.numeric ? 'text-right' : ''}`}
+                className={`px-4 py-3 font-medium ${c.numeric ? 'text-right' : ''}`}
               >
                 {c.header}
               </th>
@@ -53,9 +53,10 @@ export function DataTable<T>({
                 <td
                   key={c.key}
                   data-label={c.header}
-                  className={`px-5 py-3 text-ink ${c.numeric ? 'text-right tabular-nums' : ''} ${c.className ?? ''}`}
+                  className={`px-4 py-3 text-ink ${c.numeric ? 'text-right tabular-nums' : ''} ${c.className ?? ''}`}
                 >
-                  {c.cell(row)}
+                  {/* One box, so a two-line cell stays two lines in the phone card (label | value). */}
+                  <div className="min-w-0">{c.cell(row)}</div>
                 </td>
               ))}
             </tr>

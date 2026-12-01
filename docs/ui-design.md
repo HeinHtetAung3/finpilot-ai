@@ -335,7 +335,11 @@ its list.
 - **Phone (< 768 px):** drawer navigation, stacked cards, tables as labelled cards, full-width primary actions,
   44 px touch targets. **Tablet (768–1023 px):** sidebar collapses to an icon rail (labels as tooltips and accessible
   names), two-column card grids, wide tables scroll horizontally inside their card. **Desktop:** full sidebar,
-  content up to 1280 px wide.
+  content up to 1280 px wide; at 1024 px every list table shows all its columns (secondary details such as the
+  supplier or the order go on a second line in the cell; `e2e/layout.spec.ts`). The floating assistant button is a
+  round icon on phones and has its label from `sm` up.
+- **Navigation:** a new page opens at its top; Back and Forward return to where the visitor was, and filter or page
+  changes in the address keep the place.
 - WCAG 2.1 AA: text contrast ≥ 4.5:1, colour never the only signal, visible focus on every control, logical heading
   order, landmarks, one `h1` per page, skip link, page titles, dialogs with focus trap and focus return, live
   regions for toasts and async results, tables with captions and scoped headers, charts with text alternatives,

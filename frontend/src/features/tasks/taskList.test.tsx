@@ -70,7 +70,7 @@ const references = () =>
   within(table())
     .getAllByRole('row')
     .slice(1)
-    .map((row) => within(row).getAllByRole('cell')[0].textContent);
+    .map((row) => within(within(row).getAllByRole('cell')[0]).getByRole('link').textContent);
 
 describe('task list', () => {
   afterEach(() => {

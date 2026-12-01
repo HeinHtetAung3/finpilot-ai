@@ -1,3 +1,4 @@
+import { MessageCircleQuestion } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 
@@ -47,9 +48,12 @@ export function AssistantPanel() {
             setOpen(true);
           }}
           aria-haspopup="dialog"
-          className="fixed right-4 bottom-4 z-30 rounded-full bg-brand-700 px-4 py-3 text-sm font-medium text-white shadow-lg hover:bg-brand-800"
+          title="Ask the assistant"
+          // On phones a round icon, so it covers less of the page while scrolling; the label from `sm` up.
+          className="fixed right-4 bottom-4 z-30 flex items-center gap-2 rounded-full bg-brand-700 p-3.5 text-sm font-medium text-white shadow-lg hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 sm:px-4 sm:py-3"
         >
-          Ask the assistant
+          <MessageCircleQuestion aria-hidden="true" className="h-5 w-5 shrink-0" />
+          <span className="sr-only sm:not-sr-only">Ask the assistant</span>
         </button>
       )}
       {used && (

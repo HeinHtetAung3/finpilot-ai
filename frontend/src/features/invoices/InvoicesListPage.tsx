@@ -33,12 +33,18 @@ import { INVOICE_STATUS_DISPLAY, MATCH_STATUS_DISPLAY } from './invoiceStatus';
 const COLUMNS: Column<InvoiceSummary>[] = [
   {
     key: 'reference',
-    header: 'Reference',
+    // The order under the reference, so the table fits a laptop screen next to the sidebar.
+    header: 'Reference / PO',
     className: 'font-mono whitespace-nowrap',
     cell: (i) => (
-      <Link to={`/app/invoices/${i.id}`} className="font-medium text-link hover:underline">
-        {i.reference}
-      </Link>
+      <>
+        <Link to={`/app/invoices/${i.id}`} className="block font-medium text-link hover:underline">
+          {i.reference}
+        </Link>
+        <span className="block text-xs text-ink-muted">
+          {i.purchaseOrder ? i.purchaseOrder.poNumber : 'No PO'}
+        </span>
+      </>
     ),
   },
   {
@@ -50,12 +56,6 @@ const COLUMNS: Column<InvoiceSummary>[] = [
         <span className="block font-mono text-xs text-ink-muted">{i.invoiceNumber}</span>
       </>
     ),
-  },
-  {
-    key: 'po',
-    header: 'PO',
-    className: 'font-mono whitespace-nowrap',
-    cell: (i) => i.purchaseOrder?.poNumber ?? '—',
   },
   {
     key: 'date',

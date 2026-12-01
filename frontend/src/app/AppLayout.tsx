@@ -1,6 +1,6 @@
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Outlet, useLocation, useMatches } from 'react-router';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { Outlet, useLocation, useMatches, useNavigationType } from 'react-router';
 
 import { AppHeader } from '../components/AppHeader';
 import { AppNav } from '../components/AppNav';
@@ -37,6 +37,7 @@ export function AppLayout() {
       <ConfirmProvider>
         <div className="flex min-h-screen flex-col bg-page text-ink">
           <DocumentTitle />
+          <ScrollToTop />
           <a
             href="#main"
             className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-link focus:shadow"
@@ -125,6 +126,21 @@ function DocumentTitle() {
   useEffect(() => {
     document.title = title ? `${title} · FinPilot AI (Demo)` : 'FinPilot AI (Demo)';
   }, [title]);
+  return null;
+}
+
+/**
+ * A new page starts at the top. Only a change of page counts (not filters or paging in the address, which keep their
+ * place), and Back/Forward are left to the browser, which returns to where the visitor was.
+ */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+  useLayoutEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0);
+    // Only a new page counts, not a new navigation type on the same page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
   return null;
 }
 

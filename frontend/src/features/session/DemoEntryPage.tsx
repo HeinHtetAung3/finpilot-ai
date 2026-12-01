@@ -193,7 +193,7 @@ export function DemoEntryPage() {
               {state.status === 'active' ? (
                 <Link
                   to="/app"
-                  className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 font-semibold text-link shadow-sm hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 font-semibold text-brand-700 shadow-sm hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   Continue demo as {state.session.actor.displayName}
                   <ArrowRight aria-hidden="true" className="h-4 w-4" />
@@ -203,7 +203,7 @@ export function DemoEntryPage() {
                   type="button"
                   onClick={onStart}
                   disabled={starting || state.status === 'loading'}
-                  className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 font-semibold text-link shadow-sm hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 font-semibold text-brand-700 shadow-sm hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60"
                 >
                   {starting ? 'Starting your demo…' : 'Try Interactive Demo'}
                   {!starting && <ArrowRight aria-hidden="true" className="h-4 w-4" />}
@@ -370,22 +370,27 @@ function Section({
 function HeroIllustration() {
   return (
     <div aria-hidden="true" className="relative mx-auto hidden w-full max-w-xs lg:block">
-      <div className="rotate-3 rounded-2xl bg-white p-5 text-ink shadow-2xl">
-        <div className="flex items-center gap-2 text-link">
+      {/*
+        A white card in both themes. The dark theme reverses the slate and green scales, so the card uses fixed
+        values (Tailwind's slate-900/600/200/100 and green-700) instead of those classes.
+      */}
+      <div className="rotate-3 rounded-2xl bg-white p-5 text-[#0f172a] shadow-2xl">
+        <div className="flex items-center gap-2 text-brand-700">
           <FileText className="h-5 w-5" />
           <span className="text-sm font-bold tracking-wide uppercase">Invoice</span>
         </div>
         <div className="mt-4 space-y-2">
-          <div className="h-2.5 w-3/4 rounded bg-slate-200" />
-          <div className="h-2.5 w-1/2 rounded bg-slate-200" />
-          <div className="h-2.5 w-2/3 rounded bg-slate-200" />
+          <div className="h-2.5 w-3/4 rounded bg-[#e2e8f0]" />
+          <div className="h-2.5 w-1/2 rounded bg-[#e2e8f0]" />
+          <div className="h-2.5 w-2/3 rounded bg-[#e2e8f0]" />
         </div>
-        <div className="mt-5 flex items-center justify-between rounded-xl bg-page px-3 py-2 text-sm">
-          <span className="text-ink-muted">PO · receipt · invoice</span>
-          <span className="font-semibold text-green-700">Matched</span>
+        <div className="mt-5 flex items-center justify-between gap-3 rounded-xl bg-[#f1f5f9] px-3 py-2 text-sm">
+          <span className="text-[#475569]">PO · receipt · invoice</span>
+          <span className="font-semibold text-[#15803d]">Matched</span>
         </div>
       </div>
-      <span className="absolute -right-3 -bottom-4 flex h-14 w-14 items-center justify-center rounded-full bg-success text-white shadow-xl ring-4 ring-white/30">
+      {/* Top corner, clear of the "Matched" row. */}
+      <span className="absolute -top-5 -right-3 flex h-14 w-14 items-center justify-center rounded-full bg-success text-white shadow-xl ring-4 ring-white/30">
         <CircleCheck className="h-8 w-8" />
       </span>
     </div>

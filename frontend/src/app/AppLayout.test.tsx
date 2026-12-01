@@ -284,6 +284,26 @@ describe('sidebar and workspace', () => {
   });
 });
 
+describe('scroll position', () => {
+  it('opens a new page at its top, but leaves Back and the first load alone', async () => {
+    mockFetch({ '/api/v1/demo/session': { status: 200, body: demoSession() } });
+    const scrollTo = vi.mocked(window.scrollTo);
+    const { router } = renderApp('/app/audit');
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    scrollTo.mockClear();
+
+    await userEvent.click(within(nav).getByRole('link', { name: 'Suppliers' }));
+    // The router's address changes a moment before the new page renders; the scroll happens on render.
+    await screen.findByRole('heading', { level: 1, name: 'Suppliers' });
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+
+    scrollTo.mockClear();
+    await router.navigate(-1);
+    await screen.findByRole('heading', { level: 1, name: 'Audit history' });
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+});
+
 describe('accessibility basics', () => {
   it('names each page in the browser title', async () => {
     mockFetch({ '/api/v1/demo/session': NO_SESSION });
