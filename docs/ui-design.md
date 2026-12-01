@@ -236,7 +236,7 @@ built until it is approved**; the existing business rules (§4.1, §5, business-
 |---|---|
 | Stack | React 19, TypeScript, Vite 8, Tailwind 4, React Router (data router, per-feature lazy chunks), TanStack Query, React Hook Form + Zod, Vitest, Playwright. Approved UI dependencies: `lucide-react` 1.72.0, `@fontsource-variable/inter` 5.3.0. No component library. |
 | Shell | Navy sidebar with icons and counts (`AppNav`), phone drawer, top bar with API status and the profile menu (`AppHeader`, `ProfileMenu`), demo banner, assistant panel on every page, skip link, page titles. Sidebar is fixed from `md` up; it does not collapse on tablets. |
-| Shared components | `Brand`, `AppNav`, `AppHeader`, `ProfileMenu`, `ConnectivityIndicator`, `DemoBanner`, `DocumentPreview`, `Feedback` (`LoadingBlock`, `ErrorBlock`, `EmptyState`, `ReadOnlyNotice`), `FormField`, `StatusBadge`, `Tabs`, dashboard `BarChart`/`Donut`. |
+| Shared components | `Brand`, `AppNav`, `AppHeader`, `ProfileMenu`, `ConnectivityIndicator`, `DemoBanner`, `DocumentPreview`, `Feedback` (`LoadingBlock`, `ErrorBlock`, `EmptyState`, `ReadOnlyNotice`), `FormField`, `StatusBadge`, `Tabs`. (The dashboard `BarChart`/`Donut` were removed on 2026-12-01 when Reports became tables.) |
 | Repeated patterns that should be components | Page headers (every page), pagination (8 copies), search + filter forms (5), data tables with phone cards (6), `window.confirm` for destructive actions (9 places), dates formatted ad hoc (26 `toLocale…` calls), success messages written inline (no toasts), "← Back" links instead of breadcrumbs. |
 | API clients | Session, system, suppliers, purchase orders, goods receipts, invoices (+ documents), matching (+ explanation), exceptions, approvals, audit, extractions, assistant, dashboard. |
 | Screens | All 14 screens of the brief exist except **Reports & analytics**. Details per screen in §12.4. |
@@ -285,7 +285,7 @@ wording. Every component is typed, keyboard-usable and has a Vitest test.
 | `CurrencyDisplay`, `DateDisplay` | **New** wrappers over `formatMoney` and one date/time format (relative "2 h ago" with the exact time in a tooltip and `<time>`) | |
 | `ToastNotifications` | **New**, no library: polite live region, auto-dismiss, success messages after create/save/submit/decide/reset | |
 | `ActivityTimeline` | **New**; used by audit, invoice audit trail, exception and approval history, dashboard activity | |
-| Charts | Exist (`BarChart`, `Donut`, SVG); **add** a horizontal bar for supplier spend (reports) | No chart library |
+| Charts | None since 2026-12-01: on request, Reports shows every figure as a table (no chart library either) | — |
 
 ### 12.4 Screens: existing vs. missing
 

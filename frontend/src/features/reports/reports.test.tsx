@@ -41,6 +41,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The cell texts of a report table, row by row (header row left out). */
+function rowsOf(caption: string): string[][] {
+  const table = screen.getByRole('table', { name: caption });
+  return within(table)
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent ?? ''),
+    );
+}
+
 describe('reports', () => {
   it('shows totals per currency, status, matching, exceptions, approval time and suppliers', async () => {
     mockFetch({ ...SESSION, 'GET /api/v1/reports': { status: 200, body: REPORT } });
@@ -52,23 +65,37 @@ describe('reports', () => {
     expect(await screen.findByTestId('report-range')).toHaveTextContent(
       'Oct 5, 2026 – Nov 28, 2026',
     );
-    const totals = within(screen.getByRole('list', { name: 'Totals per currency' })).getAllByRole(
-      'listitem',
-    );
-    expect(totals.map((t) => t.textContent)).toEqual([
-      'Invoiced in EUR€2,142.001 invoice, any status',
-      'Invoiced in GBP£742.802 invoices, any status',
+    expect(rowsOf('Totals per currency')).toEqual([
+      ['EUR', '1', '€2,142.00'],
+      ['GBP', '2', '£742.80'],
     ]);
-    expect(screen.getByRole('list', { name: 'Invoice status' })).toHaveTextContent(
-      'Waiting for approval2',
-    );
+    // Seven invoices: each status with its count and share of them.
+    expect(screen.getByText('Current status of the 7 invoices')).toBeInTheDocument();
+    expect(rowsOf('Invoice status')).toEqual([
+      ['Draft', '3', '43%'],
+      ['Waiting for approval', '2', '29%'],
+      ['Approved', '0', '0%'],
+      ['Payment-ready', '1', '14%'],
+      ['Rejected', '1', '14%'],
+    ]);
     expect(screen.getByText('71% matched of the invoices matching has judged')).toBeInTheDocument();
-    expect(screen.getByRole('list', { name: 'Exceptions by reason' })).toHaveTextContent(
-      'Billed more than received2· 1 still open',
-    );
-    const approval = screen.getByLabelText('Approval time figures');
-    expect(approval).toHaveTextContent('Average2 h 5 min');
-    expect(approval).toHaveTextContent('Longest2 days 2 h');
+    expect(rowsOf('Three-way matching')).toEqual([
+      ['Matched', '5', '71%'],
+      ['With exceptions', '2', '29%'],
+      ['Not yet matched', '0', '0%'],
+    ]);
+    expect(rowsOf('Exceptions by reason')).toEqual([
+      ['Billed more than received', '2', '1', '1'],
+      [expect.any(String), '1', '1', '0'],
+    ]);
+    expect(rowsOf('Approval time')).toEqual([
+      ['Decided', '2'],
+      ['Waiting', '2'],
+      ['Average time', '2 h 5 min'],
+      ['Longest time', '2 days 2 h'],
+    ]);
+    // A report of figures, not charts.
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
     const suppliers = screen.getByRole('table', { name: 'Amount invoiced per supplier' });
     expect(
       within(suppliers).getByRole('link', { name: 'Copperfield Logistics GmbH' }),
@@ -93,7 +120,7 @@ describe('reports', () => {
       },
     });
     const { router } = renderApp('/app/reports');
-    await screen.findByRole('list', { name: 'Totals per currency' });
+    await screen.findByRole('table', { name: 'Totals per currency' });
 
     await userEvent.click(screen.getByRole('button', { name: '4 weeks' }));
 
@@ -112,12 +139,12 @@ describe('reports', () => {
     renderApp('/app');
 
     await userEvent.click(await screen.findByRole('link', { name: 'Reports' }));
-    expect(await screen.findByRole('list', { name: 'Totals per currency' })).toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: 'Totals per currency' })).toBeInTheDocument();
   });
 });
 
 describe('reports: weekly volume', () => {
-  it('draws the invoices per week of the period, readable without seeing the chart', async () => {
+  it('lists the invoices per week of the period', async () => {
     mockFetch({
       ...SESSION,
       'GET /api/v1/reports': { status: 200, body: REPORT },
@@ -137,11 +164,14 @@ describe('reports: weekly volume', () => {
     });
     renderApp('/app/reports');
 
-    const chart = await screen.findByRole('img', { name: /^4 invoices dated/ });
-    expect(chart).toHaveAccessibleName(
-      '4 invoices dated Nov 2, 2026 – Nov 28, 2026, weeks of 2 Nov to 23 Nov.',
-    );
-    expect(screen.getByText('Week of 2026-11-16: 3')).toBeInTheDocument();
+    await screen.findByRole('table', { name: 'Invoices per week' });
+    expect(screen.getByText('4 invoices by invoice date, any status')).toBeInTheDocument();
+    expect(rowsOf('Invoices per week')).toEqual([
+      ['Nov 2, 2026', '0'],
+      ['Nov 9, 2026', '0'],
+      ['Nov 16, 2026', '3'],
+      ['Nov 23, 2026', '1'],
+    ]);
   });
 });
 

@@ -100,7 +100,9 @@ test('the report period changes the invoice-date figures and the weekly volume',
   await startDemo(page);
   await page.goto('/app/reports');
   // The seed dates its 7 invoices within the last 8 weeks (the default period).
-  await expect(page.getByRole('img', { name: /^7 invoices dated/ })).toBeVisible();
+  await expect(page.getByText('7 invoices by invoice date, any status')).toBeVisible();
+  const weeks = page.getByRole('table', { name: 'Invoices per week' }).getByRole('row');
+  await expect(weeks).toHaveCount(1 + 8); // header and one row per week
 
   await page.getByRole('button', { name: '26 weeks' }).click();
   await expect(page).toHaveURL(/\?period=26w$/);
@@ -108,10 +110,11 @@ test('the report period changes the invoice-date figures and the weekly volume',
     'aria-pressed',
     'true',
   );
-  await expect(page.getByRole('img', { name: /^7 invoices dated/ })).toBeVisible();
+  await expect(weeks).toHaveCount(1 + 26);
+  await expect(page.getByText('7 invoices by invoice date, any status')).toBeVisible();
   await expect(
-    page.getByRole('list', { name: 'Totals per currency' }).getByRole('listitem'),
-  ).toHaveCount(3);
+    page.getByRole('table', { name: 'Totals per currency' }).getByRole('row'),
+  ).toHaveCount(1 + 3);
 });
 
 test('reports show the seeded figures per currency, from the main navigation', async ({ page }) => {
@@ -121,8 +124,12 @@ test('reports show the seeded figures per currency, from the main navigation', a
     .getByRole('link', { name: 'Reports' })
     .click();
 
-  const totals = page.getByRole('list', { name: 'Totals per currency' });
-  await expect(totals.getByRole('listitem')).toHaveCount(3); // EUR, GBP, USD: never added together
-  await expect(page.getByRole('list', { name: 'Invoice status' })).toContainText('Rejected1');
-  await expect(page.getByLabel('Approval time figures')).toContainText('Decided2');
+  const totals = page.getByRole('table', { name: 'Totals per currency' });
+  await expect(totals.getByRole('row')).toHaveCount(1 + 3); // EUR, GBP, USD: never added together
+  await expect(
+    page.getByRole('table', { name: 'Invoice status' }).getByRole('row', { name: /^Rejected 1 / }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('table', { name: 'Approval time' }).getByRole('row', { name: 'Decided 2' }),
+  ).toBeVisible();
 });
